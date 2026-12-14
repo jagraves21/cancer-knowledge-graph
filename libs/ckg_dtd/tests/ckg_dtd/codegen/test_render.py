@@ -1,3 +1,5 @@
+import inspect
+
 from ckg_dtd.codegen import (
 	AttributeSpec,
 	ChildSpec,
@@ -95,7 +97,8 @@ def test_docstring_quotes_are_escaped():
 
 	exec(compile(source, "generated.py", "exec"), namespace)
 
-	assert namespace["PubDate"].__doc__.strip() == PUB_DATE.declaration
+	# cleandoc: Python 3.13 dedents docstrings at compile time, 3.12 does not.
+	assert inspect.cleandoc(namespace["PubDate"].__doc__) == PUB_DATE.declaration
 
 
 def test_output_is_deterministic():
