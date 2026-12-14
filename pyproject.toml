@@ -1,0 +1,19 @@
+[project]
+name = "ckg-workspace"
+version = "0.1.0"
+description = "Workspace root for the Cancer Knowledge Graph monorepo."
+requires-python = ">=3.12"
+dependencies = []
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["libs/*", "sources/*"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+addopts = "-m 'not network' --import-mode=importlib"
+markers = ["network: tests that require internet access"]

@@ -1,0 +1,14 @@
+"""Generic utilities shared by CKG sources.
+
+Subpackages:
+
+- ``ckg_utils.http``: HTTP transport with rate limiting and retries.
+- ``ckg_utils.xml``: typed accessors for ElementTree elements.
+- ``ckg_utils.io``: opening paths, bytes and streams, with gzip detection.
+- ``ckg_utils.download``: checksummed, atomic file downloads.
+- ``ckg_utils.mirror``: Apache-style directory listings and a local
+  HTTP mirror server for testing against bulk-download sites.
+
+This package holds generic code only. Nothing here knows about any
+specific data source.
+"""
