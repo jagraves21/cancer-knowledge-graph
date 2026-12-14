@@ -1,0 +1,8 @@
+<!ELEMENT root ((header, body) | (summary, body))>
+<!ELEMENT header EMPTY>
+<!ELEMENT summary EMPTY>
+<!ELEMENT body (paragraph | section)+>
+<!ELEMENT paragraph (#PCDATA)>
+<!ELEMENT section (title, paragraph+)>
+<!ELEMENT title (#PCDATA)>
+

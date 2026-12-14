@@ -1,0 +1,9 @@
+<!ELEMENT item EMPTY>
+
+<!ATTLIST item
+	required CDATA #REQUIRED
+	implied CDATA #IMPLIED
+	defaulted CDATA "default value"
+	fixed CDATA #FIXED "fixed value"
+>
+

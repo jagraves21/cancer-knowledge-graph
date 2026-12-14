@@ -1,0 +1,4 @@
+<!ELEMENT root (header, body, footer)>
+<!ELEMENT header EMPTY>
+<!ELEMENT body ANY>
+<!ELEMENT footer (#PCDATA)>

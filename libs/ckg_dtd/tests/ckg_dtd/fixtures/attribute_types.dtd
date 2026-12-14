@@ -1,0 +1,14 @@
+<!ELEMENT item EMPTY>
+
+<!ATTLIST item
+	text CDATA #IMPLIED
+	identifier ID #IMPLIED
+	reference IDREF #IMPLIED
+	references IDREFS #IMPLIED
+	entity ENTITY #IMPLIED
+	entities ENTITIES #IMPLIED
+	token NMTOKEN #IMPLIED
+	tokens NMTOKENS #IMPLIED
+	language NMTOKEN #IMPLIED
+>
+

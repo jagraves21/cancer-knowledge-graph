@@ -1,0 +1,5 @@
+<!ELEMENT root (parent)>
+<!ELEMENT parent (child)>
+<!ELEMENT child (leaf)>
+<!ELEMENT leaf EMPTY>
+

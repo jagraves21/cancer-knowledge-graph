@@ -1,0 +1,5 @@
+<!ELEMENT root (one, two)>
+<!ELEMENT one (three)>
+<!ELEMENT two (three, four)>
+<!ELEMENT three EMPTY>
+<!ELEMENT four EMPTY>

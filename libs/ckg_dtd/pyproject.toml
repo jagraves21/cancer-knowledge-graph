@@ -1,0 +1,13 @@
+[project]
+name = "ckg-dtd"
+version = "0.1.0"
+description = "Parse DTDs into a Python model and group their elements for code generation."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+	"lxml>=5",
+]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
