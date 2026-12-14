@@ -1,0 +1,43 @@
+# ckg_utils
+
+Generic utilities shared by CKG sources. Nothing in this package knows
+about a specific data source; source-specific logic and schemas belong
+in `sources/`.
+
+| Subpackage | What it provides |
+|---|---|
+| `ckg_utils.http` | `HTTPTransport`: GET/POST, streaming and file downloads with rate limiting, retries with exponential backoff, and a `User-Agent` header. `HTTPError`, `TransportError`. |
+| `ckg_utils.xml` | Typed accessors for `xml.etree.ElementTree` elements: `get`/`find` (required/optional) for elements, strings, ints, floats, bools and attributes; `element_text`; `pretty_xml`. |
+| `ckg_utils.io` | `open_input` / `read_input`: open a path, bytes or stream, detecting gzip from the content. |
+| `ckg_utils.download` | `download_file`: atomic download with MD5 verification (from a digest or a `.md5` URL) and optional gunzip. MD5 helpers. |
+| `ckg_utils.mirror` | Parse and render Apache-style directory listings, write `.md5` sidecars, and `MirrorServer`, a local HTTP server that mimics a bulk-download site for tests and offline work. |
+
+## Example: test against a local mirror
+
+```python
+from ckg_utils.download import download_file
+from ckg_utils.http import HTTPTransport
+from ckg_utils.mirror import MirrorServer, parse_listing, write_md5_sidecars
+
+write_md5_sidecars("mirror/")
+
+with MirrorServer("mirror/") as server:
+	http = HTTPTransport()
+	files = parse_listing(http.get_text(server.url + "baseline/"))
+	download_file(
+		http,
+		server.url + "baseline/" + files[0].name,
+		"out/" + files[0].name,
+		md5_url=server.url + "baseline/" + files[0].name + ".md5",
+	)
+```
+
+## Tests
+
+```
+uv run pytest libs/ckg_utils
+```
+
+Tests live in `tests/ckg_utils/`, mirroring `src/ckg_utils/`. Every test
+directory has an `__init__.py`, so test files with the same name in
+different folders do not clash.
