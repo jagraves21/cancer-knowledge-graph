@@ -1,281 +1,74 @@
 import pytest
 
+from ckg_dtd import element_cardinalities
 from ckg_dtd.util.cardinality import combine_cardinalities
 
-from ckg_dtd import (
-	Choice,
-	DTD,
-	EmptyContent,
-	ElementReference,
-	Occurrence,
-	OccurrenceKind,
-	Sequence,
-	element_cardinalities,
-)
+
+SYMBOLS = ("1", "?", "+", "*")
+
+# Every combination, written out so the table itself is the spec.
+COMBINATIONS = {
+	("1", "1"): "1", ("1", "?"): "?", ("1", "+"): "+", ("1", "*"): "*",
+	("?", "1"): "?", ("?", "?"): "?", ("?", "+"): "*", ("?", "*"): "*",
+	("+", "1"): "+", ("+", "?"): "*", ("+", "+"): "+", ("+", "*"): "*",
+	("*", "1"): "*", ("*", "?"): "*", ("*", "+"): "*", ("*", "*"): "*",
+}
 
 
-class TestElementCardinalities:
-	def ref(self, name: str) -> ElementReference:
-		return ElementReference(name)
+@pytest.mark.parametrize("outer, inner", list(COMBINATIONS))
+def test_combine_cardinalities(outer, inner):
+	assert combine_cardinalities(outer, inner) == COMBINATIONS[(outer, inner)]
 
-	def test_required_elements(self):
-		dtd = DTD()
 
-		for name in ("A", "B", "C"):
-			dtd.add_element(name)
+@pytest.mark.parametrize("value", SYMBOLS)
+def test_one_is_the_identity(value):
+	assert combine_cardinalities("1", value) == value
+	assert combine_cardinalities(value, "1") == value
 
-		content_model = Sequence((
-			self.ref("A"),
-			self.ref("B"),
-			self.ref("C"),
-		))
 
-		assert element_cardinalities(dtd, content_model) == [
-			(dtd["A"], "1"),
-			(dtd["B"], "1"),
-			(dtd["C"], "1"),
-		]
-
-	def test_optional_elements(self):
-		dtd = DTD()
-
-		for name in ("A", "B"):
-			dtd.add_element(name)
-
-		content_model = Sequence((
-			Occurrence(self.ref("A"), OccurrenceKind.OPTIONAL),
-			Occurrence(self.ref("B"), OccurrenceKind.OPTIONAL),
-		))
-
-		assert element_cardinalities(dtd, content_model) == [
-			(dtd["A"], "?"),
-			(dtd["B"], "?"),
-		]
-
-	def test_zero_or_more_elements(self):
-		dtd = DTD()
-
-		for name in ("A", "B"):
-			dtd.add_element(name)
-
-		content_model = Sequence((
-			Occurrence(self.ref("A"), OccurrenceKind.ZERO_OR_MORE),
-			Occurrence(self.ref("B"), OccurrenceKind.ZERO_OR_MORE),
-		))
-
-		assert element_cardinalities(dtd, content_model) == [
-			(dtd["A"], "*"),
-			(dtd["B"], "*"),
-		]
-
-	def test_one_or_more_elements(self):
-		dtd = DTD()
-
-		for name in ("A", "B"):
-			dtd.add_element(name)
-
-		content_model = Sequence((
-			Occurrence(self.ref("A"), OccurrenceKind.ONE_OR_MORE),
-			Occurrence(self.ref("B"), OccurrenceKind.ONE_OR_MORE),
-		))
-
-		assert element_cardinalities(dtd, content_model) == [
-			(dtd["A"], "+"),
-			(dtd["B"], "+"),
-		]
-
-	def test_occurrence_applies_to_choice(self):
-		dtd = DTD()
-
-		for name in ("A", "B", "C"):
-			dtd.add_element(name)
-
-		content_model = Sequence((
-			Occurrence(
-				Choice((
-					self.ref("A"),
-					self.ref("B"),
-				)),
-				OccurrenceKind.ONE_OR_MORE,
-			),
-			self.ref("C"),
-		))
-
-		# A branch of a repeated choice may never be taken.
-		assert element_cardinalities(dtd, content_model) == [
-			(dtd["A"], "*"),
-			(dtd["B"], "*"),
-			(dtd["C"], "1"),
-		]
-
-	def test_outer_and_inner_occurrences_combine(self):
-		dtd = DTD()
-
-		for name in ("A", "B"):
-			dtd.add_element(name)
-
-		content_model = Occurrence(
-			Choice((
-				Occurrence(
-					self.ref("A"),
-					OccurrenceKind.ONE_OR_MORE,
-				),
-				Occurrence(
-					self.ref("B"),
-					OccurrenceKind.OPTIONAL,
-				),
-			)),
-			OccurrenceKind.ZERO_OR_MORE,
-		)
-
-		assert element_cardinalities(dtd, content_model) == [
-			(dtd["A"], "*"),
-			(dtd["B"], "*"),
-		]
-
-	def test_nested_occurrences_combine(self):
-		dtd = DTD()
-
-		for name in ("A", "B", "C"):
-			dtd.add_element(name)
-
-		content_model = Occurrence(
-			Choice((
-				Occurrence(
-					Choice((
-						Occurrence(
-							self.ref("A"),
-							OccurrenceKind.ONE_OR_MORE,
-						),
-						Occurrence(
-							self.ref("B"),
-							OccurrenceKind.OPTIONAL,
-						),
-					)),
-					OccurrenceKind.ONE_OR_MORE,
-				),
-				self.ref("C"),
-			)),
-			OccurrenceKind.ZERO_OR_MORE,
-		)
-
-		assert element_cardinalities(dtd, content_model) == [
-			(dtd["A"], "*"),
-			(dtd["B"], "*"),
-			(dtd["C"], "*"),
-		]
-
-	def test_duplicate_elements_are_preserved(self):
-		dtd = DTD()
-
-		for name in ("A", "B"):
-			dtd.add_element(name)
-
-		content_model = Choice((
-			Occurrence(
-				Choice((
-					self.ref("A"),
-					self.ref("B"),
-				)),
-				OccurrenceKind.ZERO_OR_MORE,
-			),
-			Occurrence(
-				self.ref("A"),
-				OccurrenceKind.ONE_OR_MORE,
-			),
-		))
-
-		assert element_cardinalities(dtd, content_model) == [
-			(dtd["A"], "*"),
-			(dtd["B"], "*"),
-			(dtd["A"], "*"),
-		]
-
-	def test_empty_content_returns_no_elements(self):
-		dtd = DTD()
-		dtd.add_element("A")
-
-		content_model = EmptyContent()
-
-		assert element_cardinalities(dtd, content_model) == []
-
-	@pytest.mark.parametrize(
-		"kind, expected",
-		[
-			(OccurrenceKind.OPTIONAL, "?"),
-			(OccurrenceKind.ZERO_OR_MORE, "*"),
-			(OccurrenceKind.ONE_OR_MORE, "+"),
-		],
+def cardinalities(parse, content):
+	source = f"<!ELEMENT R {content}>" + "".join(
+		f"<!ELEMENT {name} (#PCDATA)>" for name in ("A", "B", "C", "D")
 	)
-	def test_occurrence_kinds(
-		self,
-		kind: OccurrenceKind,
-		expected: str,
-	):
-		dtd = DTD()
-		dtd.add_element("A")
+	dtd = parse(source)
 
-		content_model = Occurrence(
-			self.ref("A"),
-			kind,
-		)
-
-		assert element_cardinalities(dtd, content_model) == [
-			(dtd["A"], expected),
-		]
+	return [
+		(element.name, cardinality)
+		for element, cardinality in element_cardinalities(dtd, dtd["R"].content_model)
+	]
 
 
 @pytest.mark.parametrize(
-	"outer, inner, expected",
+	"content, expected",
 	[
-		("1", "1", "1"),
-		("1", "?", "?"),
-		("1", "+", "+"),
-		("1", "*", "*"),
-		("?", "1", "?"),
-		("?", "?", "?"),
-		("?", "+", "*"),
-		("?", "*", "*"),
-		("+", "1", "+"),
-		("+", "?", "*"),
-		("+", "+", "+"),
-		("+", "*", "*"),
-		("*", "1", "*"),
-		("*", "?", "*"),
-		("*", "+", "*"),
-		("*", "*", "*"),
+		("(A, B, C)", [("A", "1"), ("B", "1"), ("C", "1")]),
+		("(A?, B*, C+)", [("A", "?"), ("B", "*"), ("C", "+")]),
+		("(A | B)", [("A", "?"), ("B", "?")]),
+		("((A | B)+, C)", [("A", "*"), ("B", "*"), ("C", "1")]),
+		("((A+)?, B)", [("A", "*"), ("B", "1")]),
+		("((A?)+, B)", [("A", "*"), ("B", "1")]),
+		("((A, B?)+)", [("A", "+"), ("B", "*")]),
+		("((A+ | B?)*)", [("A", "*"), ("B", "*")]),
+		("(((A | B)+ | C)*)", [("A", "*"), ("B", "*"), ("C", "*")]),
+		("((A), B)", [("A", "1"), ("B", "1")]),
+		("((A, B*) | B+)", [("A", "?"), ("B", "*"), ("B", "*")]),
+		("(#PCDATA | A | B)*", [("A", "*"), ("B", "*")]),
+		("(#PCDATA)", []),
+		("EMPTY", []),
+		("ANY", []),
 	],
 )
-def test_combine_cardinalities(outer, inner, expected):
-	assert combine_cardinalities(outer, inner) == expected
+def test_element_cardinalities(parse, content, expected):
+	assert cardinalities(parse, content) == expected
 
 
-class TestCombinedOccurrences:
-	@staticmethod
-	def cardinalities(content):
-		from ckg_dtd import LxmlParser
+def test_pubmed_article_set(pubmed_dtd):
+	# ((PubmedArticle | PubmedBookArticle)+, DeleteCitation?): a file may
+	# hold only book articles, so neither article kind is required.
+	result = element_cardinalities(pubmed_dtd, pubmed_dtd["PubmedArticleSet"].content_model)
 
-		source = f"<!ELEMENT R {content}>\n" + "".join(
-			f"<!ELEMENT {name} (#PCDATA)>\n" for name in "ABCD"
-		)
-		dtd = LxmlParser().parse_string(source)
-
-		return [
-			(element.name, cardinality)
-			for element, cardinality in element_cardinalities(dtd, dtd["R"].content_model)
-		]
-
-	def test_repeated_choice_branches_are_optional(self):
-		assert self.cardinalities("((A | B)+, C)") == [("A", "*"), ("B", "*"), ("C", "1")]
-
-	def test_optional_repeat(self):
-		assert self.cardinalities("((A+)?, B)") == [("A", "*"), ("B", "1")]
-
-	def test_repeated_optional(self):
-		assert self.cardinalities("((A?)+, B)") == [("A", "*"), ("B", "1")]
-
-	def test_repeated_sequence_keeps_inner_optional(self):
-		assert self.cardinalities("((A, B?)+)") == [("A", "+"), ("B", "*")]
-
-	def test_single_branch_group_is_not_optional(self):
-		assert self.cardinalities("((A), B)") == [("A", "1"), ("B", "1")]
+	assert [(element.name, cardinality) for element, cardinality in result] == [
+		("PubmedArticle", "*"),
+		("PubmedBookArticle", "*"),
+		("DeleteCitation", "?"),
+	]

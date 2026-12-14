@@ -17,8 +17,16 @@ dependencies = [
     { name = "lxml" },
 ]
 
+[package.dev-dependencies]
+dev = [
+    { name = "ckg-utils" },
+]
+
 [package.metadata]
 requires-dist = [{ name = "lxml", specifier = ">=5" }]
+
+[package.metadata.requires-dev]
+dev = [{ name = "ckg-utils", editable = "libs/ckg_utils" }]
 
 [[package]]
 name = "ckg-utils"

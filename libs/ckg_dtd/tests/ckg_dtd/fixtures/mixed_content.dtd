@@ -1,4 +1,0 @@
-<!ELEMENT paragraph (#PCDATA | emphasis | strong)*>
-<!ELEMENT emphasis (#PCDATA)>
-<!ELEMENT strong (#PCDATA)>
-

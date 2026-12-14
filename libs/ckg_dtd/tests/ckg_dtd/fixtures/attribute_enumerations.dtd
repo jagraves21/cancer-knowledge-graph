@@ -1,7 +1,0 @@
-<!ELEMENT item EMPTY>
-
-<!ATTLIST item
-	status (new | active | archived) "new"
-	priority (low | medium | high) #REQUIRED
->
-

@@ -1,90 +1,41 @@
-
 import pytest
 
-from ckg_dtd import (
-	DTD,
-	Parser,
-)
+from ckg_dtd import DTD, Parser
 
 
-class StubParser(Parser):
-	"""Concrete parser used to test the Parser base class."""
+class RecordingParser(Parser):
+	"""Minimal parser that records what the base class passes it."""
 
 	def __init__(self):
-		self.sources: list[str] = []
+		self.sources = []
 
 	@property
-	def identifier(self) -> str:
-		return "stub"
+	def identifier(self):
+		return "recording"
 
-	def parse_string(self, source: str) -> DTD:
+	def parse_string(self, source):
 		self.sources.append(source)
 		return DTD()
 
 
-class TestParser:
-
-	def test_parser_is_abstract(self):
-		with pytest.raises(TypeError):
-			Parser()
-
-	def test_identifier_is_required(self):
-		parser = StubParser()
-
-		assert parser.identifier == "stub"
-
-	def test_parse_string_is_called(self):
-		parser = StubParser()
-
-		result = parser.parse_string("<!ELEMENT root EMPTY>")
-
-		assert isinstance(result, DTD)
-		assert parser.sources == [
-			"<!ELEMENT root EMPTY>",
-		]
+def test_parser_is_abstract():
+	with pytest.raises(TypeError):
+		Parser()
 
 
-class TestParserFile:
+def test_parse_file_reads_utf8_and_delegates(tmp_path):
+	path = tmp_path / "x.dtd"
+	path.write_text("<!ELEMENT résumé EMPTY>", encoding="utf-8")
+	parser = RecordingParser()
 
-	def test_parse_file_reads_file(self, tmp_path):
-		source = "<!ELEMENT root EMPTY>"
-		path = tmp_path / "test.dtd"
-		path.write_text(source, encoding="utf-8")
+	assert isinstance(parser.parse_file(str(path)), DTD)
+	assert parser.sources == ["<!ELEMENT résumé EMPTY>"]
 
-		parser = StubParser()
 
-		result = parser.parse_file(path)
+def test_parse_file_missing(tmp_path):
+	with pytest.raises(FileNotFoundError):
+		RecordingParser().parse_file(tmp_path / "missing.dtd")
 
-		assert isinstance(result, DTD)
-		assert parser.sources == [source]
 
-	def test_parse_file_accepts_string_path(self, tmp_path):
-		source = "<!ELEMENT root EMPTY>"
-		path = tmp_path / "test.dtd"
-		path.write_text(source, encoding="utf-8")
-
-		parser = StubParser()
-
-		result = parser.parse_file(str(path))
-
-		assert isinstance(result, DTD)
-		assert parser.sources == [source]
-
-	def test_parse_file_preserves_utf8_content(self, tmp_path):
-		source = "<!ELEMENT résumé EMPTY>"
-		path = tmp_path / "test.dtd"
-		path.write_text(source, encoding="utf-8")
-
-		parser = StubParser()
-
-		parser.parse_file(path)
-
-		assert parser.sources == [source]
-
-	def test_parse_file_propagates_file_not_found(self, tmp_path):
-		parser = StubParser()
-
-		with pytest.raises(FileNotFoundError):
-			parser.parse_file(
-				tmp_path / "missing.dtd"
-			)
+def test_parsers_do_not_download():
+	assert not hasattr(Parser, "parse_url")

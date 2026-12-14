@@ -111,20 +111,10 @@ class LxmlParser(Parser):
 			content = Pcdata()
 
 		elif node_type == "seq":
-			content = Sequence(
-				(
-					self._content(declaration.left),
-					self._content(declaration.right),
-				)
-			)
+			content = Sequence(self._terms(declaration, "seq"))
 
 		elif node_type == "or":
-			content = Choice(
-				(
-					self._content(declaration.left),
-					self._content(declaration.right),
-				)
-			)
+			content = Choice(self._terms(declaration, "or"))
 
 		else:
 			raise ValueError(
@@ -132,6 +122,24 @@ class LxmlParser(Parser):
 			)
 
 		return self._apply_occurrence(content, declaration.occur)
+
+	def _terms(self, declaration: object, node_type: str) -> tuple[ContentModel, ...]:
+		"""Return the terms of a sequence or choice as one flat tuple.
+
+		lxml stores ``(A, B, C)`` as nested pairs ``(A, (B, C))``. Pairs
+		of the same kind without an occurrence indicator are spliced
+		into their parent, which does not change the meaning.
+		"""
+
+		terms: list[ContentModel] = []
+
+		for node in (declaration.left, declaration.right):
+			if node.type == node_type and node.occur == "once":
+				terms.extend(self._terms(node, node_type))
+			else:
+				terms.append(self._content(node))
+
+		return tuple(terms)
 
 	def _mixed_content(self, declaration: object) -> MixedContent:
 		"""Convert an lxml mixed-content declaration."""

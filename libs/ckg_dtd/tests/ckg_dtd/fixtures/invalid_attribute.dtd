@@ -1,7 +1,0 @@
-<!ELEMENT item EMPTY>
-
-<!ATTLIST item
-	id ID
-	name CDATA #IMPLIED
->
-

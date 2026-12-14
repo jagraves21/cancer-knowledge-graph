@@ -1,3 +1,0 @@
-<!ELEMENT root (child)>
-<!ELEMENT child EMPTY>
-

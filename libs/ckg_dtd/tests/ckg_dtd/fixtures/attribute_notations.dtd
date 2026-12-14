@@ -1,9 +1,0 @@
-<!NOTATION gif SYSTEM "image/gif">
-<!NOTATION jpeg SYSTEM "image/jpeg">
-
-<!ELEMENT image EMPTY>
-
-<!ATTLIST image
-	format NOTATION (gif | jpeg) #REQUIRED
->
-

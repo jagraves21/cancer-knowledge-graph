@@ -1,9 +1,0 @@
-<!ELEMENT zero_or_one (item?)>
-<!ELEMENT zero_or_more (item*)>
-<!ELEMENT one_or_more (item+)>
-<!ELEMENT exactly_one (item)>
-<!ELEMENT sequence (item, item)>
-<!ELEMENT repeated_sequence (item, item+)>
-
-<!ELEMENT item EMPTY>
-
