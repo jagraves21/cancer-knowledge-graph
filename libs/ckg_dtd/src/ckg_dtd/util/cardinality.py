@@ -13,6 +13,38 @@ from ..model import (
 )
 
 
+# A cardinality is a (minimum, maximum) pair of occurrence counts, with
+# minimum in {0, 1} and maximum in {1, MANY}. Working with bounds makes
+# nesting a matter of multiplying them, instead of special cases.
+MANY = 2
+
+_SYMBOLS = {
+	(1, 1): "1",
+	(0, 1): "?",
+	(1, MANY): "+",
+	(0, MANY): "*",
+}
+
+_BOUNDS = {symbol: bounds for bounds, symbol in _SYMBOLS.items()}
+
+
+def combine_cardinalities(outer: str, inner: str) -> str:
+	"""Return the cardinality of an ``inner`` term nested in an ``outer`` one.
+
+	The minimums and maximums multiply: a term that may be absent stays
+	optional, and a term that may repeat stays repeatable. For example
+	``(A+)?`` and ``(A?)+`` are both ``*``, and ``(A?)?`` is ``?``.
+	"""
+
+	outer_min, outer_max = _BOUNDS[outer]
+	inner_min, inner_max = _BOUNDS[inner]
+
+	return _SYMBOLS[(
+		outer_min * inner_min,
+		min(outer_max * inner_max, MANY),
+	)]
+
+
 def element_cardinalities(
 	dtd: DTD,
 	content_model: ContentModel,
@@ -26,13 +58,10 @@ def element_cardinalities(
 		*   zero or more
 		+   one or more
 
-	An occurrence indicator applies to every element contained within
-	the term it modifies. An outer occurrence indicator overrides an
-	inner occurrence indicator.
-
-	A Choice makes each branch optional when it does not itself have
-	an explicit outer occurrence indicator. An explicit occurrence
-	inside a choice branch is preserved.
+	The effective cardinality of an element is the combination of every
+	occurrence indicator between it and the root of the content model
+	(see ``combine_cardinalities``). A branch of a choice with more than
+	one branch is optional, because another branch may be taken instead.
 
 	Duplicate element references are preserved when an element occurs
 	in multiple branches or positions of the content model.
@@ -42,107 +71,53 @@ def element_cardinalities(
 		(A | B)
 		-> [(A, "?"), (B, "?")]
 
-		(A | B)+ C
-		-> [(A, "+"), (B, "+"), (C, "1")]
+		(A | B)+, C
+		-> [(A, "*"), (B, "*"), (C, "1")]
+
+		(A+)?
+		-> [(A, "*")]
 
 		(A+ | B?)*
 		-> [(A, "*"), (B, "*")]
-
-		((A | B)+ | C)*
-		-> [(A, "*"), (B, "*"), (C, "*")]
 
 		((Pagination, ELocationID*) | ELocationID+)
 		-> [
 			(Pagination, "?"),
 			(ELocationID, "*"),
-			(ELocationID, "+"),
+			(ELocationID, "*"),
 		]
 	"""
 
 	result: list[tuple[Element, str]] = []
 
-	def optionalize(cardinality: str) -> str:
-		"""Make a branch optional without overriding its upper bound."""
-
-		if cardinality == "1":
-			return "?"
-
-		if cardinality == "?":
-			return "?"
-
-		if cardinality == "+":
-			return "*"
-
-		if cardinality == "*":
-			return "*"
-
-		raise ValueError(
-			f"Unsupported cardinality: {cardinality}"
-		)
-
-	def visit(
-		model: ContentModel,
-		cardinality: str = "1",
-		choice_branch: bool = False,
-	) -> None:
+	def visit(model: ContentModel, cardinality: str) -> None:
 		if isinstance(model, ElementReference):
-			effective_cardinality = cardinality
-
-			if choice_branch:
-				effective_cardinality = optionalize(
-					effective_cardinality
-				)
-
-			result.append((
-				dtd[model.name],
-				effective_cardinality,
-			))
+			result.append((dtd[model.name], cardinality))
 			return
 
 		if isinstance(model, Occurrence):
-			# An explicit occurrence indicator overrides an outer
-			# cardinality, except when an outer occurrence has already
-			# established the effective cardinality.
-			if cardinality == "1":
-				effective_cardinality = model.kind.value
-			else:
-				effective_cardinality = cardinality
-
 			visit(
 				model.term,
-				effective_cardinality,
-				choice_branch=False,
+				combine_cardinalities(cardinality, model.kind.value),
 			)
 			return
 
 		if isinstance(model, Sequence):
 			for term in model.terms:
-				visit(
-					term,
-					cardinality,
-					choice_branch=choice_branch,
-				)
+				visit(term, cardinality)
 			return
 
 		if isinstance(model, Choice):
-			# If this Choice is not already controlled by an outer
-			# occurrence indicator, each branch is optional.
-			branch_is_optional = cardinality == "1"
+			if len(model.terms) > 1:
+				cardinality = combine_cardinalities(cardinality, "?")
 
 			for term in model.terms:
-				visit(
-					term,
-					cardinality,
-					choice_branch=branch_is_optional,
-				)
+				visit(term, cardinality)
 			return
 
 		if isinstance(model, MixedContent):
 			for element in model.elements:
-				result.append((
-					dtd[element.name],
-					"*",
-				))
+				result.append((dtd[element.name], "*"))
 			return
 
 		if isinstance(model, (EmptyContent, AnyContent, Pcdata)):
@@ -153,7 +128,6 @@ def element_cardinalities(
 			f"{type(model).__name__}"
 		)
 
-	visit(content_model)
+	visit(content_model, "1")
 
 	return result
-

@@ -1,5 +1,7 @@
 import pytest
 
+from ckg_dtd.util.cardinality import combine_cardinalities
+
 from ckg_dtd import (
 	Choice,
 	DTD,
@@ -99,13 +101,14 @@ class TestElementCardinalities:
 			self.ref("C"),
 		))
 
+		# A branch of a repeated choice may never be taken.
 		assert element_cardinalities(dtd, content_model) == [
-			(dtd["A"], "+"),
-			(dtd["B"], "+"),
+			(dtd["A"], "*"),
+			(dtd["B"], "*"),
 			(dtd["C"], "1"),
 		]
 
-	def test_outer_occurrence_overrides_inner_occurrence(self):
+	def test_outer_and_inner_occurrences_combine(self):
 		dtd = DTD()
 
 		for name in ("A", "B"):
@@ -130,7 +133,7 @@ class TestElementCardinalities:
 			(dtd["B"], "*"),
 		]
 
-	def test_nested_outer_occurrence_overrides_inner_occurrences(self):
+	def test_nested_occurrences_combine(self):
 		dtd = DTD()
 
 		for name in ("A", "B", "C"):
@@ -185,7 +188,7 @@ class TestElementCardinalities:
 		assert element_cardinalities(dtd, content_model) == [
 			(dtd["A"], "*"),
 			(dtd["B"], "*"),
-			(dtd["A"], "+"),
+			(dtd["A"], "*"),
 		]
 
 	def test_empty_content_returns_no_elements(self):
@@ -221,3 +224,58 @@ class TestElementCardinalities:
 			(dtd["A"], expected),
 		]
 
+
+@pytest.mark.parametrize(
+	"outer, inner, expected",
+	[
+		("1", "1", "1"),
+		("1", "?", "?"),
+		("1", "+", "+"),
+		("1", "*", "*"),
+		("?", "1", "?"),
+		("?", "?", "?"),
+		("?", "+", "*"),
+		("?", "*", "*"),
+		("+", "1", "+"),
+		("+", "?", "*"),
+		("+", "+", "+"),
+		("+", "*", "*"),
+		("*", "1", "*"),
+		("*", "?", "*"),
+		("*", "+", "*"),
+		("*", "*", "*"),
+	],
+)
+def test_combine_cardinalities(outer, inner, expected):
+	assert combine_cardinalities(outer, inner) == expected
+
+
+class TestCombinedOccurrences:
+	@staticmethod
+	def cardinalities(content):
+		from ckg_dtd import LxmlParser
+
+		source = f"<!ELEMENT R {content}>\n" + "".join(
+			f"<!ELEMENT {name} (#PCDATA)>\n" for name in "ABCD"
+		)
+		dtd = LxmlParser().parse_string(source)
+
+		return [
+			(element.name, cardinality)
+			for element, cardinality in element_cardinalities(dtd, dtd["R"].content_model)
+		]
+
+	def test_repeated_choice_branches_are_optional(self):
+		assert self.cardinalities("((A | B)+, C)") == [("A", "*"), ("B", "*"), ("C", "1")]
+
+	def test_optional_repeat(self):
+		assert self.cardinalities("((A+)?, B)") == [("A", "*"), ("B", "1")]
+
+	def test_repeated_optional(self):
+		assert self.cardinalities("((A?)+, B)") == [("A", "*"), ("B", "1")]
+
+	def test_repeated_sequence_keeps_inner_optional(self):
+		assert self.cardinalities("((A, B?)+)") == [("A", "+"), ("B", "*")]
+
+	def test_single_branch_group_is_not_optional(self):
+		assert self.cardinalities("((A), B)") == [("A", "1"), ("B", "1")]
