@@ -1,0 +1,479 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PubmedArticleSet>
+<PubmedArticle>
+    <MedlineCitation Status="MEDLINE" IndexingMethod="Manual" Owner="NLM">
+      <PMID Version="1">30981</PMID>
+      <DateCompleted>
+        <Year>1979</Year>
+        <Month>01</Month>
+        <Day>15</Day>
+      </DateCompleted>
+      <DateRevised>
+        <Year>2019</Year>
+        <Month>07</Month>
+        <Day>12</Day>
+      </DateRevised>
+      <Article PubModel="Print">
+        <Journal>
+          <ISSN IssnType="Print">0091-3057</ISSN>
+          <JournalIssue CitedMedium="Print">
+            <Volume>9</Volume>
+            <Issue>3</Issue>
+            <PubDate>
+              <Year>1978</Year>
+              <Month>Sep</Month>
+            </PubDate>
+          </JournalIssue>
+          <Title>Pharmacology, biochemistry, and behavior</Title>
+          <ISOAbbreviation>Pharmacol Biochem Behav</ISOAbbreviation>
+        </Journal>
+        <ArticleTitle>Potentiation of apomorphine action in rats by l-prolyl-l-leucyl-glycine amide.</ArticleTitle>
+        <Pagination>
+          <MedlinePgn>375-8</MedlinePgn>
+        </Pagination>
+        <Abstract>
+          <AbstractText>Although the antiparkinsonian activity of 1-prolyl-l-leucyl-glycine amide (PLG=MIF-I) has been previously observed in several clinical trials, little is known of the mechanism of action of this tripeptide on the brain. Our study demonstrated potentiation of the action of apomorphine by PLG on the rotational behavior of mature rats which received unilateral 6-OHDA (16 microgram) lesions of the striatum as neonates. No change in tyrosine hydroxylase or dopa decarboxylase activities in rat striatal homogenates was found after addition of PLG (10(-8-10(-3) M). The results suggest that PLG modifies the dopamine receptor, making it more responsive to stimulation by the agonistic agent apomorphine and perhaps by the natural neurotransmitter dopamine.</AbstractText>
+        </Abstract>
+        <AuthorList CompleteYN="Y">
+          <Author ValidYN="Y">
+            <LastName>Kostrzewa</LastName>
+            <ForeName>R M</ForeName>
+            <Initials>RM</Initials>
+          </Author>
+          <Author ValidYN="Y">
+            <LastName>Kastin</LastName>
+            <ForeName>A J</ForeName>
+            <Initials>AJ</Initials>
+          </Author>
+          <Author ValidYN="Y">
+            <LastName>Sobrian</LastName>
+            <ForeName>S K</ForeName>
+            <Initials>SK</Initials>
+          </Author>
+        </AuthorList>
+        <Language>eng</Language>
+        <PublicationTypeList>
+          <PublicationType UI="D003160">Comparative Study</PublicationType>
+          <PublicationType UI="D016428">Journal Article</PublicationType>
+          <PublicationType UI="D013486">Research Support, U.S. Gov't, Non-P.H.S.</PublicationType>
+        </PublicationTypeList>
+      </Article>
+      <MedlineJournalInfo>
+        <Country>United States</Country>
+        <MedlineTA>Pharmacol Biochem Behav</MedlineTA>
+        <NlmUniqueID>0367050</NlmUniqueID>
+        <ISSNLinking>0091-3057</ISSNLinking>
+      </MedlineJournalInfo>
+      <ChemicalList>
+        <Chemical>
+          <RegistryNumber>9083-38-9</RegistryNumber>
+          <NameOfSubstance UI="D009075">MSH Release-Inhibiting Hormone</NameOfSubstance>
+        </Chemical>
+        <Chemical>
+          <RegistryNumber>EC 1.14.16.2</RegistryNumber>
+          <NameOfSubstance UI="D014446">Tyrosine 3-Monooxygenase</NameOfSubstance>
+        </Chemical>
+        <Chemical>
+          <RegistryNumber>EC 4.1.1.-</RegistryNumber>
+          <NameOfSubstance UI="D004296">Dopa Decarboxylase</NameOfSubstance>
+        </Chemical>
+        <Chemical>
+          <RegistryNumber>N21FAR7B4S</RegistryNumber>
+          <NameOfSubstance UI="D001058">Apomorphine</NameOfSubstance>
+        </Chemical>
+        <Chemical>
+          <RegistryNumber>TZ47U051FI</RegistryNumber>
+          <NameOfSubstance UI="D003913">Dextroamphetamine</NameOfSubstance>
+        </Chemical>
+      </ChemicalList>
+      <CitationSubset>IM</CitationSubset>
+      <MeshHeadingList>
+        <MeshHeading>
+          <DescriptorName UI="D000818" MajorTopicYN="N">Animals</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D001058" MajorTopicYN="N">Apomorphine</DescriptorName>
+          <QualifierName UI="Q000037" MajorTopicYN="Y">antagonists &amp; inhibitors</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D001522" MajorTopicYN="N">Behavior, Animal</DescriptorName>
+          <QualifierName UI="Q000187" MajorTopicYN="Y">drug effects</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D003342" MajorTopicYN="N">Corpus Striatum</DescriptorName>
+          <QualifierName UI="Q000187" MajorTopicYN="N">drug effects</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D003913" MajorTopicYN="N">Dextroamphetamine</DescriptorName>
+          <QualifierName UI="Q000037" MajorTopicYN="N">antagonists &amp; inhibitors</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D004296" MajorTopicYN="N">Dopa Decarboxylase</DescriptorName>
+          <QualifierName UI="Q000378" MajorTopicYN="N">metabolism</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D004357" MajorTopicYN="N">Drug Synergism</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D005260" MajorTopicYN="N">Female</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D066298" MajorTopicYN="N">In Vitro Techniques</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D009075" MajorTopicYN="N">MSH Release-Inhibiting Hormone</DescriptorName>
+          <QualifierName UI="Q000494" MajorTopicYN="Y">pharmacology</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D008297" MajorTopicYN="N">Male</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D051381" MajorTopicYN="N">Rats</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D014446" MajorTopicYN="N">Tyrosine 3-Monooxygenase</DescriptorName>
+          <QualifierName UI="Q000378" MajorTopicYN="N">metabolism</QualifierName>
+        </MeshHeading>
+      </MeshHeadingList>
+    </MedlineCitation>
+    <PubmedData>
+      <History>
+        <PubMedPubDate PubStatus="pubmed">
+          <Year>1978</Year>
+          <Month>9</Month>
+          <Day>1</Day>
+        </PubMedPubDate>
+        <PubMedPubDate PubStatus="medline">
+          <Year>1978</Year>
+          <Month>9</Month>
+          <Day>1</Day>
+          <Hour>0</Hour>
+          <Minute>1</Minute>
+        </PubMedPubDate>
+        <PubMedPubDate PubStatus="entrez">
+          <Year>1978</Year>
+          <Month>9</Month>
+          <Day>1</Day>
+          <Hour>0</Hour>
+          <Minute>0</Minute>
+        </PubMedPubDate>
+      </History>
+      <PublicationStatus>ppublish</PublicationStatus>
+      <ArticleIdList>
+        <ArticleId IdType="pubmed">30981</ArticleId>
+        <ArticleId IdType="pii">0091-3057(78)90299-X</ArticleId>
+        <ArticleId IdType="doi">10.1016/0091-3057(78)90299-x</ArticleId>
+      </ArticleIdList>
+    </PubmedData>
+  </PubmedArticle>
+  
+<PubmedArticle>
+    <MedlineCitation Status="MEDLINE" IndexingMethod="Manual" Owner="NLM">
+      <PMID Version="1">30989</PMID>
+      <DateCompleted>
+        <Year>1979</Year>
+        <Month>01</Month>
+        <Day>24</Day>
+      </DateCompleted>
+      <DateRevised>
+        <Year>2013</Year>
+        <Month>11</Month>
+        <Day>21</Day>
+      </DateRevised>
+      <Article PubModel="Print">
+        <Journal>
+          <ISSN IssnType="Print">0036-5513</ISSN>
+          <JournalIssue CitedMedium="Print">
+            <Volume>38</Volume>
+            <Issue>7</Issue>
+            <PubDate>
+              <Year>1978</Year>
+              <Month>Nov</Month>
+            </PubDate>
+          </JournalIssue>
+          <Title>Scandinavian journal of clinical and laboratory investigation</Title>
+          <ISOAbbreviation>Scand J Clin Lab Invest</ISOAbbreviation>
+        </Journal>
+        <ArticleTitle>An analysis of measured and calculated calcium quantities in serum.</ArticleTitle>
+        <Pagination>
+          <MedlinePgn>659-67</MedlinePgn>
+        </Pagination>
+        <Abstract>
+          <AbstractText>Potentiometrically measured ionized calcium (Ca2+) was compared with total and albumin corrected S-Calcium and calculated Ca2+ in serum samples from blood donors and patients, for whom a request of S-Calcium has been made. Total S-Calcium, Ca2+ and S-Albumin in donors conformed with a simple mass law equation with a mean KCaAlb = 95 l/mol, whereas apparent albumin binding affinity rose with decreasing S-Albumin in patients (due to rise of other calcium binding proteins) with resulting overestimation of albumin corrected and particularly of calculated Ca2+. The frequency and severity of hypoalbuminaemia in patients make calculated Ca2+ unreliable and albumin corrected S-Calcium the clinically most satisfactory routinely practicable substitute for direct Ca2+ measurement.</AbstractText>
+        </Abstract>
+        <AuthorList CompleteYN="Y">
+          <Author ValidYN="Y">
+            <LastName>Pedersen</LastName>
+            <ForeName>K O</ForeName>
+            <Initials>KO</Initials>
+          </Author>
+        </AuthorList>
+        <Language>eng</Language>
+        <PublicationTypeList>
+          <PublicationType UI="D016428">Journal Article</PublicationType>
+        </PublicationTypeList>
+      </Article>
+      <MedlineJournalInfo>
+        <Country>England</Country>
+        <MedlineTA>Scand J Clin Lab Invest</MedlineTA>
+        <NlmUniqueID>0404375</NlmUniqueID>
+        <ISSNLinking>0036-5513</ISSNLinking>
+      </MedlineJournalInfo>
+      <ChemicalList>
+        <Chemical>
+          <RegistryNumber>0</RegistryNumber>
+          <NameOfSubstance UI="D007477">Ions</NameOfSubstance>
+        </Chemical>
+        <Chemical>
+          <RegistryNumber>0</RegistryNumber>
+          <NameOfSubstance UI="D012709">Serum Albumin</NameOfSubstance>
+        </Chemical>
+        <Chemical>
+          <RegistryNumber>SY7Q814VUP</RegistryNumber>
+          <NameOfSubstance UI="D002118">Calcium</NameOfSubstance>
+        </Chemical>
+      </ChemicalList>
+      <CitationSubset>IM</CitationSubset>
+      <MeshHeadingList>
+        <MeshHeading>
+          <DescriptorName UI="D000293" MajorTopicYN="N">Adolescent</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D000328" MajorTopicYN="N">Adult</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D000367" MajorTopicYN="N">Age Factors</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D000368" MajorTopicYN="N">Aged</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D000704" MajorTopicYN="N">Analysis of Variance</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D002118" MajorTopicYN="N">Calcium</DescriptorName>
+          <QualifierName UI="Q000097" MajorTopicYN="Y">blood</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D005260" MajorTopicYN="N">Female</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D006801" MajorTopicYN="N">Humans</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D006863" MajorTopicYN="N">Hydrogen-Ion Concentration</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D007477" MajorTopicYN="N">Ions</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D008297" MajorTopicYN="N">Male</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D008722" MajorTopicYN="N">Methods</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D008875" MajorTopicYN="N">Middle Aged</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D011485" MajorTopicYN="N">Protein Binding</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D012044" MajorTopicYN="N">Regression Analysis</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D012709" MajorTopicYN="N">Serum Albumin</DescriptorName>
+          <QualifierName UI="Q000032" MajorTopicYN="N">analysis</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D012737" MajorTopicYN="N">Sex Factors</DescriptorName>
+        </MeshHeading>
+      </MeshHeadingList>
+    </MedlineCitation>
+    <PubmedData>
+      <History>
+        <PubMedPubDate PubStatus="pubmed">
+          <Year>1978</Year>
+          <Month>11</Month>
+          <Day>1</Day>
+        </PubMedPubDate>
+        <PubMedPubDate PubStatus="medline">
+          <Year>1978</Year>
+          <Month>11</Month>
+          <Day>1</Day>
+          <Hour>0</Hour>
+          <Minute>1</Minute>
+        </PubMedPubDate>
+        <PubMedPubDate PubStatus="entrez">
+          <Year>1978</Year>
+          <Month>11</Month>
+          <Day>1</Day>
+          <Hour>0</Hour>
+          <Minute>0</Minute>
+        </PubMedPubDate>
+      </History>
+      <PublicationStatus>ppublish</PublicationStatus>
+      <ArticleIdList>
+        <ArticleId IdType="pubmed">30989</ArticleId>
+        <ArticleId IdType="doi">10.3109/00365517809102433</ArticleId>
+      </ArticleIdList>
+    </PubmedData>
+  </PubmedArticle>
+  
+<PubmedArticle>
+    <MedlineCitation Status="MEDLINE" IndexingMethod="Manual" Owner="NLM">
+      <PMID Version="1">30985</PMID>
+      <DateCompleted>
+        <Year>1979</Year>
+        <Month>01</Month>
+        <Day>24</Day>
+      </DateCompleted>
+      <DateRevised>
+        <Year>2013</Year>
+        <Month>11</Month>
+        <Day>21</Day>
+      </DateRevised>
+      <Article PubModel="Print">
+        <Journal>
+          <ISSN IssnType="Print">0033-8192</ISSN>
+          <JournalIssue CitedMedium="Print">
+            <Volume>18</Volume>
+            <Issue>5</Issue>
+            <PubDate>
+              <MedlineDate>1978 Sep-Oct</MedlineDate>
+            </PubDate>
+          </JournalIssue>
+          <Title>Radiobiologiia</Title>
+          <ISOAbbreviation>Radiobiologiia</ISOAbbreviation>
+        </Journal>
+        <ArticleTitle>[Change in tyrosine aminotransferase activity after gamma irradiation in the early embryogenesis period and the possible role of the cAMP system in this process].</ArticleTitle>
+        <Pagination>
+          <MedlinePgn>643-7</MedlinePgn>
+        </Pagination>
+        <AuthorList CompleteYN="Y">
+          <Author ValidYN="Y">
+            <LastName>Slozhenikina</LastName>
+            <ForeName>L V</ForeName>
+            <Initials>LV</Initials>
+          </Author>
+          <Author ValidYN="Y">
+            <LastName>Fialkovskaia</LastName>
+            <ForeName>L A</ForeName>
+            <Initials>LA</Initials>
+          </Author>
+          <Author ValidYN="Y">
+            <LastName>Mikhailets</LastName>
+            <ForeName>L P</ForeName>
+            <Initials>LP</Initials>
+          </Author>
+          <Author ValidYN="Y">
+            <LastName>Kuzin</LastName>
+            <ForeName>A M</ForeName>
+            <Initials>AM</Initials>
+          </Author>
+        </AuthorList>
+        <Language>rus</Language>
+        <PublicationTypeList>
+          <PublicationType UI="D004740">English Abstract</PublicationType>
+          <PublicationType UI="D016428">Journal Article</PublicationType>
+        </PublicationTypeList>
+        <VernacularTitle>Izmenenie aktivnosti tirozin-aminotransferazy posle gamma-oblucheniia v ranniĭ period émbriogeneza i vozmozhnaia rol' sistemy tsAMF v étom protsesse.</VernacularTitle>
+      </Article>
+      <MedlineJournalInfo>
+        <Country>Russia (Federation)</Country>
+        <MedlineTA>Radiobiologiia</MedlineTA>
+        <NlmUniqueID>0401251</NlmUniqueID>
+        <ISSNLinking>0033-8192</ISSNLinking>
+      </MedlineJournalInfo>
+      <ChemicalList>
+        <Chemical>
+          <RegistryNumber>E0399OZS9N</RegistryNumber>
+          <NameOfSubstance UI="D000242">Cyclic AMP</NameOfSubstance>
+        </Chemical>
+        <Chemical>
+          <RegistryNumber>EC 2.6.1.5</RegistryNumber>
+          <NameOfSubstance UI="D014444">Tyrosine Transaminase</NameOfSubstance>
+        </Chemical>
+      </ChemicalList>
+      <CitationSubset>IM</CitationSubset>
+      <MeshHeadingList>
+        <MeshHeading>
+          <DescriptorName UI="D000818" MajorTopicYN="N">Animals</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D000831" MajorTopicYN="N">Animals, Newborn</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D002454" MajorTopicYN="N">Cell Differentiation</DescriptorName>
+          <QualifierName UI="Q000528" MajorTopicYN="Y">radiation effects</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D000242" MajorTopicYN="N">Cyclic AMP</DescriptorName>
+          <QualifierName UI="Q000528" MajorTopicYN="Y">radiation effects</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D004307" MajorTopicYN="N">Dose-Response Relationship, Radiation</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D004627" MajorTopicYN="N">Embryonic Induction</DescriptorName>
+          <QualifierName UI="Q000528" MajorTopicYN="Y">radiation effects</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D004789" MajorTopicYN="N">Enzyme Activation</DescriptorName>
+          <QualifierName UI="Q000528" MajorTopicYN="N">radiation effects</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D005260" MajorTopicYN="N">Female</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D005720" MajorTopicYN="N">Gamma Rays</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D005865" MajorTopicYN="N">Gestational Age</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D008099" MajorTopicYN="N">Liver</DescriptorName>
+          <QualifierName UI="Q000201" MajorTopicYN="N">enzymology</QualifierName>
+          <QualifierName UI="Q000528" MajorTopicYN="N">radiation effects</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D011247" MajorTopicYN="N">Pregnancy</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D051381" MajorTopicYN="N">Rats</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D014444" MajorTopicYN="N">Tyrosine Transaminase</DescriptorName>
+          <QualifierName UI="Q000528" MajorTopicYN="Y">radiation effects</QualifierName>
+        </MeshHeading>
+      </MeshHeadingList>
+    </MedlineCitation>
+    <PubmedData>
+      <History>
+        <PubMedPubDate PubStatus="pubmed">
+          <Year>1978</Year>
+          <Month>9</Month>
+          <Day>1</Day>
+        </PubMedPubDate>
+        <PubMedPubDate PubStatus="medline">
+          <Year>1978</Year>
+          <Month>9</Month>
+          <Day>1</Day>
+          <Hour>0</Hour>
+          <Minute>1</Minute>
+        </PubMedPubDate>
+        <PubMedPubDate PubStatus="entrez">
+          <Year>1978</Year>
+          <Month>9</Month>
+          <Day>1</Day>
+          <Hour>0</Hour>
+          <Minute>0</Minute>
+        </PubMedPubDate>
+      </History>
+      <PublicationStatus>ppublish</PublicationStatus>
+      <ArticleIdList>
+        <ArticleId IdType="pubmed">30985</ArticleId>
+      </ArticleIdList>
+    </PubmedData>
+  </PubmedArticle>
+</PubmedArticleSet>

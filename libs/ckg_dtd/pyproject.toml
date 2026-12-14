@@ -1,0 +1,20 @@
+[project]
+name = "ckg-dtd"
+version = "0.1.0"
+description = "Parse DTDs into a Python model and generate XML view classes from them."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+	"lxml>=5",
+]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[dependency-groups]
+# Generated view modules import ckg_utils.xml.view; the tests load them.
+dev = ["ckg-utils"]
+
+[tool.uv.sources]
+ckg-utils = { workspace = true }
