@@ -3,6 +3,7 @@ name = "ckg-workspace"
 version = "0.1.0"
 description = "Workspace root for the Cancer Knowledge Graph monorepo."
 requires-python = ">=3.12"
+license = "MIT"
 dependencies = []
 
 [tool.uv]
@@ -12,8 +13,24 @@ package = false
 members = ["libs/*", "sources/*"]
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = [
+	"pytest>=8",
+	"ruff>=0.17",
+]
 
 [tool.pytest.ini_options]
 addopts = "-m 'not network' --import-mode=importlib"
 markers = ["network: tests that require internet access"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+# pycodestyle errors and warnings, pyflakes, bugbear.
+select = ["E", "W", "F", "B"]
+ignore = [
+	"W191",  # the codebase indents with tabs
+	"E101",  # mixed indentation check fires on tab-indented docstrings
+	"E501",  # long lines are left to judgement (generated docstrings, URLs)
+]

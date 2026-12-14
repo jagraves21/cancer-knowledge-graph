@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Parse DTDs into a Python model and generate XML view classes from them."
 readme = "README.md"
 requires-python = ">=3.12"
+license = "MIT"
 dependencies = [
 	"lxml>=5",
 ]
