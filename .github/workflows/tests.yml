@@ -1,11 +1,58 @@
-name: tests
+name: ci
 
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      all:
+        description: "Test every package"
+        type: boolean
+        default: true
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
+  # Work out which workspace packages are affected by this change:
+  # packages with changed files, plus every package that depends on
+  # them. New packages are discovered from the workspace members, so
+  # this file never needs a package list.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      packages: ${{ steps.affected.outputs.packages }}
+      any: ${{ steps.affected.outputs.any }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Test the selection script
+        run: uv run --isolated --no-project --with pytest pytest -q .github/scripts/tests
+      - name: Select affected packages
+        id: affected
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          DISPATCH_ALL: ${{ inputs.all }}
+        run: |
+          script=.github/scripts/affected_packages.py
+          if [ "$EVENT" = "pull_request" ]; then
+            python3 "$script" --base "$PR_BASE" --github-output
+          elif [ "$EVENT" = "push" ] && [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            python3 "$script" --base "$PUSH_BEFORE" --github-output
+          elif [ "$EVENT" = "workflow_dispatch" ] && [ "$DISPATCH_ALL" != "true" ]; then
+            python3 "$script" --base origin/main --github-output
+          else
+            python3 "$script" --all --github-output
+          fi
+
   lint:
     runs-on: ubuntu-latest
     steps:
@@ -16,16 +63,46 @@ jobs:
       - run: uv sync --all-packages --locked
       - run: uv run ruff check
 
-  pytest:
+  # One job per affected package and Python version. Job names change
+  # with the packages, so branch protection should require "ci-passed"
+  # below, not these.
+  test:
+    needs: changes
+    if: needs.changes.outputs.any == 'true'
     runs-on: ubuntu-latest
+    name: test ${{ matrix.package.path }} (py${{ matrix.python-version }})
     strategy:
       fail-fast: false
       matrix:
+        package: ${{ fromJSON(needs.changes.outputs.packages) }}
         python-version: ["3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: ${{ matrix.python-version }}
+          enable-cache: true
       - run: uv sync --all-packages --locked
-      - run: uv run pytest
+      - run: uv run pytest ${{ matrix.package.path }}
+
+  # The single required status check for branch protection. It passes
+  # when every job above passed or was skipped because nothing it
+  # covers changed, and fails otherwise.
+  ci-passed:
+    needs: [changes, lint, test]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check job results
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS"
+          python3 - <<'PY'
+          import json, os, sys
+          results = {name: job["result"] for name, job in json.loads(os.environ["RESULTS"]).items()}
+          failed = {name: result for name, result in results.items() if result not in ("success", "skipped")}
+          if failed:
+              sys.exit(f"Failed jobs: {failed}")
+          print("All jobs passed or were skipped:", results)
+          PY
