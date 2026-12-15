@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE PubmedArticleSet PUBLIC "-//NLM//DTD PubMedArticle, 1st January 2025//EN" "https://dtd.nlm.nih.gov/ncbi/pubmed/out/pubmed_250101.dtd">
+<!-- A synthetic record (not a real PMID) covering what the 1970s baseline
+     records lack: inline markup and MathML in the title, a collective author,
+     ORCID, EqualContrib, an invalid ELocationID, ArticleDate, keywords,
+     supplementary concepts, major-topic qualifiers and a time in History. -->
+<PubmedArticleSet>
+<PubmedArticle>
+    <MedlineCitation Status="MEDLINE" IndexingMethod="Automated" Owner="NLM">
+      <PMID Version="2">99000001</PMID>
+      <DateCompleted>
+        <Year>2024</Year>
+        <Month>03</Month>
+        <Day>05</Day>
+      </DateCompleted>
+      <DateRevised>
+        <Year>2025</Year>
+        <Month>11</Month>
+        <Day>20</Day>
+      </DateRevised>
+      <Article PubModel="Print-Electronic">
+        <Journal>
+          <ISSN IssnType="Electronic">1234-5678</ISSN>
+          <JournalIssue CitedMedium="Internet">
+            <Volume>12</Volume>
+            <Issue>3</Issue>
+            <PubDate>
+              <Year>2024</Year>
+              <Month>Mar</Month>
+              <Day>1</Day>
+            </PubDate>
+          </JournalIssue>
+          <Title>Journal of Synthetic Oncology</Title>
+          <ISOAbbreviation>J Synth Oncol</ISOAbbreviation>
+        </Journal>
+        <ArticleTitle>PD-1 blockade in <i>KRAS</i>-mutant tumours with <mml:math xmlns:mml="http://www.w3.org/1998/Math/MathML"><mml:mi>n</mml:mi></mml:math> = 40 patients<sup>1</sup>.</ArticleTitle>
+        <ELocationID EIdType="pii" ValidYN="Y">S1234-5678(24)00001-1</ELocationID>
+        <ELocationID EIdType="doi" ValidYN="N">10.9999/invalid</ELocationID>
+        <ELocationID EIdType="doi" ValidYN="Y">10.9999/jso.2024.001</ELocationID>
+        <Abstract>
+          <AbstractText Label="BACKGROUND" NlmCategory="BACKGROUND">Checkpoint <b>inhibitors</b> work.</AbstractText>
+          <AbstractText Label="RESULTS" NlmCategory="RESULTS">They worked here too.</AbstractText>
+          <CopyrightInformation>Synthetic.</CopyrightInformation>
+        </Abstract>
+        <AuthorList CompleteYN="N">
+          <Author ValidYN="Y" EqualContrib="Y">
+            <LastName>Doe</LastName>
+            <ForeName>Jane Q</ForeName>
+            <Initials>JQ</Initials>
+            <Suffix>Jr</Suffix>
+            <Identifier Source="ORCID">0000-0000-0000-0001</Identifier>
+            <AffiliationInfo>
+              <Affiliation>Department of Oncology, Example University.</Affiliation>
+            </AffiliationInfo>
+            <AffiliationInfo>
+              <Affiliation>Example Cancer Center.</Affiliation>
+            </AffiliationInfo>
+          </Author>
+          <Author ValidYN="N">
+            <LastName>Roe</LastName>
+            <Initials>R</Initials>
+          </Author>
+          <Author ValidYN="Y">
+            <CollectiveName>Synthetic Trials Group</CollectiveName>
+          </Author>
+        </AuthorList>
+        <Language>eng</Language>
+        <Language>fre</Language>
+        <GrantList CompleteYN="N">
+          <Grant>
+            <GrantID>R01 CA000001</GrantID>
+            <Acronym>CA</Acronym>
+            <Agency>NCI NIH HHS</Agency>
+            <Country>United States</Country>
+          </Grant>
+          <Grant>
+            <Agency>Example Foundation</Agency>
+          </Grant>
+        </GrantList>
+        <PublicationTypeList>
+          <PublicationType UI="D016428">Journal Article</PublicationType>
+          <PublicationType UI="D017065">Practice Guideline</PublicationType>
+        </PublicationTypeList>
+        <VernacularTitle>Blocage de PD-1.</VernacularTitle>
+        <ArticleDate DateType="Electronic">
+          <Year>2024</Year>
+          <Month>01</Month>
+          <Day>15</Day>
+        </ArticleDate>
+      </Article>
+      <MedlineJournalInfo>
+        <Country>England</Country>
+        <MedlineTA>J Synth Oncol</MedlineTA>
+        <NlmUniqueID>999999999</NlmUniqueID>
+        <ISSNLinking>1234-5678</ISSNLinking>
+      </MedlineJournalInfo>
+      <ChemicalList>
+        <Chemical>
+          <RegistryNumber>0</RegistryNumber>
+          <NameOfSubstance UI="D061026">Programmed Cell Death 1 Receptor</NameOfSubstance>
+        </Chemical>
+      </ChemicalList>
+      <SupplMeshList>
+        <SupplMeshName Type="Disease" UI="C000000001">Synthetic Syndrome</SupplMeshName>
+        <SupplMeshName Type="Protocol" UI="C000000002">Synthetic Protocol</SupplMeshName>
+      </SupplMeshList>
+      <CitationSubset>IM</CitationSubset>
+      <MeshHeadingList>
+        <MeshHeading>
+          <DescriptorName UI="D006801" MajorTopicYN="N">Humans</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D009369" MajorTopicYN="N">Neoplasms</DescriptorName>
+          <QualifierName UI="Q000188" MajorTopicYN="Y">drug therapy</QualifierName>
+          <QualifierName UI="Q000235" MajorTopicYN="N">genetics</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D061026" MajorTopicYN="Y">Programmed Cell Death 1 Receptor</DescriptorName>
+        </MeshHeading>
+      </MeshHeadingList>
+      <KeywordList Owner="NOTNLM">
+        <Keyword MajorTopicYN="N">immunotherapy</Keyword>
+        <Keyword MajorTopicYN="Y"><i>KRAS</i></Keyword>
+      </KeywordList>
+    </MedlineCitation>
+    <PubmedData>
+      <History>
+        <PubMedPubDate PubStatus="received">
+          <Year>2023</Year>
+          <Month>10</Month>
+          <Day>2</Day>
+        </PubMedPubDate>
+        <PubMedPubDate PubStatus="entrez">
+          <Year>2024</Year>
+          <Month>1</Month>
+          <Day>16</Day>
+          <Hour>6</Hour>
+          <Minute>42</Minute>
+          <Second>7</Second>
+        </PubMedPubDate>
+      </History>
+      <PublicationStatus>ppublish</PublicationStatus>
+      <ArticleIdList>
+        <ArticleId IdType="pubmed">99000001</ArticleId>
+        <ArticleId IdType="pmc">PMC9900001</ArticleId>
+        <ArticleId IdType="doi">10.9999/jso.2024.001</ArticleId>
+      </ArticleIdList>
+    </PubmedData>
+  </PubmedArticle>
+</PubmedArticleSet>

@@ -1,0 +1,1113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE PubmedArticleSet PUBLIC "-//NLM//DTD PubMedArticle, 1st January 2025//EN" "https://dtd.nlm.nih.gov/ncbi/pubmed/out/pubmed_250101.dtd">
+<!-- Seven real records from the 2026 baseline (pubmed26n0001 and pubmed26n0002); the records are unchanged, the header is written for this fixture.
+     PMID 73: grant list; 111: MedlineDate; 116: PMC ID, chemicals, qualifiers;
+     602: no abstract, no authors; 4627: Season; 23306: labelled abstract; 34135: DOI ELocationID. -->
+<PubmedArticleSet>
+<PubmedArticle>
+    <MedlineCitation Status="MEDLINE" IndexingMethod="Manual" Owner="NLM">
+      <PMID Version="1">73</PMID>
+      <DateCompleted>
+        <Year>1976</Year>
+        <Month>02</Month>
+        <Day>13</Day>
+      </DateCompleted>
+      <DateRevised>
+        <Year>2025</Year>
+        <Month>05</Month>
+        <Day>29</Day>
+      </DateRevised>
+      <Article PubModel="Print">
+        <Journal>
+          <ISSN IssnType="Print">0006-3002</ISSN>
+          <JournalIssue CitedMedium="Print">
+            <Volume>410</Volume>
+            <Issue>1</Issue>
+            <PubDate>
+              <Year>1975</Year>
+              <Month>Nov</Month>
+              <Day>20</Day>
+            </PubDate>
+          </JournalIssue>
+          <Title>Biochimica et biophysica acta</Title>
+          <ISOAbbreviation>Biochim Biophys Acta</ISOAbbreviation>
+        </Journal>
+        <ArticleTitle>Radioactive labeling and location of specific thiol groups in myosin from fast, slow and cardiac muscles.</ArticleTitle>
+        <Pagination>
+          <MedlinePgn>193-209</MedlinePgn>
+        </Pagination>
+        <Abstract>
+          <AbstractText>1. Based on incorporation of radioactively labeled N-ethylmaleimide, the readily reactive thiol groups of isolated myosin (EC 3.6.1.3) from fast, slow and cardiac muscles could be classified into 3 types. All 3 myosins contain 2 thiol-1, 2 thiol-2 and a variable number of thiol-3 groups per molecule. Both thiol-1 and thiol-2 groups which are essential for functioning of the K+-stimulated ATPase, are located in the heavy chains in all 3 myosin types. 2. The variation in the incorporation pattern of N-ethylmaleimide over the 3 thiol group classes under steady-state conditions of Mg(2+) - ATP hydrolysis allowed different conformations of some reaction intermediates to be characterized. In all 3 types of myosin the hydrolytic cycle of Mg(2+) - ATP was found to be controlled by the same step at 25 degrees C. In all three cases, this rate-limiting step is changed in the same way by lowereing temperature. 3. Using the chemically determined molecular weights for myosin light chains, their stoichiometry was found on the basis of sodium dodecyl sulfate electrophoresis to be 1.2 : 2.1 : 0.8 for light chain-1: light chain-2:light chain-3 per molecule of fast myosin, 2.0 : 1.9 for light chain-1:light chain-2 per molecule of slow myosin and 1.9 : 1.9 for light chain-1:light chain-2 per molecule of cardiac myosin. This qualitative difference in light subunit composition between the fast and the two types of slow myosin is not reflected in the small variations of the characteristics exhibited by the isolated myosins, but rather seems to be connected with their respective myofibrillar ATPase activities.</AbstractText>
+        </Abstract>
+        <AuthorList CompleteYN="Y">
+          <Author ValidYN="Y">
+            <LastName>Pfister</LastName>
+            <ForeName>M</ForeName>
+            <Initials>M</Initials>
+          </Author>
+          <Author ValidYN="Y">
+            <LastName>Schaub</LastName>
+            <ForeName>M C</ForeName>
+            <Initials>MC</Initials>
+          </Author>
+          <Author ValidYN="Y">
+            <LastName>Watterson</LastName>
+            <ForeName>J G</ForeName>
+            <Initials>JG</Initials>
+          </Author>
+          <Author ValidYN="Y">
+            <LastName>Knecht</LastName>
+            <ForeName>M</ForeName>
+            <Initials>M</Initials>
+          </Author>
+          <Author ValidYN="Y">
+            <LastName>Waser</LastName>
+            <ForeName>P G</ForeName>
+            <Initials>PG</Initials>
+          </Author>
+        </AuthorList>
+        <Language>eng</Language>
+        <GrantList CompleteYN="Y">
+          <Grant>
+            <GrantID>SF19107</GrantID>
+            <Acronym>BB_</Acronym>
+            <Agency>Biotechnology and Biological Sciences Research Council</Agency>
+            <Country>United Kingdom</Country>
+          </Grant>
+        </GrantList>
+        <PublicationTypeList>
+          <PublicationType UI="D016428">Journal Article</PublicationType>
+        </PublicationTypeList>
+      </Article>
+      <MedlineJournalInfo>
+        <Country>Netherlands</Country>
+        <MedlineTA>Biochim Biophys Acta</MedlineTA>
+        <NlmUniqueID>0217513</NlmUniqueID>
+        <ISSNLinking>0006-3002</ISSNLinking>
+      </MedlineJournalInfo>
+      <ChemicalList>
+        <Chemical>
+          <RegistryNumber>0</RegistryNumber>
+          <NameOfSubstance UI="D013438">Sulfhydryl Compounds</NameOfSubstance>
+        </Chemical>
+        <Chemical>
+          <RegistryNumber>EC 3.6.1.-</RegistryNumber>
+          <NameOfSubstance UI="D000251">Adenosine Triphosphatases</NameOfSubstance>
+        </Chemical>
+        <Chemical>
+          <RegistryNumber>EC 3.6.4.1</RegistryNumber>
+          <NameOfSubstance UI="D009218">Myosins</NameOfSubstance>
+        </Chemical>
+        <Chemical>
+          <RegistryNumber>I38ZP9992A</RegistryNumber>
+          <NameOfSubstance UI="D008274">Magnesium</NameOfSubstance>
+        </Chemical>
+        <Chemical>
+          <RegistryNumber>O3C74ACM9V</RegistryNumber>
+          <NameOfSubstance UI="D005033">Ethylmaleimide</NameOfSubstance>
+        </Chemical>
+        <Chemical>
+          <RegistryNumber>RWP5GA015D</RegistryNumber>
+          <NameOfSubstance UI="D011188">Potassium</NameOfSubstance>
+        </Chemical>
+      </ChemicalList>
+      <CitationSubset>IM</CitationSubset>
+      <MeshHeadingList>
+        <MeshHeading>
+          <DescriptorName UI="D000251" MajorTopicYN="N">Adenosine Triphosphatases</DescriptorName>
+          <QualifierName UI="Q000032" MajorTopicYN="N">analysis</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D000818" MajorTopicYN="N">Animals</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D001665" MajorTopicYN="N">Binding Sites</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D004789" MajorTopicYN="N">Enzyme Activation</DescriptorName>
+          <QualifierName UI="Q000187" MajorTopicYN="N">drug effects</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D005033" MajorTopicYN="N">Ethylmaleimide</DescriptorName>
+          <QualifierName UI="Q000494" MajorTopicYN="N">pharmacology</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D006863" MajorTopicYN="N">Hydrogen-Ion Concentration</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D007700" MajorTopicYN="N">Kinetics</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D008274" MajorTopicYN="N">Magnesium</DescriptorName>
+          <QualifierName UI="Q000494" MajorTopicYN="N">pharmacology</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D008970" MajorTopicYN="N">Molecular Weight</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D009130" MajorTopicYN="N">Muscle, Smooth</DescriptorName>
+          <QualifierName UI="Q000201" MajorTopicYN="Y">enzymology</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D009132" MajorTopicYN="N">Muscles</DescriptorName>
+          <QualifierName UI="Q000201" MajorTopicYN="Y">enzymology</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D009206" MajorTopicYN="N">Myocardium</DescriptorName>
+          <QualifierName UI="Q000201" MajorTopicYN="N">enzymology</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D009218" MajorTopicYN="N">Myosins</DescriptorName>
+          <QualifierName UI="Q000032" MajorTopicYN="Y">analysis</QualifierName>
+          <QualifierName UI="Q000378" MajorTopicYN="N">metabolism</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D011188" MajorTopicYN="N">Potassium</DescriptorName>
+          <QualifierName UI="Q000494" MajorTopicYN="N">pharmacology</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D011485" MajorTopicYN="N">Protein Binding</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D011487" MajorTopicYN="N">Protein Conformation</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D011817" MajorTopicYN="N">Rabbits</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D013438" MajorTopicYN="N">Sulfhydryl Compounds</DescriptorName>
+          <QualifierName UI="Q000032" MajorTopicYN="N">analysis</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D013552" MajorTopicYN="N">Swine</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D013696" MajorTopicYN="N">Temperature</DescriptorName>
+        </MeshHeading>
+      </MeshHeadingList>
+    </MedlineCitation>
+    <PubmedData>
+      <History>
+        <PubMedPubDate PubStatus="pubmed">
+          <Year>1975</Year>
+          <Month>11</Month>
+          <Day>20</Day>
+        </PubMedPubDate>
+        <PubMedPubDate PubStatus="medline">
+          <Year>1975</Year>
+          <Month>11</Month>
+          <Day>20</Day>
+          <Hour>0</Hour>
+          <Minute>1</Minute>
+        </PubMedPubDate>
+        <PubMedPubDate PubStatus="entrez">
+          <Year>1975</Year>
+          <Month>11</Month>
+          <Day>20</Day>
+          <Hour>0</Hour>
+          <Minute>0</Minute>
+        </PubMedPubDate>
+      </History>
+      <PublicationStatus>ppublish</PublicationStatus>
+      <ArticleIdList>
+        <ArticleId IdType="pubmed">73</ArticleId>
+        <ArticleId IdType="pii">0005-2744(75)90220-X</ArticleId>
+        <ArticleId IdType="doi">10.1016/0005-2744(75)90220-x</ArticleId>
+      </ArticleIdList>
+    </PubmedData>
+  </PubmedArticle>
+<PubmedArticle>
+    <MedlineCitation Status="MEDLINE" IndexingMethod="Manual" Owner="NLM">
+      <PMID Version="1">111</PMID>
+      <DateCompleted>
+        <Year>1976</Year>
+        <Month>02</Month>
+        <Day>26</Day>
+      </DateCompleted>
+      <DateRevised>
+        <Year>2019</Year>
+        <Month>02</Month>
+        <Day>06</Day>
+      </DateRevised>
+      <Article PubModel="Print">
+        <Journal>
+          <ISSN IssnType="Print">0007-439X</ISSN>
+          <JournalIssue CitedMedium="Print">
+            <Volume>11</Volume>
+            <Issue>1</Issue>
+            <PubDate>
+              <MedlineDate>1975 Jan-Feb</MedlineDate>
+            </PubDate>
+          </JournalIssue>
+          <Title>Bulletin de physio-pathologie respiratoire</Title>
+          <ISOAbbreviation>Bull Physiopathol Respir (Nancy)</ISOAbbreviation>
+        </Journal>
+        <ArticleTitle>[Oxygen affinity of haemoglobin (author's transl)].</ArticleTitle>
+        <Pagination>
+          <MedlinePgn>79-170</MedlinePgn>
+        </Pagination>
+        <AuthorList CompleteYN="Y">
+          <Author ValidYN="Y">
+            <LastName>Robert</LastName>
+            <ForeName>M</ForeName>
+            <Initials>M</Initials>
+          </Author>
+        </AuthorList>
+        <Language>fre</Language>
+        <PublicationTypeList>
+          <PublicationType UI="D016428">Journal Article</PublicationType>
+          <PublicationType UI="D016454">Review</PublicationType>
+        </PublicationTypeList>
+        <VernacularTitle>Affinité de l'hémoglobine pour l'oxygène</VernacularTitle>
+      </Article>
+      <MedlineJournalInfo>
+        <Country>France</Country>
+        <MedlineTA>Bull Physiopathol Respir (Nancy)</MedlineTA>
+        <NlmUniqueID>7611945</NlmUniqueID>
+        <ISSNLinking>0007-439X</ISSNLinking>
+      </MedlineJournalInfo>
+      <ChemicalList>
+        <Chemical>
+          <RegistryNumber>0</RegistryNumber>
+          <NameOfSubstance UI="D004163">Diphosphoglyceric Acids</NameOfSubstance>
+        </Chemical>
+        <Chemical>
+          <RegistryNumber>0</RegistryNumber>
+          <NameOfSubstance UI="D006454">Hemoglobins</NameOfSubstance>
+        </Chemical>
+        <Chemical>
+          <RegistryNumber>0</RegistryNumber>
+          <NameOfSubstance UI="D010108">Oxyhemoglobins</NameOfSubstance>
+        </Chemical>
+        <Chemical>
+          <RegistryNumber>7YNJ3PO35Z</RegistryNumber>
+          <NameOfSubstance UI="D006859">Hydrogen</NameOfSubstance>
+        </Chemical>
+        <Chemical>
+          <RegistryNumber>S88TT14065</RegistryNumber>
+          <NameOfSubstance UI="D010100">Oxygen</NameOfSubstance>
+        </Chemical>
+      </ChemicalList>
+      <CitationSubset>IM</CitationSubset>
+      <MeshHeadingList>
+        <MeshHeading>
+          <DescriptorName UI="D000531" MajorTopicYN="N">Altitude</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D000740" MajorTopicYN="N">Anemia</DescriptorName>
+          <QualifierName UI="Q000097" MajorTopicYN="N">blood</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D001803" MajorTopicYN="N">Blood Transfusion</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D002249" MajorTopicYN="N">Carbon Monoxide Poisoning</DescriptorName>
+          <QualifierName UI="Q000097" MajorTopicYN="N">blood</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D003327" MajorTopicYN="N">Coronary Disease</DescriptorName>
+          <QualifierName UI="Q000097" MajorTopicYN="N">blood</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D004163" MajorTopicYN="N">Diphosphoglyceric Acids</DescriptorName>
+          <QualifierName UI="Q000378" MajorTopicYN="N">metabolism</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D006454" MajorTopicYN="N">Hemoglobins</DescriptorName>
+          <QualifierName UI="Q000502" MajorTopicYN="Y">physiology</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D006801" MajorTopicYN="N">Humans</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D006859" MajorTopicYN="N">Hydrogen</DescriptorName>
+          <QualifierName UI="Q000502" MajorTopicYN="N">physiology</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D006863" MajorTopicYN="N">Hydrogen-Ion Concentration</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D000860" MajorTopicYN="N">Hypoxia</DescriptorName>
+          <QualifierName UI="Q000097" MajorTopicYN="N">blood</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D008168" MajorTopicYN="N">Lung</DescriptorName>
+          <QualifierName UI="Q000502" MajorTopicYN="N">physiology</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D008962" MajorTopicYN="N">Models, Theoretical</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D010100" MajorTopicYN="N">Oxygen</DescriptorName>
+          <QualifierName UI="Q000097" MajorTopicYN="N">blood</QualifierName>
+          <QualifierName UI="Q000378" MajorTopicYN="Y">metabolism</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D010101" MajorTopicYN="N">Oxygen Consumption</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D010108" MajorTopicYN="N">Oxyhemoglobins</DescriptorName>
+          <QualifierName UI="Q000502" MajorTopicYN="N">physiology</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D010313" MajorTopicYN="N">Partial Pressure</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D012131" MajorTopicYN="N">Respiratory Insufficiency</DescriptorName>
+          <QualifierName UI="Q000097" MajorTopicYN="N">blood</QualifierName>
+        </MeshHeading>
+      </MeshHeadingList>
+      <NumberOfReferences>115</NumberOfReferences>
+      <OtherID Source="NASA">76062994</OtherID>
+    </MedlineCitation>
+    <PubmedData>
+      <History>
+        <PubMedPubDate PubStatus="pubmed">
+          <Year>1975</Year>
+          <Month>1</Month>
+          <Day>1</Day>
+        </PubMedPubDate>
+        <PubMedPubDate PubStatus="medline">
+          <Year>1975</Year>
+          <Month>1</Month>
+          <Day>1</Day>
+          <Hour>0</Hour>
+          <Minute>1</Minute>
+        </PubMedPubDate>
+        <PubMedPubDate PubStatus="entrez">
+          <Year>1975</Year>
+          <Month>1</Month>
+          <Day>1</Day>
+          <Hour>0</Hour>
+          <Minute>0</Minute>
+        </PubMedPubDate>
+      </History>
+      <PublicationStatus>ppublish</PublicationStatus>
+      <ArticleIdList>
+        <ArticleId IdType="pubmed">111</ArticleId>
+      </ArticleIdList>
+    </PubmedData>
+  </PubmedArticle>
+<PubmedArticle>
+    <MedlineCitation Status="MEDLINE" IndexingMethod="Manual" Owner="NLM">
+      <PMID Version="1">116</PMID>
+      <DateCompleted>
+        <Year>1976</Year>
+        <Month>03</Month>
+        <Day>01</Day>
+      </DateCompleted>
+      <DateRevised>
+        <Year>2018</Year>
+        <Month>11</Month>
+        <Day>13</Day>
+      </DateRevised>
+      <Article PubModel="Print">
+        <Journal>
+          <ISSN IssnType="Print">0007-1188</ISSN>
+          <JournalIssue CitedMedium="Print">
+            <Volume>55</Volume>
+            <Issue>2</Issue>
+            <PubDate>
+              <Year>1975</Year>
+              <Month>Oct</Month>
+            </PubDate>
+          </JournalIssue>
+          <Title>British journal of pharmacology</Title>
+          <ISOAbbreviation>Br J Pharmacol</ISOAbbreviation>
+        </Journal>
+        <ArticleTitle>Proceedings: The mechanism of "adrenaline reversal" in the anaesthetized cat and rabbit.</ArticleTitle>
+        <Pagination>
+          <MedlinePgn>282P-283P</MedlinePgn>
+        </Pagination>
+        <AuthorList CompleteYN="Y">
+          <Author ValidYN="Y">
+            <LastName>Grundy</LastName>
+            <ForeName>H C</ForeName>
+            <Initials>HC</Initials>
+          </Author>
+          <Author ValidYN="Y">
+            <LastName>Grundy</LastName>
+            <ForeName>H F</ForeName>
+            <Initials>HF</Initials>
+          </Author>
+        </AuthorList>
+        <Language>eng</Language>
+        <PublicationTypeList>
+          <PublicationType UI="D016428">Journal Article</PublicationType>
+        </PublicationTypeList>
+      </Article>
+      <MedlineJournalInfo>
+        <Country>England</Country>
+        <MedlineTA>Br J Pharmacol</MedlineTA>
+        <NlmUniqueID>7502536</NlmUniqueID>
+        <ISSNLinking>0007-1188</ISSNLinking>
+      </MedlineJournalInfo>
+      <ChemicalList>
+        <Chemical>
+          <RegistryNumber>0</RegistryNumber>
+          <NameOfSubstance UI="D000316">Adrenergic alpha-Agonists</NameOfSubstance>
+        </Chemical>
+        <Chemical>
+          <RegistryNumber>0</RegistryNumber>
+          <NameOfSubstance UI="D000318">Adrenergic beta-Agonists</NameOfSubstance>
+        </Chemical>
+        <Chemical>
+          <RegistryNumber>0</RegistryNumber>
+          <NameOfSubstance UI="D014665">Vasodilator Agents</NameOfSubstance>
+        </Chemical>
+        <Chemical>
+          <RegistryNumber>YKH834O4BH</RegistryNumber>
+          <NameOfSubstance UI="D004837">Epinephrine</NameOfSubstance>
+        </Chemical>
+      </ChemicalList>
+      <CitationSubset>IM</CitationSubset>
+      <MeshHeadingList>
+        <MeshHeading>
+          <DescriptorName UI="D000316" MajorTopicYN="N">Adrenergic alpha-Agonists</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D000318" MajorTopicYN="N">Adrenergic beta-Agonists</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D000818" MajorTopicYN="N">Animals</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D002415" MajorTopicYN="N">Cats</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D004837" MajorTopicYN="N">Epinephrine</DescriptorName>
+          <QualifierName UI="Q000494" MajorTopicYN="Y">pharmacology</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D066298" MajorTopicYN="N">In Vitro Techniques</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D011817" MajorTopicYN="N">Rabbits</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D014665" MajorTopicYN="N">Vasodilator Agents</DescriptorName>
+          <QualifierName UI="Q000494" MajorTopicYN="N">pharmacology</QualifierName>
+        </MeshHeading>
+      </MeshHeadingList>
+    </MedlineCitation>
+    <PubmedData>
+      <History>
+        <PubMedPubDate PubStatus="pubmed">
+          <Year>1975</Year>
+          <Month>10</Month>
+          <Day>1</Day>
+        </PubMedPubDate>
+        <PubMedPubDate PubStatus="medline">
+          <Year>1975</Year>
+          <Month>10</Month>
+          <Day>1</Day>
+          <Hour>0</Hour>
+          <Minute>1</Minute>
+        </PubMedPubDate>
+        <PubMedPubDate PubStatus="entrez">
+          <Year>1975</Year>
+          <Month>10</Month>
+          <Day>1</Day>
+          <Hour>0</Hour>
+          <Minute>0</Minute>
+        </PubMedPubDate>
+      </History>
+      <PublicationStatus>ppublish</PublicationStatus>
+      <ArticleIdList>
+        <ArticleId IdType="pubmed">116</ArticleId>
+        <ArticleId IdType="pmc">PMC1666813</ArticleId>
+      </ArticleIdList>
+      <ReferenceList>
+        <Reference>
+          <Citation>J Pharmacol Exp Ther. 1953 Jul;108(3):281-91</Citation>
+          <ArticleIdList>
+            <ArticleId IdType="pubmed">13070147</ArticleId>
+          </ArticleIdList>
+        </Reference>
+        <Reference>
+          <Citation>Br J Pharmacol Chemother. 1964 Dec;23:592-9</Citation>
+          <ArticleIdList>
+            <ArticleId IdType="pubmed">14256816</ArticleId>
+          </ArticleIdList>
+        </Reference>
+        <Reference>
+          <Citation>J Physiol. 1906 May 31;34(3):163-206</Citation>
+          <ArticleIdList>
+            <ArticleId IdType="pubmed">16992821</ArticleId>
+          </ArticleIdList>
+        </Reference>
+      </ReferenceList>
+    </PubmedData>
+  </PubmedArticle>
+<PubmedArticle>
+    <MedlineCitation Status="MEDLINE" IndexingMethod="Manual" Owner="NLM">
+      <PMID Version="1">602</PMID>
+      <DateCompleted>
+        <Year>1976</Year>
+        <Month>02</Month>
+        <Day>20</Day>
+      </DateCompleted>
+      <DateRevised>
+        <Year>2023</Year>
+        <Month>08</Month>
+        <Day>15</Day>
+      </DateRevised>
+      <Article PubModel="Print">
+        <Journal>
+          <ISSN IssnType="Print">0093-7061</ISSN>
+          <JournalIssue CitedMedium="Print">
+            <Volume>4</Volume>
+            <Issue>6</Issue>
+            <PubDate>
+              <Year>1975</Year>
+              <Month>Dec</Month>
+            </PubDate>
+          </JournalIssue>
+          <Title>Modern healthcare. [Short-term care ed.]</Title>
+          <ISOAbbreviation>Mod Healthc (Short Term Care)</ISOAbbreviation>
+        </Journal>
+        <ArticleTitle>Mental health reform fails.</ArticleTitle>
+        <Pagination>
+          <MedlinePgn>45-8</MedlinePgn>
+        </Pagination>
+        <Language>eng</Language>
+        <PublicationTypeList>
+          <PublicationType UI="D016428">Journal Article</PublicationType>
+        </PublicationTypeList>
+      </Article>
+      <MedlineJournalInfo>
+        <Country>United States</Country>
+        <MedlineTA>Mod Healthc (Short Term Care)</MedlineTA>
+        <NlmUniqueID>0417653</NlmUniqueID>
+        <ISSNLinking>0093-7061</ISSNLinking>
+      </MedlineJournalInfo>
+      <CitationSubset>IM</CitationSubset>
+      <MeshHeadingList>
+        <MeshHeading>
+          <DescriptorName UI="D000359" MajorTopicYN="Y">Aftercare</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D000368" MajorTopicYN="N">Aged</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D003156" MajorTopicYN="Y">Community Mental Health Services</DescriptorName>
+          <QualifierName UI="Q000592" MajorTopicYN="N">standards</QualifierName>
+          <QualifierName UI="Q000600" MajorTopicYN="N">supply &amp; distribution</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D005260" MajorTopicYN="N">Female</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D005380" MajorTopicYN="N">Financing, Government</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D005581" MajorTopicYN="N">Foster Home Care</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D006760" MajorTopicYN="N">Hospitalization</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D006778" MajorTopicYN="N">Hospitals, Psychiatric</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D006801" MajorTopicYN="N">Humans</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D008607" MajorTopicYN="N">Intellectual Disability</DescriptorName>
+          <QualifierName UI="Q000534" MajorTopicYN="N">rehabilitation</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D008297" MajorTopicYN="N">Male</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D001523" MajorTopicYN="N">Mental Disorders</DescriptorName>
+          <QualifierName UI="Q000534" MajorTopicYN="Y">rehabilitation</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D009735" MajorTopicYN="N">Nursing Homes</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D012112" MajorTopicYN="N">Residential Facilities</DescriptorName>
+          <QualifierName UI="Q000592" MajorTopicYN="N">standards</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D012926" MajorTopicYN="N">Social Control, Formal</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D014481" MajorTopicYN="N" Type="Geographic">United States</DescriptorName>
+        </MeshHeading>
+      </MeshHeadingList>
+    </MedlineCitation>
+    <PubmedData>
+      <History>
+        <PubMedPubDate PubStatus="pubmed">
+          <Year>1975</Year>
+          <Month>12</Month>
+          <Day>1</Day>
+        </PubMedPubDate>
+        <PubMedPubDate PubStatus="medline">
+          <Year>1975</Year>
+          <Month>12</Month>
+          <Day>1</Day>
+          <Hour>0</Hour>
+          <Minute>1</Minute>
+        </PubMedPubDate>
+        <PubMedPubDate PubStatus="entrez">
+          <Year>1975</Year>
+          <Month>12</Month>
+          <Day>1</Day>
+          <Hour>0</Hour>
+          <Minute>0</Minute>
+        </PubMedPubDate>
+      </History>
+      <PublicationStatus>ppublish</PublicationStatus>
+      <ArticleIdList>
+        <ArticleId IdType="pubmed">602</ArticleId>
+      </ArticleIdList>
+    </PubmedData>
+  </PubmedArticle>
+<PubmedArticle>
+    <MedlineCitation Status="MEDLINE" IndexingMethod="Manual" Owner="NLM">
+      <PMID Version="1">4627</PMID>
+      <DateCompleted>
+        <Year>1976</Year>
+        <Month>07</Month>
+        <Day>06</Day>
+      </DateCompleted>
+      <DateRevised>
+        <Year>2008</Year>
+        <Month>11</Month>
+        <Day>21</Day>
+      </DateRevised>
+      <Article PubModel="Print">
+        <Journal>
+          <ISSN IssnType="Print">0092-623X</ISSN>
+          <JournalIssue CitedMedium="Print">
+            <Volume>1</Volume>
+            <Issue>4</Issue>
+            <PubDate>
+              <Year>1975</Year>
+              <Season>Summer</Season>
+            </PubDate>
+          </JournalIssue>
+          <Title>Journal of sex &amp; marital therapy</Title>
+          <ISOAbbreviation>J Sex Marital Ther</ISOAbbreviation>
+        </Journal>
+        <ArticleTitle>Behavioral and psychodynamic dimensions of the new sex therapy.</ArticleTitle>
+        <Pagination>
+          <MedlinePgn>335-40</MedlinePgn>
+        </Pagination>
+        <Abstract>
+          <AbstractText>The new sexual therapy, a brief outpatient treatment of sexual dysfunction consisting of structured sexual exercises and conjoint therapeutic sessions, is a systematic intergration of behavioral and psychodynamic elements. Formally consisting of many defining characteristics of a behavior therapy including the direct treatment of a specified problem and the application of behavioral principles, the new sex therapy also relies on psychodynamic understanding. The result is synergistic. Psychodynamic understanding underlies appropriate behavioral intervention, and psychodynamic exploration of resistance enhances the effectiveness of behavioral methods. Behavioral techniques facilitate the most rapid implementation of therapeutic insight. The integration of approaches in the new sex therapy has general significance for psychotherapeutic theory and practice.</AbstractText>
+        </Abstract>
+        <AuthorList CompleteYN="Y">
+          <Author ValidYN="Y">
+            <LastName>Sollod</LastName>
+            <ForeName>R N</ForeName>
+            <Initials>RN</Initials>
+          </Author>
+        </AuthorList>
+        <Language>eng</Language>
+        <PublicationTypeList>
+          <PublicationType UI="D016428">Journal Article</PublicationType>
+        </PublicationTypeList>
+      </Article>
+      <MedlineJournalInfo>
+        <Country>England</Country>
+        <MedlineTA>J Sex Marital Ther</MedlineTA>
+        <NlmUniqueID>7502387</NlmUniqueID>
+        <ISSNLinking>0092-623X</ISSNLinking>
+      </MedlineJournalInfo>
+      <CitationSubset>IM</CitationSubset>
+      <MeshHeadingList>
+        <MeshHeading>
+          <DescriptorName UI="D001521" MajorTopicYN="N">Behavior Therapy</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D003142" MajorTopicYN="N">Communication</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D003887" MajorTopicYN="N">Desensitization, Psychologic</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D005260" MajorTopicYN="N">Female</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D006801" MajorTopicYN="N">Humans</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D007398" MajorTopicYN="N">Interpersonal Relations</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D008297" MajorTopicYN="N">Male</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D001523" MajorTopicYN="N">Mental Disorders</DescriptorName>
+          <QualifierName UI="Q000150" MajorTopicYN="N">complications</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D011614" MajorTopicYN="Y">Psychotherapy, Brief</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D012057" MajorTopicYN="N">Reinforcement, Verbal</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D012064" MajorTopicYN="N">Relaxation Therapy</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D012736" MajorTopicYN="N">Sex Education</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D012725" MajorTopicYN="Y">Sexual Behavior</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D012735" MajorTopicYN="N">Sexual Dysfunction, Physiological</DescriptorName>
+          <QualifierName UI="Q000628" MajorTopicYN="Y">therapy</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D014110" MajorTopicYN="N">Touch</DescriptorName>
+        </MeshHeading>
+      </MeshHeadingList>
+    </MedlineCitation>
+    <PubmedData>
+      <History>
+        <PubMedPubDate PubStatus="pubmed">
+          <Year>1975</Year>
+          <Month>1</Month>
+          <Day>1</Day>
+        </PubMedPubDate>
+        <PubMedPubDate PubStatus="medline">
+          <Year>1975</Year>
+          <Month>1</Month>
+          <Day>1</Day>
+          <Hour>0</Hour>
+          <Minute>1</Minute>
+        </PubMedPubDate>
+        <PubMedPubDate PubStatus="entrez">
+          <Year>1975</Year>
+          <Month>1</Month>
+          <Day>1</Day>
+          <Hour>0</Hour>
+          <Minute>0</Minute>
+        </PubMedPubDate>
+      </History>
+      <PublicationStatus>ppublish</PublicationStatus>
+      <ArticleIdList>
+        <ArticleId IdType="pubmed">4627</ArticleId>
+        <ArticleId IdType="doi">10.1080/00926237508403708</ArticleId>
+      </ArticleIdList>
+    </PubmedData>
+  </PubmedArticle>
+<PubmedArticle>
+    <MedlineCitation Status="MEDLINE" IndexingMethod="Manual" Owner="NLM">
+      <PMID Version="1">23306</PMID>
+      <DateCompleted>
+        <Year>1978</Year>
+        <Month>03</Month>
+        <Day>10</Day>
+      </DateCompleted>
+      <DateRevised>
+        <Year>2019</Year>
+        <Month>12</Month>
+        <Day>10</Day>
+      </DateRevised>
+      <Article PubModel="Print">
+        <Journal>
+          <ISSN IssnType="Print">0014-4908</ISSN>
+          <JournalIssue CitedMedium="Print">
+            <Volume>14</Volume>
+            <Issue>1-2</Issue>
+            <PubDate>
+              <MedlineDate>1977 Jul-Aug</MedlineDate>
+            </PubDate>
+          </JournalIssue>
+          <Title>Experimentelle Pathologie</Title>
+          <ISOAbbreviation>Exp Pathol (Jena)</ISOAbbreviation>
+        </Journal>
+        <ArticleTitle>[The usefulness of ruthenium red in dye exclusion test on cultured cells (author's transl)].</ArticleTitle>
+        <Pagination>
+          <MedlinePgn>24-32</MedlinePgn>
+        </Pagination>
+        <Abstract>
+          <AbstractText Label="QUESTION" NlmCategory="OBJECTIVE">The reliability of statements and the reproducibility of results derived from experiments on cell cultures are dependent on the use of practicable methods for most objective assay of the state of the cells. The experiments were to clarify the following questions: 1. Is it possible to assay vital and nonvital cells by use of the dye exclusion test (FET)? 2. Are intact cells also stained by FET? 3. Will there be a possibility to make FET more sensitive to obtain more reliable statements?</AbstractText>
+        </Abstract>
+        <AuthorList CompleteYN="Y">
+          <Author ValidYN="Y">
+            <LastName>Mickwitz</LastName>
+            <ForeName>C U</ForeName>
+            <Initials>CU</Initials>
+          </Author>
+          <Author ValidYN="Y">
+            <LastName>Zipper</LastName>
+            <ForeName>J</ForeName>
+            <Initials>J</Initials>
+          </Author>
+          <Author ValidYN="Y">
+            <LastName>Mauersberger</LastName>
+            <ForeName>B</ForeName>
+            <Initials>B</Initials>
+          </Author>
+          <Author ValidYN="Y">
+            <LastName>Axt</LastName>
+            <ForeName>J</ForeName>
+            <Initials>J</Initials>
+          </Author>
+          <Author ValidYN="Y">
+            <LastName>Heder</LastName>
+            <ForeName>G</ForeName>
+            <Initials>G</Initials>
+          </Author>
+        </AuthorList>
+        <Language>ger</Language>
+        <PublicationTypeList>
+          <PublicationType UI="D016428">Journal Article</PublicationType>
+        </PublicationTypeList>
+        <VernacularTitle>Zur Verwendung von Rutheniumrot im Farbstoffexklusionstest an kultivierten Zellen.</VernacularTitle>
+      </Article>
+      <MedlineJournalInfo>
+        <Country>Germany</Country>
+        <MedlineTA>Exp Pathol (Jena)</MedlineTA>
+        <NlmUniqueID>0113124</NlmUniqueID>
+        <ISSNLinking>0014-4908</ISSNLinking>
+      </MedlineJournalInfo>
+      <ChemicalList>
+        <Chemical>
+          <RegistryNumber>0</RegistryNumber>
+          <NameOfSubstance UI="D004396">Coloring Agents</NameOfSubstance>
+        </Chemical>
+        <Chemical>
+          <RegistryNumber>0</RegistryNumber>
+          <NameOfSubstance UI="D003470">Culture Media</NameOfSubstance>
+        </Chemical>
+        <Chemical>
+          <RegistryNumber>11103-72-3</RegistryNumber>
+          <NameOfSubstance UI="D012430">Ruthenium Red</NameOfSubstance>
+        </Chemical>
+        <Chemical>
+          <RegistryNumber>7UI0TKC3U5</RegistryNumber>
+          <NameOfSubstance UI="D012428">Ruthenium</NameOfSubstance>
+        </Chemical>
+        <Chemical>
+          <RegistryNumber>EC 3.4.21.4</RegistryNumber>
+          <NameOfSubstance UI="D014357">Trypsin</NameOfSubstance>
+        </Chemical>
+        <Chemical>
+          <RegistryNumber>I2ZWO3LS3M</RegistryNumber>
+          <NameOfSubstance UI="D014343">Trypan Blue</NameOfSubstance>
+        </Chemical>
+      </ChemicalList>
+      <CitationSubset>IM</CitationSubset>
+      <MeshHeadingList>
+        <MeshHeading>
+          <DescriptorName UI="D002460" MajorTopicYN="N">Cell Line</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D002470" MajorTopicYN="Y">Cell Survival</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D004396" MajorTopicYN="N">Coloring Agents</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D003470" MajorTopicYN="N">Culture Media</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D003584" MajorTopicYN="Y">Cytological Techniques</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D006358" MajorTopicYN="N">Hot Temperature</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D006863" MajorTopicYN="N">Hydrogen-Ion Concentration</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D007739" MajorTopicYN="N">L Cells</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D009994" MajorTopicYN="N">Osmolar Concentration</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D012428" MajorTopicYN="Y">Ruthenium</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D012430" MajorTopicYN="Y">Ruthenium Red</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D013010" MajorTopicYN="N">Sonication</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D014343" MajorTopicYN="N">Trypan Blue</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D014357" MajorTopicYN="N">Trypsin</DescriptorName>
+          <QualifierName UI="Q000494" MajorTopicYN="N">pharmacology</QualifierName>
+        </MeshHeading>
+      </MeshHeadingList>
+    </MedlineCitation>
+    <PubmedData>
+      <History>
+        <PubMedPubDate PubStatus="pubmed">
+          <Year>1977</Year>
+          <Month>7</Month>
+          <Day>1</Day>
+        </PubMedPubDate>
+        <PubMedPubDate PubStatus="medline">
+          <Year>1977</Year>
+          <Month>7</Month>
+          <Day>1</Day>
+          <Hour>0</Hour>
+          <Minute>1</Minute>
+        </PubMedPubDate>
+        <PubMedPubDate PubStatus="entrez">
+          <Year>1977</Year>
+          <Month>7</Month>
+          <Day>1</Day>
+          <Hour>0</Hour>
+          <Minute>0</Minute>
+        </PubMedPubDate>
+      </History>
+      <PublicationStatus>ppublish</PublicationStatus>
+      <ArticleIdList>
+        <ArticleId IdType="pubmed">23306</ArticleId>
+      </ArticleIdList>
+    </PubmedData>
+  </PubmedArticle>
+<PubmedArticle>
+    <MedlineCitation Status="MEDLINE" IndexingMethod="Manual" Owner="NLM">
+      <PMID Version="1">34135</PMID>
+      <DateCompleted>
+        <Year>1979</Year>
+        <Month>05</Month>
+        <Day>23</Day>
+      </DateCompleted>
+      <DateRevised>
+        <Year>2021</Year>
+        <Month>01</Month>
+        <Day>11</Day>
+      </DateRevised>
+      <Article PubModel="Print">
+        <Journal>
+          <ISSN IssnType="Print">0304-3959</ISSN>
+          <JournalIssue CitedMedium="Print">
+            <Volume>6</Volume>
+            <Issue>1</Issue>
+            <PubDate>
+              <Year>1979</Year>
+              <Month>Feb</Month>
+            </PubDate>
+          </JournalIssue>
+          <Title>Pain</Title>
+          <ISOAbbreviation>Pain</ISOAbbreviation>
+        </Journal>
+        <ArticleTitle>An evaluation of the McGill pain questionnaire for use in dental pain assessment.</ArticleTitle>
+        <Pagination>
+          <MedlinePgn>23-33</MedlinePgn>
+        </Pagination>
+        <ELocationID EIdType="doi" ValidYN="Y">10.1016/0304-3959(79)90137-4</ELocationID>
+        <Abstract>
+          <AbstractText>Pain following tooth extraction was assessed in 60 patients using the McGill Pain Questionnaire and the Anxiety Differential, along with other measures of patient expectations and behavior. The McGill Pain Questionnaire demonstrated efficacy in assessing postextraction pain with subscale measures relating to situational anxiety, recovery time and use of analgesics. Significant overlap among the subscales (7--58% common variance) was found suggesting further scale refinement is indicated. Pain descriptive words used and mean subscale scores were similar to those previously reported for toothache pain.</AbstractText>
+        </Abstract>
+        <AuthorList CompleteYN="Y">
+          <Author ValidYN="Y">
+            <LastName>van Buren</LastName>
+            <ForeName>Janice</ForeName>
+            <Initials>J</Initials>
+            <AffiliationInfo>
+              <Affiliation>Department of Psychology, Western Washington University, Bellingham, Wash. 98225 U.S.A.</Affiliation>
+            </AffiliationInfo>
+          </Author>
+          <Author ValidYN="Y">
+            <LastName>Kleinknecht</LastName>
+            <ForeName>Ronald A</ForeName>
+            <Initials>RA</Initials>
+          </Author>
+        </AuthorList>
+        <Language>eng</Language>
+        <PublicationTypeList>
+          <PublicationType UI="D016428">Journal Article</PublicationType>
+          <PublicationType UI="D013486">Research Support, U.S. Gov't, Non-P.H.S.</PublicationType>
+        </PublicationTypeList>
+      </Article>
+      <MedlineJournalInfo>
+        <Country>United States</Country>
+        <MedlineTA>Pain</MedlineTA>
+        <NlmUniqueID>7508686</NlmUniqueID>
+        <ISSNLinking>0304-3959</ISSNLinking>
+      </MedlineJournalInfo>
+      <ChemicalList>
+        <Chemical>
+          <RegistryNumber>0</RegistryNumber>
+          <NameOfSubstance UI="D000701">Analgesics, Opioid</NameOfSubstance>
+        </Chemical>
+      </ChemicalList>
+      <CitationSubset>IM</CitationSubset>
+      <MeshHeadingList>
+        <MeshHeading>
+          <DescriptorName UI="D000293" MajorTopicYN="N">Adolescent</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D000328" MajorTopicYN="N">Adult</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D000701" MajorTopicYN="N">Analgesics, Opioid</DescriptorName>
+          <QualifierName UI="Q000627" MajorTopicYN="N">therapeutic use</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D001007" MajorTopicYN="N">Anxiety</DescriptorName>
+          <QualifierName UI="Q000523" MajorTopicYN="N">psychology</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D005163" MajorTopicYN="N">Factor Analysis, Statistical</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D005260" MajorTopicYN="N">Female</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D006801" MajorTopicYN="N">Humans</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D008297" MajorTopicYN="N">Male</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D010146" MajorTopicYN="N">Pain</DescriptorName>
+          <QualifierName UI="Q000188" MajorTopicYN="N">drug therapy</QualifierName>
+          <QualifierName UI="Q000523" MajorTopicYN="Y">psychology</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D011795" MajorTopicYN="N">Surveys and Questionnaires</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D014081" MajorTopicYN="Y">Tooth Extraction</DescriptorName>
+        </MeshHeading>
+      </MeshHeadingList>
+    </MedlineCitation>
+    <PubmedData>
+      <History>
+        <PubMedPubDate PubStatus="pubmed">
+          <Year>1979</Year>
+          <Month>2</Month>
+          <Day>1</Day>
+        </PubMedPubDate>
+        <PubMedPubDate PubStatus="medline">
+          <Year>1979</Year>
+          <Month>2</Month>
+          <Day>1</Day>
+          <Hour>0</Hour>
+          <Minute>1</Minute>
+        </PubMedPubDate>
+        <PubMedPubDate PubStatus="entrez">
+          <Year>1979</Year>
+          <Month>2</Month>
+          <Day>1</Day>
+          <Hour>0</Hour>
+          <Minute>0</Minute>
+        </PubMedPubDate>
+      </History>
+      <PublicationStatus>ppublish</PublicationStatus>
+      <ArticleIdList>
+        <ArticleId IdType="pubmed">34135</ArticleId>
+        <ArticleId IdType="doi">10.1016/0304-3959(79)90137-4</ArticleId>
+        <ArticleId IdType="pii">00006396-197902000-00003</ArticleId>
+      </ArticleIdList>
+    </PubmedData>
+  </PubmedArticle>
+</PubmedArticleSet>

@@ -1,0 +1,23 @@
+[project]
+name = "ckg-pubmed"
+version = "0.1.0"
+description = "PubMed source for CKG: typed views over PubMed XML, downloads, and graph builds."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = [
+	"ckg-utils",
+]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[dependency-groups]
+# ckg-dtd generates models/pubmed_250101.py from dtd/ (scripts/generate_models.py)
+# and the drift test checks the committed module against it.
+dev = ["ckg-dtd"]
+
+[tool.uv.sources]
+ckg-utils = { workspace = true }
+ckg-dtd = { workspace = true }
