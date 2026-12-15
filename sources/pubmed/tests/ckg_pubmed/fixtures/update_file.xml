@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE PubmedArticleSet PUBLIC "-//NLM//DTD PubMedArticle, 1st January 2025//EN" "https://dtd.nlm.nih.gov/ncbi/pubmed/out/pubmed_250101.dtd">
+<!-- A synthetic update file: one revised record, one book record (skipped by
+     the readers), then the DeleteCitation block that ends real update files. -->
+<PubmedArticleSet>
+<PubmedArticle>
+    <MedlineCitation Status="PubMed-not-MEDLINE" Owner="NLM">
+      <PMID Version="1">99000002</PMID>
+      <Article PubModel="Electronic">
+        <Journal>
+          <JournalIssue CitedMedium="Internet">
+            <PubDate>
+              <MedlineDate>Winter</MedlineDate>
+            </PubDate>
+          </JournalIssue>
+        </Journal>
+        <ArticleTitle>A revised record.</ArticleTitle>
+        <ELocationID EIdType="doi" ValidYN="Y">10.9999/revised</ELocationID>
+        <Language>eng</Language>
+        <PublicationTypeList>
+          <PublicationType UI="D016428">Journal Article</PublicationType>
+        </PublicationTypeList>
+      </Article>
+      <MedlineJournalInfo>
+        <MedlineTA>Revised J</MedlineTA>
+      </MedlineJournalInfo>
+    </MedlineCitation>
+  </PubmedArticle>
+<PubmedBookArticle>
+    <BookDocument>
+      <PMID Version="1">99000003</PMID>
+      <ArticleIdList>
+        <ArticleId IdType="bookaccession">NBK0001</ArticleId>
+      </ArticleIdList>
+      <Book>
+        <Publisher>
+          <PublisherName>Example Press</PublisherName>
+        </Publisher>
+        <BookTitle book="synthetic">A Book</BookTitle>
+        <PubDate>
+          <Year>2024</Year>
+        </PubDate>
+      </Book>
+    </BookDocument>
+    <PubmedBookData>
+      <PublicationStatus>ppublish</PublicationStatus>
+      <ArticleIdList>
+        <ArticleId IdType="pubmed">99000003</ArticleId>
+      </ArticleIdList>
+    </PubmedBookData>
+  </PubmedBookArticle>
+<DeleteCitation>
+    <PMID Version="1">111</PMID>
+    <PMID Version="1">99000004</PMID>
+  </DeleteCitation>
+</PubmedArticleSet>
