@@ -34,6 +34,11 @@ from .authors import (
 	get_authors,
 )
 
+from .corrections import (
+	CommentCorrection,
+	get_comments_corrections,
+)
+
 from .dates import (
 	HistoryDate,
 	get_article_dates,
@@ -99,6 +104,9 @@ __all__ = [
 	"AuthorIdentifier",
 	"get_author_list_complete",
 	"get_authors",
+
+	"CommentCorrection",
+	"get_comments_corrections",
 
 	"HistoryDate",
 	"get_article_dates",

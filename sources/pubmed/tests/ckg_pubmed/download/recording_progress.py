@@ -12,7 +12,7 @@ class RecordingProgress(Progress):
 		self.ended = False
 		self._current = None
 
-	def begin(self, total, unit="item"):
+	def begin(self, total, unit="item", name=None):
 		self.total = total
 		self.unit = unit
 

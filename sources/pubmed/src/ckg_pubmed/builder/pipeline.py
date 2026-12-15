@@ -1,0 +1,363 @@
+"""Build the all-papers table and the RDF graph from PubMed's files.
+
+The output directory holds:
+
+- ``parts/{stem}.articles.parquet`` and ``parts/{stem}.deleted.parquet``:
+  every record of each input, as read.
+- ``articles.parquet``: one row per PMID from its newest input, with
+  deleted PMIDs dropped. ``source_file`` says which input won.
+- ``latest.parquet``: the index behind it, PMID to the input and
+  record position that won.
+- ``rdf/{stem}.nt.gz``: triples for the articles whose newest record is
+  in that input and that pass the MeSH filter.
+- ``build.json``: what each part was made from, so a rerun redoes only
+  what changed. Running the build again after new update files arrive
+  is how a build is updated.
+"""
+
+import hashlib
+import json
+import multiprocessing
+import os
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from dataclasses import dataclass
+from pathlib import Path
+
+from ckg_utils.progress import Progress
+
+from .files import write_parts, write_rdf
+
+
+# Bump when the triples for the same record change, to rewrite every RDF part.
+MAPPING_VERSION = 1
+
+STATE_NAME = "build.json"
+ARTICLES_NAME = "articles.parquet"
+LATEST_NAME = "latest.parquet"
+PARTS = "parts"
+RDF = "rdf"
+
+
+@dataclass(frozen=True)
+class BuildResult:
+	"""What a build did."""
+
+	parsed: int
+	parse_skipped: int
+	articles: int
+	rdf_written: int
+	rdf_skipped: int
+	rdf_removed: int
+	rdf_articles: int
+
+
+def build(inputs, out, *, mesh_filter=None, workers=1, progress=None):
+	"""Build ``out`` from ``inputs`` (``InputFile`` objects, oldest first).
+
+	Args:
+		inputs: From ``local_inputs`` or ``remote_inputs``.
+		out: Output directory.
+		mesh_filter: MeSH UIs (from ``load_mesh_filter``); only articles
+			with one of them as a descriptor go into the RDF. ``None``
+			puts every article in.
+		workers: Processes for the per-file passes.
+		progress: A ``ckg_utils.progress.Progress``.
+
+	Returns:
+		A ``BuildResult``.
+	"""
+	out = Path(out)
+	progress = progress or Progress()
+	state = _load_state(out)
+
+	(out / PARTS).mkdir(parents=True, exist_ok=True)
+	(out / RDF).mkdir(parents=True, exist_ok=True)
+
+	by_stem = {item.stem: item for item in inputs}
+	_remove_stale(out, state, by_stem)
+
+	# Pass 1: read every input that changed into Parquet parts.
+	todo = [
+		item for item in inputs
+		if state["parts"].get(item.stem) != item.key
+		or not _articles_part(out, item).is_file()
+		or not _deleted_part(out, item).is_file()
+	]
+
+	def parsed(item, _result):
+		state["parts"][item.stem] = item.key
+		_save_state(out, state)
+
+	_run(
+		write_parts,
+		[(item, (item, _articles_part(out, item), _deleted_part(out, item))) for item in todo],
+		workers,
+		progress,
+		"Reading",
+		parsed,
+	)
+
+	# Consolidate: the newest record of each PMID, deletions applied.
+	progress.begin(1, "step", name="Consolidating")
+
+	try:
+		articles = _consolidate(out, inputs)
+		selected = _select(out, mesh_filter)
+		progress.step()
+	finally:
+		progress.end()
+
+	# Pass 2: write RDF for the inputs whose chosen records changed.
+	written = 0
+	removed = 0
+	rdf_articles = 0
+	jobs = []
+
+	for item in inputs:
+		positions = selected.get(item.name, ())
+		target = _rdf_part(out, item)
+		rdf_articles += len(positions)
+
+		if not positions:
+			if target.exists() or item.stem in state["rdf"]:
+				target.unlink(missing_ok=True)
+				state["rdf"].pop(item.stem, None)
+				removed += 1
+
+			continue
+
+		fingerprint = _fingerprint(item, positions)
+
+		if state["rdf"].get(item.stem) == fingerprint and target.is_file():
+			continue
+
+		jobs.append((item, fingerprint, (item, set(positions), target)))
+
+	_save_state(out, state)
+
+	def rdf_done(job, _result):
+		nonlocal written
+
+		item, fingerprint = job
+		state["rdf"][item.stem] = fingerprint
+		_save_state(out, state)
+		written += 1
+
+	_run(
+		write_rdf,
+		[((item, fingerprint), args) for item, fingerprint, args in jobs],
+		workers,
+		progress,
+		"Writing RDF",
+		rdf_done,
+	)
+
+	rdf_total = sum(1 for item in inputs if selected.get(item.name))
+
+	return BuildResult(
+		parsed=len(todo),
+		parse_skipped=len(inputs) - len(todo),
+		articles=articles,
+		rdf_written=written,
+		rdf_skipped=rdf_total - written,
+		rdf_removed=removed,
+		rdf_articles=rdf_articles,
+	)
+
+
+def _run(function, jobs, workers, progress, name, done):
+	"""Run ``function(*args)`` for each ``(tag, args)``, calling ``done(tag, result)`` as each finishes."""
+	progress.begin(len(jobs), "file", name=name)
+
+	try:
+		if workers <= 1 or len(jobs) <= 1:
+			for tag, args in jobs:
+				done(tag, function(*args))
+				progress.step()
+
+			return
+
+		# spawn, not fork: DuckDB's threads in this process make fork unsafe.
+		context = multiprocessing.get_context("spawn")
+
+		with ProcessPoolExecutor(max_workers=workers, mp_context=context) as pool:
+			futures = {pool.submit(function, *args): tag for tag, args in jobs}
+
+			try:
+				for future in as_completed(futures):
+					done(futures[future], future.result())
+					progress.step()
+			except BaseException:
+				for future in futures:
+					future.cancel()
+
+				raise
+	finally:
+		progress.end()
+
+
+def _consolidate(out, inputs):
+	"""Write ``articles.parquet`` and ``latest.parquet``; return the number of articles."""
+	import duckdb
+
+	if not inputs:
+		raise ValueError("No inputs to build from")
+
+	articles = [str(_articles_part(out, item)) for item in inputs]
+	deleted = [str(_deleted_part(out, item)) for item in inputs]
+	ranks = [(item.name, rank) for rank, item in enumerate(inputs)]
+
+	with duckdb.connect() as connection:
+		connection.execute("CREATE TEMP TABLE ranks (source_file VARCHAR, rank BIGINT)")
+		connection.executemany("INSERT INTO ranks VALUES (?, ?)", ranks)
+		connection.execute(
+			"""
+			CREATE TEMP TABLE latest AS
+			SELECT pmid, arg_max(struct_pack(source_file, position, deleted), rank * 1000000000 + position) AS event
+			FROM (
+				SELECT pmid, source_file, position, false AS deleted FROM read_parquet($articles)
+				UNION ALL
+				SELECT pmid, source_file, position, true AS deleted FROM read_parquet($deleted)
+			)
+			JOIN ranks USING (source_file)
+			GROUP BY pmid
+			""",
+			{"articles": articles, "deleted": deleted},
+		)
+
+		_copy(
+			connection,
+			"""
+			SELECT a.* EXCLUDE (position)
+			FROM read_parquet($articles) AS a
+			JOIN latest AS l
+				ON a.pmid = l.pmid
+				AND a.source_file = l.event.source_file
+				AND a.position = l.event.position
+			WHERE NOT l.event.deleted
+			ORDER BY a.pmid
+			""",
+			out / ARTICLES_NAME,
+			{"articles": articles},
+		)
+		_copy(
+			connection,
+			"""
+			SELECT pmid, event.source_file AS source_file, event.position AS position
+			FROM latest
+			WHERE NOT event.deleted
+			ORDER BY pmid
+			""",
+			out / LATEST_NAME,
+		)
+
+		return connection.execute("SELECT count(*) FROM latest WHERE NOT event.deleted").fetchone()[0]
+
+
+def _copy(connection, query, target, parameters=None):
+	"""Write a query's rows to a Parquet file, atomically."""
+	part = target.with_name(f"{target.name}.part")
+	part.unlink(missing_ok=True)
+
+	connection.execute(
+		f"COPY ({query}) TO '{_sql_path(part)}' (FORMAT parquet, COMPRESSION zstd)",
+		parameters or {},
+	)
+	os.replace(part, target)
+
+
+def _select(out, mesh_filter):
+	"""Return ``{source_file: sorted positions}`` of the articles that go into the RDF."""
+	import duckdb
+
+	where = ""
+	parameters = {}
+
+	if mesh_filter is not None:
+		where = "WHERE list_has_any(list_transform(a.mesh, lambda m: m.ui), $uis)"
+		parameters["uis"] = list(mesh_filter)
+
+	with duckdb.connect() as connection:
+		rows = connection.execute(
+			f"""
+			SELECT l.source_file, l.position
+			FROM read_parquet('{_sql_path(out / LATEST_NAME)}') AS l
+			JOIN read_parquet('{_sql_path(out / ARTICLES_NAME)}') AS a USING (pmid)
+			{where}
+			ORDER BY l.source_file, l.position
+			""",
+			parameters,
+		).fetchall()
+
+	chosen = {}
+
+	for source_file, position in rows:
+		chosen.setdefault(source_file, []).append(position)
+
+	return chosen
+
+
+def _fingerprint(item, positions):
+	"""Changes whenever the RDF part for ``item`` would: new contents, a new choice of records, or a new mapping."""
+	digest = hashlib.sha256()
+	digest.update(f"{MAPPING_VERSION}\n{item.key}\n".encode())
+	digest.update(",".join(map(str, positions)).encode())
+
+	return digest.hexdigest()
+
+
+def _remove_stale(out, state, by_stem):
+	"""Delete the parts of inputs that are gone (such as an older baseline year)."""
+	for kind in ("parts", "rdf"):
+		for stem in list(state[kind]):
+			if stem not in by_stem:
+				del state[kind][stem]
+
+	for path in (out / PARTS).glob("*.parquet"):
+		if path.name.split(".", 1)[0] not in by_stem:
+			path.unlink()
+
+	for path in (out / RDF).glob("*.nt.gz"):
+		if path.name.removesuffix(".nt.gz") not in by_stem:
+			path.unlink()
+
+	_save_state(out, state)
+
+
+def _articles_part(out, item):
+	return out / PARTS / f"{item.stem}.articles.parquet"
+
+
+def _deleted_part(out, item):
+	return out / PARTS / f"{item.stem}.deleted.parquet"
+
+
+def _rdf_part(out, item):
+	return out / RDF / f"{item.stem}.nt.gz"
+
+
+def _sql_path(path):
+	return str(path).replace("'", "''")
+
+
+def _load_state(out):
+	path = Path(out) / STATE_NAME
+
+	if path.exists():
+		state = json.loads(path.read_text(encoding="utf-8"))
+	else:
+		state = {}
+
+	state.setdefault("parts", {})
+	state.setdefault("rdf", {})
+
+	return state
+
+
+def _save_state(out, state):
+	path = Path(out) / STATE_NAME
+	part = path.with_name(f"{path.name}.part")
+
+	path.parent.mkdir(parents=True, exist_ok=True)
+	part.write_text(json.dumps(state, indent="\t", sort_keys=True) + "\n", encoding="utf-8", newline="")
+	os.replace(part, path)

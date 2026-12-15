@@ -7,6 +7,10 @@ requires-python = ">=3.12"
 license = "MIT"
 dependencies = [
 	"ckg-utils",
+	# Consolidates the build's per-file Parquet parts.
+	"duckdb>=2.0.1",
+	# Parquet output (through ckg_utils.parquet.ParquetWriter).
+	"pyarrow>=26.0.1",
 	# Progress bars in scripts/ (through ckg_utils.progress.TqdmProgress).
 	"tqdm",
 	# zoneinfo data for NCBI's New York timestamps on systems without it (Windows).
@@ -20,7 +24,11 @@ build-backend = "uv_build"
 [dependency-groups]
 # ckg-dtd generates models/pubmed_250101.py from dtd/ (scripts/generate_models.py)
 # and the drift test checks the committed module against it.
-dev = ["ckg-dtd"]
+# rdflib parses the build's N-Triples in tests.
+dev = [
+	"ckg-dtd",
+	"rdflib>=7.6.0",
+]
 
 [tool.uv.sources]
 ckg-utils = { workspace = true }

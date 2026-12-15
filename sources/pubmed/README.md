@@ -1,8 +1,9 @@
 # ckg_pubmed
 
 The PubMed source. It downloads or samples PubMed's XML (bulk baseline
-and update files, and E-utilities pulls), reads it, and will build an
-all-papers Parquet table and an RDF graph from it. Depends only on `ckg_utils` at runtime.
+and update files, and E-utilities pulls), reads it, and builds an
+all-papers Parquet table and an RDF graph from it. Runtime dependencies:
+`ckg_utils`, `pyarrow`, `duckdb`, `tqdm`, `tzdata`.
 
 Native IDs are kept everywhere: PMID, MeSH descriptor, qualifier and
 supplementary concept UIs, publication type UIs, grant IDs, DOI, PMC ID.
@@ -14,6 +15,7 @@ supplementary concept UIs, publication type UIs, grant IDs, DOI, PMC ID.
 | `ckg_pubmed.helpers` | `get_*` functions that turn a `PubmedArticle` into plain values and small dataclasses: PMID, title, journal, authors, MeSH headings, chemicals, grants, identifiers, dates. |
 | `ckg_pubmed.download` | `BulkClient` (NCBI's bulk site or a mirror), `fetch_mirror` (copy or sample it locally, with NCBI-identical `index.html` pages and a `manifest.json`), `EutilsClient` and `fetch_recent` (records changed since the last update file). |
 | `ckg_pubmed.sample` | `keep_pmid`: deterministic PMID-hash sampling with a salt; `sample_stream` samples a file, deletions included. |
+| `ckg_pubmed.builder` | `build` (the two-pass build below), `local_inputs` / `remote_inputs`, `load_mesh_filter`, and the per-article mappings `article_triples` and `article_row`. |
 | `ckg_pubmed.files` | `ArticleSetWriter` (reproducible `.xml.gz` output) and DOCTYPE checks that warn on an unsupported DTD. |
 
 ## Getting the data
@@ -58,6 +60,38 @@ uv run sources/pubmed/scripts/fetch_recent.py --out data/pubmed/sample10 --rate 
   PMIDs. `--no-progress` turns them off. The library functions take a
   `ckg_utils.progress.Progress` and report nothing by default.
 
+## Building the table and the graph
+
+```bash
+uv run sources/pubmed/scripts/build.py --in data/pubmed/sample10 --out data/pubmed/build10 \
+	--mesh-filter data/mesh/neoplasms.txt --workers 4
+```
+
+`--in` is a directory from `fetch.py` or a PubMed root URL (NCBI or a
+mirror), read as a stream. The output directory gets:
+
+| Path | What it holds |
+|---|---|
+| `articles.parquet` | One row per article: PMID, year, journal, languages, publication types, MeSH UIs with major flags, chemicals, supplementary concepts, grants, and the input it came from. Query it with DuckDB. |
+| `latest.parquet` | PMID to the input file and record that won. |
+| `rdf/{input}.nt.gz` | Gzipped N-Triples for the articles whose newest record is in that input and that have a descriptor from `--mesh-filter` (every article without it). Jena's `tdb2.xloader` loads them as they are. |
+| `parts/` | Every record of every input, as read. |
+| `build.json` | What each part was made from. |
+
+- **Updates.** Each input carries the UTC time its contents date from
+  (`manifest.json`). For every PMID the newest record wins, and a
+  `DeleteCitation` newer than it drops the article. `recent/` pulls
+  count as the newest inputs. To update a build, fetch the new files and
+  run the build again: unchanged inputs are not read again, and only RDF
+  files whose chosen records changed are rewritten.
+- **Filter file.** One MeSH UI per line; `#` starts a comment. The build
+  only compares UIs, so a list such as "every descriptor under C04"
+  has to be made from the MeSH descriptor file.
+- **Terms.** The field-to-term mapping is in the ckg_pubmed plan doc and
+  `builder/triples.py`. Abstracts are not written. Change
+  `MAPPING_VERSION` in `builder/pipeline.py` when the triples for the same
+  record change, so a rerun rewrites every RDF file.
+
 ## Example
 
 ```python
@@ -97,4 +131,5 @@ uv run pytest sources/pubmed
 
 `tests/ckg_pubmed/fixtures/` holds seven real records from the 2026
 baseline and two synthetic files (a modern record and an update file
-with a `DeleteCitation`). A test checks them against the DTD.
+with a `DeleteCitation`). `modern_article.nt` is the golden N-Triples
+for the modern record. A test checks them against the DTD.

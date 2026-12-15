@@ -11,6 +11,8 @@ in `sources/`.
 | `ckg_utils.xml.view` | Lazy, read-only object views over XML elements: `XmlView`, `TextView`, `CollectionView`, and the `child` / `attribute` descriptors. Generated view classes (see `ckg_dtd.codegen`) build on these. |
 | `ckg_utils.io` | `open_input` / `read_input`: open a path, bytes or stream, detecting gzip from the content. |
 | `ckg_utils.download` | `download_file`: atomic download with MD5 verification (from a digest or a `.md5` URL) and optional gunzip. MD5 helpers. |
+| `ckg_utils.rdf` | `IRI`, `Literal`, `literal()` (Python values to typed literals), `Namespace`, and `NTriplesWriter`, which streams N-Triples (gzipped for a `.gz` name, byte-for-byte reproducible) with correct escaping. |
+| `ckg_utils.parquet` | `ParquetWriter`: append dict rows to a Parquet file in row groups, atomically. Needs `pyarrow`, imported only when used. |
 | `ckg_utils.progress` | `Progress`, a do-nothing reporter that library code takes (an outer count of files or records, and an inner count per item), and `TqdmProgress`, which draws it as `tqdm` bars. `tqdm` is imported only by `TqdmProgress`, so it is not a dependency here. |
 | `ckg_utils.mirror` | Parse Apache-style directory listings and render them byte for byte as Apache does (`render_index`, `format_size`), write `.md5` sidecars, and `MirrorServer`, a local HTTP server that mimics a bulk-download site (optionally under a URL prefix such as `/pubmed/`, serving `index.html` pages as they are) for tests and offline work. |
 
