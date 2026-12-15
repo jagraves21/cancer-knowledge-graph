@@ -55,6 +55,14 @@ def test_download_with_md5_url(mirror, transport, out_dir):
 	assert list(output.parent.iterdir()) == [output]
 
 
+def test_download_reports_progress(mirror, transport, out_dir):
+	chunks = []
+
+	download_file(transport, mirror.url + "file.xml.gz", out_dir / "file.xml.gz", progress=chunks.append)
+
+	assert sum(chunks) == len(COMPRESSED)
+
+
 def test_uncompress_verifies_compressed_bytes(mirror, transport, out_dir):
 	output = out_dir / "file.xml"
 

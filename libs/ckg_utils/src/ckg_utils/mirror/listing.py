@@ -16,7 +16,12 @@ from urllib.parse import quote, unquote
 
 DATE_FORMAT = "%Y-%m-%d %H:%M"
 
-_SIZE_UNITS = ("", "K", "M", "G", "T", "P")
+_SIZE_UNITS = ("", "K", "M", "G", "T", "P", "E")
+
+# Apache's default minimum width of the name column.
+NAME_WIDTH = 23
+
+DEFAULT_FOOTER = " </body>\n</html>\n"
 
 # The link text may not contain markup or a line break. Otherwise a
 # link with no date after it (such as "Parent Directory") would match
@@ -63,17 +68,39 @@ def parse_size(value):
 
 
 def format_size(size):
-	"""Format a byte count the way Apache listings do (``"45M"``)."""
-	value = float(size)
+	"""Format a byte count exactly as Apache's directory pages do.
 
-	for unit in _SIZE_UNITS:
-		if value < 1024 or unit == _SIZE_UNITS[-1]:
-			if not unit:
-				return str(int(value))
+	This follows ``apr_strfsize``: always four characters, such as
+	``" 60 "``, ``"4.5K"``, ``" 19M"``, or ``"  - "`` for ``None``.
+	"""
+	if size is None or size < 0:
+		return "  - "
 
-			return f"{value:.1f}{unit}"
+	if size < 973:
+		return f"{size:3d} "
 
-		value /= 1024
+	for unit in _SIZE_UNITS[1:]:
+		remain = size & 1023
+		size >>= 10
+
+		if size >= 973:
+			continue
+
+		if size < 9 or (size == 9 and remain < 973):
+			tenths = (remain * 5 + 256) // 512
+
+			if tenths >= 10:
+				size += 1
+				tenths = 0
+
+			return f"{size}.{tenths}{unit}"
+
+		if remain >= 512:
+			size += 1
+
+		return f"{size:3d}{unit}"
+
+	return f"{size:3d}{_SIZE_UNITS[-1]}"
 
 
 def parse_listing(text):
@@ -108,53 +135,107 @@ def parse_listing(text):
 	return entries
 
 
-def render_listing(directory, url_path="/"):
-	"""Render an Apache-style index page for a local directory.
+def sort_entries(entries):
+	"""Return ``entries`` in Apache's order: directories first, then by name (byte order)."""
+	return sorted(entries, key=lambda entry: (not entry.is_dir, entry.name))
+
+
+def render_index(title, entries, parent_href="../", footer=DEFAULT_FOOTER):
+	"""Render an Apache-style index page for the given entries.
+
+	The layout matches Apache's ``mod_autoindex`` fancy listing as served
+	by ftp.ncbi.nlm.nih.gov, byte for byte: the name column widens to
+	fit the longest name (at least 23 characters), sizes use
+	``format_size``, and entries appear in the order given (see
+	``sort_entries``).
 
 	Args:
-		directory: Directory whose contents are listed.
-		url_path: Path shown in the page title, e.g. ``/pubmed/baseline/``.
+		title: Page title and heading, e.g. ``"Index of /pubmed/baseline"``.
+		entries: ``ListingEntry`` objects to list.
+		parent_href: Link for the "Parent Directory" row, or ``None`` to
+			leave the row out (as for a site's root).
+		footer: HTML written after the listing. The default closes the
+			page; a site that adds its own footer passes that instead.
 
 	Returns:
 		The page as a string.
 	"""
-	directory = Path(directory)
+	entries = list(entries)
+	names = [f"{entry.name}/" if entry.is_dir else entry.name for entry in entries]
+	width = max([NAME_WIDTH, *(len(name) for name in names)]) + 1
 
-	children = sorted(
-		directory.iterdir(),
-		key=lambda child: (not child.is_dir(), child.name.lower()),
-	)
+	rows = []
 
-	title = f"Index of {url_path}"
+	if parent_href is not None:
+		rows.append(
+			f'<a href="{html.escape(parent_href)}">Parent Directory</a>'
+			f"{' ' * (width - len('Parent Directory') + 21)}-   "
+		)
 
-	rows = [
-		f'<a href="../">{html.escape("Parent Directory")}</a>'
-		f"{' ' * 29}-   "
-	]
-
-	for child in children:
-		stat = child.stat()
-		name = f"{child.name}/" if child.is_dir() else child.name
-		modified = datetime.fromtimestamp(stat.st_mtime).strftime(DATE_FORMAT)
-		size = "-" if child.is_dir() else format_size(stat.st_size)
-		padding = " " * max(1, 25 - len(name))
+	for entry, name in zip(entries, names, strict=True):
+		modified = entry.modified.strftime(DATE_FORMAT) if entry.modified else " " * 16
+		size = format_size(None if entry.is_dir else entry.size)
 
 		rows.append(
 			f'<a href="{quote(name)}">{html.escape(name)}</a>'
-			f"{padding}{modified}  {size:>5}"
+			f"{' ' * (width - len(name))}{modified}  {size}  "
 		)
+
+	title = html.escape(title)
 
 	return (
 		'<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">\n'
 		"<html>\n"
 		" <head>\n"
-		f"  <title>{html.escape(title)}</title>\n"
+		f"  <title>{title}</title>\n"
 		" </head>\n"
 		" <body>\n"
-		f"<h1>{html.escape(title)}</h1>\n"
-		"<pre>Name                    Last modified      Size  <hr>"
+		f"<h1>{title}</h1>\n"
+		f"<pre>{'Name':<{width}}Last modified      Size  <hr>"
 		+ "\n".join(rows)
 		+ "\n<hr></pre>\n"
-		" </body>\n"
-		"</html>\n"
+		+ footer
+	)
+
+
+def directory_entries(directory):
+	"""Return a ``ListingEntry`` for each child of ``directory``, with sizes and times from the file system."""
+	entries = []
+
+	for child in Path(directory).iterdir():
+		stat = child.stat()
+
+		entries.append(
+			ListingEntry(
+				name=child.name,
+				modified=datetime.fromtimestamp(stat.st_mtime).replace(second=0, microsecond=0),
+				size=None if child.is_dir() else stat.st_size,
+				is_dir=child.is_dir(),
+			)
+		)
+
+	return sort_entries(entries)
+
+
+def render_listing(directory, url_path="/", footer=DEFAULT_FOOTER):
+	"""Render an Apache-style index page for a local directory, from its files' sizes and times.
+
+	Args:
+		directory: Directory whose contents are listed.
+		url_path: The directory's URL path, e.g. ``/pubmed/baseline/``.
+			Apache shows it without the trailing slash in the title and
+			links the parent directory by its absolute path.
+		footer: See ``render_index``.
+
+	Returns:
+		The page as a string.
+	"""
+	path = "/" + url_path.strip("/")
+	parent_href = None if path == "/" else path.rsplit("/", 1)[0] + "/"
+
+	return render_index(
+		f"Index of {path}",
+		directory_entries(directory),
+		parent_href=parent_href,
+		footer=footer,
 	)
