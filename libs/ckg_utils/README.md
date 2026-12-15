@@ -11,7 +11,7 @@ in `sources/`.
 | `ckg_utils.xml.view` | Lazy, read-only object views over XML elements: `XmlView`, `TextView`, `CollectionView`, and the `child` / `attribute` descriptors. Generated view classes (see `ckg_dtd.codegen`) build on these. |
 | `ckg_utils.io` | `open_input` / `read_input`: open a path, bytes or stream, detecting gzip from the content. |
 | `ckg_utils.download` | `download_file`: atomic download with MD5 verification (from a digest or a `.md5` URL) and optional gunzip. MD5 helpers. |
-| `ckg_utils.mirror` | Parse and render Apache-style directory listings, write `.md5` sidecars, and `MirrorServer`, a local HTTP server that mimics a bulk-download site for tests and offline work. |
+| `ckg_utils.mirror` | Parse Apache-style directory listings and render them byte for byte as Apache does (`render_index`, `format_size`), write `.md5` sidecars, and `MirrorServer`, a local HTTP server that mimics a bulk-download site (optionally under a URL prefix such as `/pubmed/`, serving `index.html` pages as they are) for tests and offline work. |
 
 ## Example: test against a local mirror
 

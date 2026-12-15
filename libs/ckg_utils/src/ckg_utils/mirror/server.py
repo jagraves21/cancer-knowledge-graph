@@ -10,6 +10,7 @@ import threading
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from ..download.checksum import format_md5_sidecar, md5_file
 from .listing import render_listing
@@ -19,7 +20,35 @@ logger = logging.getLogger(__name__)
 
 
 class MirrorRequestHandler(SimpleHTTPRequestHandler):
-	"""Static file handler that renders Apache-style directory pages."""
+	"""Static file handler that renders Apache-style directory pages.
+
+	A directory's ``index.html``, if present, is served as is; otherwise
+	a page is rendered from the files on disk. ``prefix`` is the URL path
+	the mirror root is served under; other paths are not found.
+	"""
+
+	def __init__(self, *args, prefix="/", **kwargs):
+		self.prefix = prefix
+		super().__init__(*args, **kwargs)
+
+	def send_head(self):
+		url_path = urlsplit(self.path).path
+
+		if not (url_path.startswith(self.prefix) or url_path + "/" == self.prefix):
+			self.send_error(404, "File not found")
+			return None
+
+		return super().send_head()
+
+	def translate_path(self, path):
+		url_path = urlsplit(path).path
+
+		if url_path.startswith(self.prefix):
+			url_path = url_path[len(self.prefix) - 1:]
+		else:
+			url_path = "/"
+
+		return super().translate_path(url_path)
 
 	def list_directory(self, path):
 		try:
@@ -86,15 +115,23 @@ class MirrorServer:
 		root: Directory to serve.
 		host: Interface to bind.
 		port: Port to bind; 0 picks a free port.
+		prefix: URL path to serve ``root`` under, such as ``"/pubmed/"``,
+			so URLs match the real site's. Defaults to the server root.
 	"""
 
-	def __init__(self, root, host="127.0.0.1", port=0):
+	def __init__(self, root, host="127.0.0.1", port=0, prefix="/"):
 		self.root = Path(root).resolve()
 
 		if not self.root.is_dir():
 			raise NotADirectoryError(self.root)
 
-		handler = partial(MirrorRequestHandler, directory=str(self.root))
+		self.prefix = f"/{prefix.strip('/')}/" if prefix.strip("/") else "/"
+
+		handler = partial(
+			MirrorRequestHandler,
+			directory=str(self.root),
+			prefix=self.prefix,
+		)
 		self._server = ThreadingHTTPServer((host, port), handler)
 		self._thread = None
 
@@ -108,8 +145,8 @@ class MirrorServer:
 
 	@property
 	def url(self):
-		"""Base URL of the server, ending in ``/``."""
-		return f"http://{self.host}:{self.port}/"
+		"""Base URL of the mirror root, ending in ``/`` (including the prefix)."""
+		return f"http://{self.host}:{self.port}{self.prefix}"
 
 	def start(self):
 		"""Start serving on a background daemon thread."""

@@ -1,0 +1,213 @@
+"""Copy all or part of PubMed's bulk files into a local directory.
+
+The local directory has the same layout as ``/pubmed/`` on NCBI's site
+(``baseline/``, ``updatefiles/``, ``.md5`` sidecars and ``index.html``
+pages), plus a ``manifest.json``. Serve it with ``scripts/serve.py`` and
+it can stand in for NCBI.
+
+With a sample rate, each file is streamed from the source, checked
+against its MD5, and only the sampled records are written, so the full
+file never touches the disk. The sidecar then holds the sampled file's
+MD5, so downloads from the local mirror verify.
+"""
+
+import gzip
+import hashlib
+import logging
+from dataclasses import dataclass
+
+from ckg_utils.download import ChecksumError, download_file, format_md5_sidecar, md5_file
+
+from ..sample import sample_stream
+from .bulk import DIRECTORIES, README, STATS_FILE, to_utc
+from .index_pages import write_index_pages
+from .manifest import Manifest
+
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class FetchResult:
+	"""Paths written and skipped by ``fetch_mirror``."""
+
+	written: tuple[str, ...]
+	skipped: tuple[str, ...]
+
+
+def fetch_mirror(
+	client,
+	root,
+	*,
+	directories=DIRECTORIES,
+	limit=None,
+	rate=None,
+	salt="",
+	extras=True,
+	overwrite=False,
+):
+	"""Download (or sample) PubMed's bulk files into ``root`` and write its index pages.
+
+	Re-running continues where an earlier run stopped: files already
+	recorded in the manifest are skipped unless ``overwrite`` is set.
+
+	Args:
+		client: A ``BulkClient`` for NCBI or for another mirror.
+		root: Local directory standing for the PubMed root.
+		directories: Which of ``"baseline"`` and ``"updatefiles"`` to fetch.
+		limit: Fetch at most this many data files per directory (the
+			lowest-numbered ones), for a quick partial copy.
+		rate: Keep this fraction of PMIDs (0 to 1); ``None`` copies
+			files whole.
+		salt: Salt for the PMID hash; another salt gives another sample.
+		extras: Also copy ``README.txt``, and for whole copies each
+			update file's ``_stats.html``.
+		overwrite: Fetch files again even if already present.
+
+	Returns:
+		A ``FetchResult``.
+
+	Raises:
+		ckg_utils.download.ChecksumError: If a file does not match its MD5.
+		ckg_pubmed.download.SampleMismatchError: If ``root`` was filled
+			with other sample settings.
+	"""
+	manifest = Manifest.load(root)
+	manifest.check_sample(rate, salt)
+	manifest.set_source(client.base_url)
+
+	written = []
+	skipped = []
+
+	listed_directories = {file.name.rstrip("/"): file for file in client.list_directory()}
+
+	for directory in directories:
+		if directory in listed_directories:
+			manifest.add_directory(directory, listed_directories[directory].listed)
+
+		entries = client.list_directory(directory)
+		files = client.list_files(directory)
+
+		if limit is not None:
+			files = files[:limit]
+
+		wanted = {file.name for file in files}
+
+		for file in files:
+			if manifest.has(file.path) and not overwrite:
+				skipped.append(file.path)
+				continue
+
+			if rate is None:
+				_copy(client, manifest, file)
+			else:
+				_sample(client, manifest, file, rate, salt)
+
+			manifest.save()
+			written.append(file.path)
+
+		if extras:
+			for entry in entries:
+				stats_for = entry.name.replace("_stats.html", ".xml.gz")
+				is_extra = entry.name == README or (
+					rate is None and STATS_FILE.match(entry.name) and stats_for in wanted
+				)
+
+				if not is_extra:
+					continue
+
+				if manifest.has(entry.path) and not overwrite:
+					skipped.append(entry.path)
+					continue
+
+				download_file(client.transport, client.url(entry.path), manifest.root / entry.path, overwrite=True)
+				manifest.add_file(entry.path, listed=entry.listed, modified_utc=to_utc(entry.listed))
+				manifest.save()
+				written.append(entry.path)
+
+	manifest.save()
+	write_index_pages(manifest)
+
+	return FetchResult(tuple(written), tuple(skipped))
+
+
+def _copy(client, manifest, file):
+	"""Download a file whole, verified against its MD5, with its sidecar as served."""
+	sidecar_text, digest = client.get_md5(file)
+	target = manifest.root / file.path
+
+	logger.info("Downloading %s", file.path)
+
+	download_file(client.transport, client.url(file.path), target, expected_md5=digest, overwrite=True)
+	_write_sidecar(manifest, file, sidecar_text)
+
+	manifest.add_file(
+		file.path,
+		listed=file.listed,
+		modified_utc=file.modified_utc,
+		md5=digest,
+	)
+
+
+def _sample(client, manifest, file, rate, salt):
+	"""Stream a file, verify its MD5, and write only the sampled records."""
+	_, expected = client.get_md5(file)
+	target = manifest.root / file.path
+
+	logger.info("Sampling %s", file.path)
+
+	with client.open(file) as response:
+		hashing = _HashingStream(response)
+
+		with gzip.GzipFile(fileobj=hashing) as stream:
+			result = sample_stream(stream, target, rate, salt, source=file.path)
+
+		hashing.drain()
+
+	if hashing.hexdigest() != expected:
+		target.unlink(missing_ok=True)
+		raise ChecksumError(client.url(file.path), expected, hashing.hexdigest())
+
+	digest = md5_file(target)
+	_write_sidecar(manifest, file, format_md5_sidecar(file.name, digest))
+
+	manifest.add_file(
+		file.path,
+		listed=file.listed,
+		modified_utc=file.modified_utc,
+		md5=digest,
+		source_md5=expected,
+		articles=result.kept_articles,
+		source_articles=result.articles,
+		deleted=result.kept_deleted,
+		source_deleted=result.deleted,
+	)
+
+
+def _write_sidecar(manifest, file, text):
+	path = f"{file.path}.md5"
+
+	(manifest.root / path).write_text(text, encoding="utf-8", newline="")
+	manifest.add_file(path, listed=file.listed, modified_utc=file.modified_utc)
+
+
+class _HashingStream:
+	"""Pass a binary stream through, computing the MD5 of every byte read."""
+
+	def __init__(self, stream):
+		self._stream = stream
+		self._md5 = hashlib.md5()
+
+	def read(self, size=-1):
+		data = self._stream.read(size)
+		self._md5.update(data)
+
+		return data
+
+	def drain(self):
+		"""Read whatever is left, so the digest covers the whole stream."""
+		while self.read(1024 * 1024):
+			pass
+
+	def hexdigest(self):
+		return self._md5.hexdigest()

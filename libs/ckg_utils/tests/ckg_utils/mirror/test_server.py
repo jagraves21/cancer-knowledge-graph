@@ -89,3 +89,28 @@ class TestMirrorServer:
 				server.start()
 		finally:
 			server.stop()
+
+
+class TestMirrorServerPrefix:
+	def test_serves_under_prefix(self, root, transport):
+		with MirrorServer(root, prefix="pubmed") as server:
+			assert server.url.endswith("/pubmed/")
+
+			page = transport.get_text(server.url + "baseline/")
+			data = transport.get(server.url + "baseline/a.xml.gz")
+
+			with pytest.raises(HTTPError) as outside:
+				transport.get(server.url.replace("/pubmed/", "/") + "baseline/a.xml.gz")
+
+		assert "<title>Index of /pubmed/baseline</title>" in page
+		assert '<a href="/pubmed/">Parent Directory</a>' in page
+		assert data == b"aaa"
+		assert outside.value.status == 404
+
+	def test_serves_index_html_when_present(self, root, transport):
+		(root / "baseline" / "index.html").write_text("<html>static</html>")
+
+		with MirrorServer(root) as server:
+			page = transport.get_text(server.url + "baseline/")
+
+		assert page == "<html>static</html>"
