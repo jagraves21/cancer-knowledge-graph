@@ -7,6 +7,8 @@ requires-python = ">=3.12"
 license = "MIT"
 dependencies = [
 	"ckg-utils",
+	# Progress bars in scripts/ (through ckg_utils.progress.TqdmProgress).
+	"tqdm",
 	# zoneinfo data for NCBI's New York timestamps on systems without it (Windows).
 	"tzdata",
 ]

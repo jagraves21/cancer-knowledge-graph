@@ -10,6 +10,7 @@ from ckg_pubmed.parse import iter_articles
 from ckg_pubmed.sample import keep_pmid
 
 from .fake_eutils import FakeEutils, records_on
+from .recording_progress import RecordingProgress
 
 
 NOW = datetime(2026, 12, 15, 8, 30, 5, tzinfo=timezone.utc)
@@ -60,3 +61,12 @@ def test_must_match_the_mirrors_sample(client, tmp_path):
 		fetch_recent(eutils(records_on(START, 5)), tmp_path, START, END, now=NOW)
 
 	assert fetch_recent(eutils(records_on(START, 50)), tmp_path, START, END, rate=0.5, now=NOW) is not None
+
+
+def test_progress_counts_pmids_per_batch(tmp_path):
+	records = records_on(START, 450, first=1000)
+	progress = RecordingProgress()
+
+	fetch_recent(eutils(records), tmp_path, START, END, now=NOW, progress=progress)
+
+	assert (progress.total, progress.unit, progress.steps, progress.ended) == (450, "PMID", 450, True)

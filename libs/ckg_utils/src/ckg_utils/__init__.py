@@ -6,6 +6,7 @@ Subpackages:
 - ``ckg_utils.xml``: typed accessors for ElementTree elements.
 - ``ckg_utils.io``: opening paths, bytes and streams, with gzip detection.
 - ``ckg_utils.download``: checksummed, atomic file downloads.
+- ``ckg_utils.progress``: progress reporting, with ``tqdm`` bars for scripts.
 - ``ckg_utils.mirror``: Apache-style directory listings and a local
   HTTP mirror server for testing against bulk-download sites.
 

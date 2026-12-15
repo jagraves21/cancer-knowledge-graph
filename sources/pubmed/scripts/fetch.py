@@ -25,6 +25,7 @@ from pathlib import Path
 
 from ckg_utils.download import DownloadError
 from ckg_utils.http import HTTPError, HTTPTransport
+from ckg_utils.progress import TqdmProgress
 
 from ckg_pubmed.download import (
 	BASE_URL,
@@ -52,6 +53,8 @@ def parse_args():
 	parser.add_argument("--no-extras", action="store_true", help="Skip README.txt and _stats.html files.")
 	parser.add_argument("--overwrite", action="store_true", help="Fetch files again even if already present.")
 
+	parser.add_argument("--no-progress", action="store_true", help="Do not draw progress bars.")
+
 	return parser.parse_args()
 
 
@@ -71,6 +74,7 @@ def main():
 			salt=args.salt,
 			extras=not args.no_extras,
 			overwrite=args.overwrite,
+			progress=TqdmProgress(disable=args.no_progress),
 		)
 	except (HTTPError, DownloadError, SampleMismatchError, ValueError) as error:
 		sys.exit(f"Error: {error}")

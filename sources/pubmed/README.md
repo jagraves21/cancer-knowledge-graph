@@ -53,6 +53,10 @@ uv run sources/pubmed/scripts/fetch_recent.py --out data/pubmed/sample10 --rate 
   is split in half until each part fits; a single day over the limit is
   an error (use that day's update file). Deletions are not reported by
   the API; they arrive with the next update file.
+- **Progress.** Both scripts draw `tqdm` bars: `fetch.py` one for files
+  and one for the bytes of the current file, `fetch_recent.py` one for
+  PMIDs. `--no-progress` turns them off. The library functions take a
+  `ckg_utils.progress.Progress` and report nothing by default.
 
 ## Example
 

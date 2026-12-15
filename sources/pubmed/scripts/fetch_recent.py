@@ -18,6 +18,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 from ckg_utils.http import HTTPError
+from ckg_utils.progress import TqdmProgress
 
 from ckg_pubmed.download import EUTILS_URL, EutilsClient, EutilsError, SampleMismatchError, fetch_recent
 
@@ -34,6 +35,8 @@ def parse_args():
 	parser.add_argument("--email", help="Contact email to send to NCBI.")
 	parser.add_argument("--base-url", default=EUTILS_URL, help=f"E-utilities root (default {EUTILS_URL}).")
 
+	parser.add_argument("--no-progress", action="store_true", help="Do not draw progress bars.")
+
 	return parser.parse_args()
 
 
@@ -45,7 +48,15 @@ def main():
 	until = args.until or datetime.now(timezone.utc).date()
 
 	try:
-		path = fetch_recent(client, args.out, args.since, until, rate=args.rate, salt=args.salt)
+		path = fetch_recent(
+			client,
+			args.out,
+			args.since,
+			until,
+			rate=args.rate,
+			salt=args.salt,
+			progress=TqdmProgress(disable=args.no_progress),
+		)
 	except (HTTPError, EutilsError, SampleMismatchError, ValueError) as error:
 		sys.exit(f"Error: {error}")
 

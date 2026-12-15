@@ -17,6 +17,7 @@ import logging
 from dataclasses import dataclass
 
 from ckg_utils.download import ChecksumError, download_file, format_md5_sidecar, md5_file
+from ckg_utils.progress import Progress
 
 from ..sample import sample_stream
 from .bulk import DIRECTORIES, README, STATS_FILE, to_utc
@@ -45,6 +46,7 @@ def fetch_mirror(
 	salt="",
 	extras=True,
 	overwrite=False,
+	progress=None,
 ):
 	"""Download (or sample) PubMed's bulk files into ``root`` and write its index pages.
 
@@ -63,6 +65,9 @@ def fetch_mirror(
 		extras: Also copy ``README.txt``, and for whole copies each
 			update file's ``_stats.html``.
 		overwrite: Fetch files again even if already present.
+		progress: A ``ckg_utils.progress.Progress`` told of each data
+			file fetched (outer count) and of its bytes as served
+			(inner count). Files already present are not counted.
 
 	Returns:
 		A ``FetchResult``.
@@ -72,6 +77,8 @@ def fetch_mirror(
 		ckg_pubmed.download.SampleMismatchError: If ``root`` was filled
 			with other sample settings.
 	"""
+	progress = progress or Progress()
+
 	manifest = Manifest.load(root)
 	manifest.check_sample(rate, salt)
 	manifest.set_source(client.base_url)
@@ -80,34 +87,56 @@ def fetch_mirror(
 	skipped = []
 
 	listed_directories = {file.name.rstrip("/"): file for file in client.list_directory()}
+	listings = []
 
 	for directory in directories:
 		if directory in listed_directories:
 			manifest.add_directory(directory, listed_directories[directory].listed)
 
-		entries = client.list_directory(directory)
 		files = client.list_files(directory)
 
 		if limit is not None:
 			files = files[:limit]
 
-		wanted = {file.name for file in files}
+		listings.append((directory, files))
 
-		for file in files:
-			if manifest.has(file.path) and not overwrite:
-				skipped.append(file.path)
-				continue
+	pending = sum(
+		1
+		for _, files in listings
+		for file in files
+		if overwrite or not manifest.has(file.path)
+	)
 
-			if rate is None:
-				_copy(client, manifest, file)
-			else:
-				_sample(client, manifest, file, rate, salt)
+	progress.begin(pending, "file")
 
-			manifest.save()
-			written.append(file.path)
+	try:
+		for _, files in listings:
+			for file in files:
+				if manifest.has(file.path) and not overwrite:
+					skipped.append(file.path)
+					continue
 
-		if extras:
-			for entry in entries:
+				progress.start_item(file.path, file.size)
+
+				if rate is None:
+					_copy(client, manifest, file, progress)
+				else:
+					_sample(client, manifest, file, rate, salt, progress)
+
+				manifest.save()
+				written.append(file.path)
+
+				progress.end_item()
+				progress.step()
+
+	finally:
+		progress.end()
+
+	if extras:
+		for directory, files in listings:
+			wanted = {file.name for file in files}
+
+			for entry in client.list_directory(directory):
 				stats_for = entry.name.replace("_stats.html", ".xml.gz")
 				is_extra = entry.name == README or (
 					rate is None and STATS_FILE.match(entry.name) and stats_for in wanted
@@ -131,14 +160,21 @@ def fetch_mirror(
 	return FetchResult(tuple(written), tuple(skipped))
 
 
-def _copy(client, manifest, file):
+def _copy(client, manifest, file, progress):
 	"""Download a file whole, verified against its MD5, with its sidecar as served."""
 	sidecar_text, digest = client.get_md5(file)
 	target = manifest.root / file.path
 
-	logger.info("Downloading %s", file.path)
+	logger.debug("Downloading %s", file.path)
 
-	download_file(client.transport, client.url(file.path), target, expected_md5=digest, overwrite=True)
+	download_file(
+		client.transport,
+		client.url(file.path),
+		target,
+		expected_md5=digest,
+		overwrite=True,
+		progress=progress.item_update,
+	)
 	_write_sidecar(manifest, file, sidecar_text)
 
 	manifest.add_file(
@@ -149,15 +185,15 @@ def _copy(client, manifest, file):
 	)
 
 
-def _sample(client, manifest, file, rate, salt):
+def _sample(client, manifest, file, rate, salt, progress):
 	"""Stream a file, verify its MD5, and write only the sampled records."""
 	_, expected = client.get_md5(file)
 	target = manifest.root / file.path
 
-	logger.info("Sampling %s", file.path)
+	logger.debug("Sampling %s", file.path)
 
 	with client.open(file) as response:
-		hashing = _HashingStream(response)
+		hashing = _HashingStream(response, progress.item_update)
 
 		with gzip.GzipFile(fileobj=hashing) as stream:
 			result = sample_stream(stream, target, rate, salt, source=file.path)
@@ -192,15 +228,19 @@ def _write_sidecar(manifest, file, text):
 
 
 class _HashingStream:
-	"""Pass a binary stream through, computing the MD5 of every byte read."""
+	"""Pass a binary stream through, computing the MD5 of every byte read and reporting its size."""
 
-	def __init__(self, stream):
+	def __init__(self, stream, progress=None):
 		self._stream = stream
 		self._md5 = hashlib.md5()
+		self._progress = progress
 
 	def read(self, size=-1):
 		data = self._stream.read(size)
 		self._md5.update(data)
+
+		if self._progress is not None and data:
+			self._progress(len(data))
 
 		return data
 

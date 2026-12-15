@@ -250,6 +250,7 @@ class HTTPTransport:
 		params=None,
 		method="GET",
 		chunk_size=None,
+		progress=None,
 	):
 		"""Stream an HTTP response directly to a local file.
 
@@ -263,6 +264,8 @@ class HTTPTransport:
 			method: HTTP method. Only ``GET`` and ``POST`` are supported.
 			chunk_size: Number of bytes to read at a time. Defaults to
 				``DEFAULT_DOWNLOAD_CHUNK_SIZE``.
+			progress: Optional callable, given the size of each chunk
+				written. Chunks of a retried attempt are reported too.
 
 		Returns:
 			The destination path as a ``Path`` object.
@@ -300,6 +303,9 @@ class HTTPTransport:
 					with output.open("wb") as output_file:
 						while chunk := response.read(chunk_size):
 							output_file.write(chunk)
+
+							if progress is not None:
+								progress(len(chunk))
 
 				return output
 

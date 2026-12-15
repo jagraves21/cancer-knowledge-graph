@@ -121,10 +121,17 @@ class EutilsClient:
 
 	def iter_fetch(self, pmids, batch_size=FETCH_BATCH_SIZE):
 		"""Yield one PubMed XML document per batch of ``batch_size`` PMIDs."""
+		for _, document in self.iter_fetch_batches(pmids, batch_size):
+			yield document
+
+	def iter_fetch_batches(self, pmids, batch_size=FETCH_BATCH_SIZE):
+		"""Yield ``(batch, document)`` for each batch of ``batch_size`` PMIDs."""
 		pmids = list(pmids)
 
 		for offset in range(0, len(pmids), batch_size):
-			yield self.fetch(pmids[offset:offset + batch_size])
+			batch = pmids[offset:offset + batch_size]
+
+			yield batch, self.fetch(batch)
 
 	def _esearch(self, start, end, term, datetype, retstart, retmax):
 		data = self.transport.get(

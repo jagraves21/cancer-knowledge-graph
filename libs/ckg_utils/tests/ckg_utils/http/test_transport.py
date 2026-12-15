@@ -167,6 +167,14 @@ class TestDownload:
 		assert result == output
 		assert output.read_bytes() == b"x" * 10_000
 
+	def test_reports_progress_per_chunk(self, scripted_server, tmp_path):
+		scripted_server.responses = [(200, b"x" * 2500)]
+		chunks = []
+
+		make_transport().download(scripted_server.url, tmp_path / "f", chunk_size=1000, progress=chunks.append)
+
+		assert chunks == [1000, 1000, 500]
+
 	def test_removes_partial_file_on_failure(self, scripted_server, tmp_path):
 		scripted_server.responses = [(404, b"")]
 		output = tmp_path / "file.bin"

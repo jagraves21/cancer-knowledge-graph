@@ -14,6 +14,7 @@ def download_file(
 	md5_url=None,
 	uncompress=False,
 	overwrite=False,
+	progress=None,
 ):
 	"""Download ``url`` to ``output``, verifying and decompressing it.
 
@@ -33,6 +34,8 @@ def download_file(
 		uncompress: Gunzip the download into ``output``.
 		overwrite: Download even if ``output`` already exists. When
 			False, an existing ``output`` is returned unchanged.
+		progress: Optional callable, given the size of each chunk
+			downloaded (bytes as served).
 
 	Returns:
 		The destination path as a ``Path``.
@@ -55,7 +58,10 @@ def download_file(
 		if expected_md5 is None and md5_url is not None:
 			expected_md5 = parse_md5(transport.get_text(md5_url))
 
-		transport.download(url, part)
+		if progress is None:
+			transport.download(url, part)
+		else:
+			transport.download(url, part, progress=progress)
 
 		if expected_md5 is not None:
 			verify_md5(part, expected_md5)

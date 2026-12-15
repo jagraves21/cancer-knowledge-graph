@@ -11,6 +11,8 @@ from ckg_pubmed.download import BulkClient, Manifest, SampleMismatchError, fetch
 from ckg_pubmed.parse import iter_articles
 from ckg_pubmed.sample import keep_pmid
 
+from .recording_progress import RecordingProgress
+
 
 ALL_DATA = [
 	"baseline/pubmed26n0001.xml.gz",
@@ -34,8 +36,8 @@ def test_full_copy_matches_the_site(client, site, tmp_path):
 	assert result.written == (
 		"baseline/pubmed26n0001.xml.gz",
 		"baseline/pubmed26n0002.xml.gz",
-		"baseline/README.txt",
 		"updatefiles/pubmed26n0003.xml.gz",
+		"baseline/README.txt",
 		"updatefiles/README.txt",
 		"updatefiles/pubmed26n0003_stats.html",
 	)
@@ -175,3 +177,38 @@ def test_sampled_files_are_valid_gzip(client, tmp_path):
 		text = gzip.decompress((out / path).read_bytes()).decode()
 
 		assert text.endswith("</PubmedArticleSet>\n")
+
+
+def test_progress_counts_files_and_bytes_as_served(client, site, tmp_path):
+	progress = RecordingProgress()
+	fetch_mirror(client, tmp_path / "whole", progress=progress)
+
+	assert (progress.total, progress.unit, progress.steps, progress.ended) == (3, "file", 3, True)
+	assert progress.items == {path: (site / path).stat().st_size for path in ALL_DATA}
+
+	sampled = RecordingProgress()
+	fetch_mirror(client, tmp_path / "sampled", rate=0.5, progress=sampled)
+
+	assert sampled.items == progress.items
+
+
+def test_progress_counts_only_files_still_to_fetch(client, tmp_path):
+	out = tmp_path / "out"
+	fetch_mirror(client, out, limit=1, extras=False)
+
+	progress = RecordingProgress()
+	fetch_mirror(client, out, extras=False, progress=progress)
+
+	assert (progress.total, progress.steps) == (1, 1)
+	assert list(progress.items) == ["baseline/pubmed26n0002.xml.gz"]
+
+
+def test_progress_ends_on_error(client, site, tmp_path):
+	(site / "baseline/pubmed26n0001.xml.gz.md5").write_text("MD5(x)= " + "0" * 32 + "\n")
+	progress = RecordingProgress()
+
+	with pytest.raises(ChecksumError):
+		fetch_mirror(client, tmp_path / "out", limit=1, progress=progress)
+
+	assert progress.ended
+	assert progress.steps == 0
