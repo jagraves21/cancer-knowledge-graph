@@ -3,7 +3,7 @@
 The PubMed source. It downloads or samples PubMed's XML (bulk baseline
 and update files, and E-utilities pulls), reads it, and builds an
 all-papers Parquet table and an RDF graph from it. Runtime dependencies:
-`ckg_utils`, `pyarrow`, `duckdb`, `tqdm`, `tzdata`.
+`ckg_utils`, `duckdb`, `tqdm`, `tzdata`.
 
 Native IDs are kept everywhere: PMID, MeSH descriptor, qualifier and
 supplementary concept UIs, publication type UIs, grant IDs, DOI, PMC ID.

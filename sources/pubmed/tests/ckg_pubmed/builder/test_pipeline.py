@@ -14,14 +14,22 @@ from ..download.recording_progress import RecordingProgress
 from .conftest import FIXTURES, REVISED_TITLE, revised_modern, write_file
 
 
-pq = pytest.importorskip("pyarrow.parquet")
+duckdb = pytest.importorskip("duckdb")
 rdflib = pytest.importorskip("rdflib")
 
 BASELINE_PMIDS = [73, 111, 116, 602, 4627, 23306, 34135]
 
 
 def articles(out):
-	return {row["pmid"]: row for row in pq.read_table(out / "articles.parquet").to_pylist()}
+	# Timestamps come back as epoch seconds: duckdb 1.x needs pytz to return them as datetimes.
+	query = f"SELECT * REPLACE (epoch(source_modified) AS source_modified) FROM read_parquet('{out / 'articles.parquet'}')"
+
+	with duckdb.connect() as connection:
+		cursor = connection.execute(query)
+		names = [column[0] for column in cursor.description]
+		rows = [dict(zip(names, row, strict=True)) for row in cursor.fetchall()]
+
+	return {row["pmid"]: row for row in rows}
 
 
 def graph(out):
@@ -59,7 +67,7 @@ def test_build_applies_updates_and_deletes(pubmed_dir, tmp_path):
 	# 111 is deleted by the update file; 99000002 arrives with it; books are skipped.
 	assert sorted(rows) == sorted([pmid for pmid in BASELINE_PMIDS if pmid != 111] + [99000001, 99000002])
 	assert rows[99000002]["source_file"] == "updatefiles/pubmed26n0003.xml.gz"
-	assert rows[73]["source_modified"] == datetime(2026, 1, 29, 19, 48, tzinfo=timezone.utc)
+	assert rows[73]["source_modified"] == datetime(2026, 1, 29, 19, 48, tzinfo=timezone.utc).timestamp()
 	assert result.articles == 8
 	assert (result.parsed, result.parse_skipped) == (3, 0)
 	assert (result.rdf_written, result.rdf_articles) == (3, 8)
