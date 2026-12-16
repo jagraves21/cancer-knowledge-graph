@@ -1,27 +1,26 @@
 #!/usr/bin/env python3
-"""Load Parquet files into a DuckDB file, one table per file.
+"""Load Parquet files and build directories into a DuckDB file, one table per file.
 
-Give exactly one of:
+Each PATH is a Parquet file or a directory; they can be mixed. A
+directory stands for the *.parquet files directly in it (not in its
+subdirectories, so rdf/ is ignored). Each file becomes a table named
+after the file, and two files with the same name are an error.
 
-- --in DIR: a source's build directory. Every *.parquet directly in it
-  becomes a table named after the file, and the summary in its
-  build.json becomes the database_info table.
-- FILE ...: Parquet files, each a table named after the file.
-- --table NAME=FILE (repeatable): Parquet files with the table names
-  you choose.
+If exactly one of the directories has a build.json, its summary becomes
+the database_info table. Two or more is an error, since two summaries
+cannot be one row. Files given on their own never add one.
 
 The DuckDB file is written to a temporary name and moved into place.
 
 Examples:
 
-	uv run libs/ckg_duckdb/scripts/load.py --in data/mesh/build2027 \
+	# A source's build directory, with build.json as database_info:
+	uv run libs/ckg_duckdb/scripts/load.py data/mesh/build2027 \
 		--out data/mesh/mesh2027.duckdb
 
-	uv run libs/ckg_duckdb/scripts/load.py --out data/test.duckdb \
-		data/mesh/build2027/descriptors.parquet
-
-	uv run libs/ckg_duckdb/scripts/load.py --out data/test.duckdb \
-		--table names=data/mesh/build2027/descriptors.parquet
+	# Single files:
+	uv run libs/ckg_duckdb/scripts/load.py data/mesh/build2027/descriptors.parquet \
+		--out data/test.duckdb
 """
 
 import argparse
@@ -30,58 +29,59 @@ from pathlib import Path
 
 import duckdb
 
-from ckg_duckdb import load, load_files, load_tables
+from ckg_duckdb import load_files, parquet_files, read_summary
 
 
 def parse_args():
-	parser = argparse.ArgumentParser(
-		description=__doc__.splitlines()[0],
-		epilog="Give exactly one of --in, FILE, or --table.",
-	)
+	parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
 
-	parser.add_argument("files", metavar="FILE", nargs="*", type=Path, help="Parquet file; the table is named after the file.")
-	parser.add_argument("--in", dest="build_dir", type=Path, help="Build directory: its *.parquet files and build.json.")
-	parser.add_argument("--table", action="append", default=[], metavar="NAME=FILE", help="Parquet file as the table NAME; repeat for several.")
+	parser.add_argument("paths", metavar="PATH", nargs="+", type=Path, help="Parquet file or build directory.")
 	parser.add_argument("--out", type=Path, required=True, help="DuckDB file to write.")
 	parser.add_argument("--overwrite", action="store_true", help="Replace the output file if it already exists.")
 
-	args = parser.parse_args()
-	given = sum(bool(value) for value in (args.build_dir, args.files, args.table))
-
-	if given != 1:
-		parser.error("give exactly one of --in, FILE, or --table")
-
-	return args
+	return parser.parse_args()
 
 
-def parse_tables(values):
-	"""``["name=path", ...]`` to ``{name: Path}``."""
-	tables = {}
+def gather(paths):
+	"""Expand directories to their Parquet files, and find the one build.json summary, if any.
 
-	for value in values:
-		name, sep, path = value.partition("=")
+	Returns:
+		``(files, info)``: the Parquet files in the order given, and the
+		summary for ``database_info`` or ``None``.
 
-		if not sep or not name or not path:
-			sys.exit(f"Error: --table takes NAME=FILE, not {value!r}")
+	Raises:
+		FileNotFoundError: A path does not exist.
+		ValueError: A directory has no Parquet files, or two directories
+			have a build.json.
+	"""
+	files = []
+	info = None
+	info_from = None
 
-		if name in tables:
-			sys.exit(f"Error: table {name} given twice")
+	for path in paths:
+		if path.is_dir():
+			files.extend(parquet_files(path))
+			summary = read_summary(path)
 
-		tables[name] = Path(path)
+			if summary is not None:
+				if info_from is not None:
+					raise ValueError(f"Two directories have a build.json ({info_from} and {path}); give at most one")
 
-	return tables
+				info, info_from = summary, path
+		elif path.is_file():
+			files.append(path)
+		else:
+			raise FileNotFoundError(f"No file or directory at {path}")
+
+	return files, info
 
 
 def main():
 	args = parse_args()
 
 	try:
-		if args.build_dir:
-			names = load(args.build_dir, args.out, overwrite=args.overwrite)
-		elif args.files:
-			names = load_files(args.files, args.out, overwrite=args.overwrite)
-		else:
-			names = load_tables(parse_tables(args.table), args.out, overwrite=args.overwrite)
+		files, info = gather(args.paths)
+		names = load_files(files, args.out, info=info, overwrite=args.overwrite)
 	except (OSError, ValueError, duckdb.Error) as error:
 		sys.exit(f"Error: {error}")
 

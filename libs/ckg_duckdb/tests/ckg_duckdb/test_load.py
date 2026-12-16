@@ -6,7 +6,7 @@ from pathlib import Path
 import duckdb
 import pytest
 
-from ckg_duckdb import INFO_TABLE, load, load_files, load_tables
+from ckg_duckdb import INFO_TABLE, load, load_files, load_tables, parquet_files, read_summary
 
 
 SCRIPT = Path(__file__).parents[2] / "scripts" / "load.py"
@@ -160,13 +160,24 @@ class TestLoad:
 			load(build_dir, tmp_path / "out.duckdb")
 
 
+class TestHalves:
+	def test_parquet_files_are_sorted_and_not_recursive(self, build_dir):
+		assert [path.name for path in parquet_files(build_dir)] == ["descriptors.parquet", "tree_numbers.parquet"]
+
+	def test_read_summary_without_build_json(self, tmp_path):
+		assert read_summary(tmp_path) is None
+
+	def test_read_summary(self, build_dir):
+		assert read_summary(build_dir)["mesh_year"] == 2027
+
+
 class TestScript:
 	def run(self, *args):
 		return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True)
 
-	def test_in(self, build_dir, tmp_path):
+	def test_directory(self, build_dir, tmp_path):
 		out = tmp_path / "out.duckdb"
-		result = self.run("--in", build_dir, "--out", out)
+		result = self.run(build_dir, "--out", out)
 
 		assert result.returncode == 0, result.stderr
 		assert "3 tables" in result.stdout
@@ -174,28 +185,60 @@ class TestScript:
 
 	def test_files(self, build_dir, tmp_path):
 		out = tmp_path / "out.duckdb"
-		result = self.run("--out", out, build_dir / "descriptors.parquet")
+		result = self.run(build_dir / "descriptors.parquet", "--out", out)
 
 		assert result.returncode == 0, result.stderr
 		assert tables_in(out) == ["descriptors"]
 
-	def test_table(self, build_dir, tmp_path):
+	def test_mixed(self, build_dir, tmp_path):
+		other = write_parquet(tmp_path / "other" / "extra.parquet", "SELECT 1 AS x")
 		out = tmp_path / "out.duckdb"
-		result = self.run("--out", out, "--table", f"names={build_dir / 'descriptors.parquet'}")
+		result = self.run(build_dir, other, "--out", out)
 
 		assert result.returncode == 0, result.stderr
-		assert tables_in(out) == ["names"]
+		assert tables_in(out) == [INFO_TABLE, "descriptors", "extra", "tree_numbers"]
 
-	def test_needs_exactly_one_form(self, build_dir, tmp_path):
-		result = self.run("--in", build_dir, "--out", tmp_path / "out.duckdb", build_dir / "descriptors.parquet")
+	def test_directory_without_build_json(self, build_dir, tmp_path):
+		(build_dir / "build.json").unlink()
+		out = tmp_path / "out.duckdb"
+		result = self.run(build_dir, "--out", out)
 
-		assert result.returncode != 0
-		assert "exactly one" in result.stderr
+		assert result.returncode == 0, result.stderr
+		assert tables_in(out) == ["descriptors", "tree_numbers"]
 
-	def test_reports_errors(self, build_dir, tmp_path):
+	def test_two_build_json_files(self, build_dir, tmp_path):
+		second = tmp_path / "second"
+		write_parquet(second / "other.parquet", "SELECT 1 AS x")
+		(second / "build.json").write_text(json.dumps({"summary": {"a": 1}}), encoding="utf-8")
+		result = self.run(build_dir, second, "--out", tmp_path / "out.duckdb")
+
+		assert result.returncode == 1
+		assert "Two directories have a build.json" in result.stderr
+
+	def test_same_table_twice(self, build_dir, tmp_path):
+		result = self.run(build_dir, build_dir / "descriptors.parquet", "--out", tmp_path / "out.duckdb")
+
+		assert result.returncode == 1
+		assert "Two files" in result.stderr
+
+	def test_missing_path(self, tmp_path):
+		result = self.run(tmp_path / "missing", "--out", tmp_path / "out.duckdb")
+
+		assert result.returncode == 1
+		assert "No file or directory" in result.stderr
+
+	def test_empty_directory(self, tmp_path):
+		(tmp_path / "empty").mkdir()
+		result = self.run(tmp_path / "empty", "--out", tmp_path / "out.duckdb")
+
+		assert result.returncode == 1
+		assert "No Parquet files" in result.stderr
+
+	def test_refuses_to_overwrite(self, build_dir, tmp_path):
 		out = tmp_path / "out.duckdb"
 		out.write_text("keep", encoding="utf-8")
-		result = self.run("--in", build_dir, "--out", out)
+		result = self.run(build_dir, "--out", out)
 
 		assert result.returncode == 1
 		assert result.stderr.startswith("Error:")
+		assert out.read_text(encoding="utf-8") == "keep"

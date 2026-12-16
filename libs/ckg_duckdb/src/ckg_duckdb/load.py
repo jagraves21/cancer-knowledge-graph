@@ -114,10 +114,39 @@ def load(build_dir, out_path, *, overwrite=False):
 			``build_dir`` has no Parquet files. Otherwise as ``load_files``.
 	"""
 	build_dir = Path(build_dir)
-	build_json = build_dir / "build.json"
+	summary = read_summary(build_dir)
+
+	if summary is None:
+		raise FileNotFoundError(f"No build.json in {build_dir}")
+
+	return load_files(parquet_files(build_dir), out_path, info=summary, overwrite=overwrite)
+
+
+def parquet_files(directory):
+	"""The ``*.parquet`` files directly in ``directory``, sorted by name.
+
+	Raises:
+		ValueError: There are none.
+	"""
+	directory = Path(directory)
+	paths = sorted(path for path in directory.glob("*.parquet") if path.is_file())
+
+	if not paths:
+		raise ValueError(f"No Parquet files in {directory}")
+
+	return paths
+
+
+def read_summary(build_dir):
+	"""The ``summary`` object in ``build_dir/build.json``, or ``None`` if there is no ``build.json``.
+
+	Raises:
+		ValueError: ``build.json`` is not JSON or has no ``summary`` object.
+	"""
+	build_json = Path(build_dir) / "build.json"
 
 	if not build_json.is_file():
-		raise FileNotFoundError(f"No build.json in {build_dir}")
+		return None
 
 	try:
 		summary = json.loads(build_json.read_text(encoding="utf-8")).get("summary")
@@ -127,12 +156,7 @@ def load(build_dir, out_path, *, overwrite=False):
 	if not isinstance(summary, dict):
 		raise ValueError(f"{build_json} has no summary object")
 
-	paths = sorted(path for path in build_dir.glob("*.parquet") if path.is_file())
-
-	if not paths:
-		raise ValueError(f"No Parquet files in {build_dir}")
-
-	return load_files(paths, out_path, info=summary, overwrite=overwrite)
+	return summary
 
 
 def _check(tables, out_path, *, info, overwrite):
