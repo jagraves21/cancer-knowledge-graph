@@ -180,6 +180,31 @@ uv run webapp/scripts/export_openapi.py --out webapp/openapi.yaml
 
 A test fails when the committed file no longer matches the code.
 
+## Website
+
+`frontend/` is plain HTML, CSS and JavaScript with no build step,
+served at `/` by `--frontend`. Charts use [D3](https://d3js.org) 7.9.2,
+committed under `frontend/vendor/d3/` (see the README there), so the
+site works offline.
+
+| Path | Purpose |
+| --- | --- |
+| `index.html` | The PubMed page: term search, chosen terms, options, chart and table. |
+| `css/style.css` | Layout and colors. Light and dark colors are CSS variables; `--series-1` to `--series-8` are the line colors, in a fixed color-blind-safe order. |
+| `js/api.js` | `api.getStatus`, `api.searchTerms`, `api.publicationsPerYear`: calls to the API. |
+| `js/chart.js` | `chart.draw`: the D3 line chart, with a hover line and tooltip, and names at the line ends for up to four terms. |
+| `js/app.js` | The page's behavior: search as you type, up to eight chosen terms, options, the table, and the address bar. |
+
+- **Up to eight terms**, one color each. A term keeps its color until
+  it is removed, so removing one never repaints the others.
+- **The address bar** holds the view
+  (`/?term=D008175&term=D001943&narrower=0&from=2000&to=2020`), so it
+  can be bookmarked or shared.
+- **Sample data** is labelled: the note under the title and the y axis
+  say when counts come from a sample of PubMed.
+- **The table** under the chart has the same numbers, newest year first,
+  with totals.
+
 ## Code layout
 
 | Path | Purpose |
@@ -196,7 +221,7 @@ A test fails when the committed file no longer matches the code.
 | `src/ckg_webapp/exceptions.py` | `StoreUnavailableError`, answered with `503`. |
 | `src/ckg_webapp/openapi.py` | Version, description and tags for the API documentation. |
 | `src/ckg_webapp/spec.py` | The OpenAPI document as YAML, for `export_openapi.py` and the drift test. |
-| `frontend/` | The website, served at `/`. |
+| `frontend/` | The website, served at `/` (see Website above). |
 
 ## Tests
 
