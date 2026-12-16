@@ -7,6 +7,8 @@ requires-python = ">=3.12"
 license = "MIT"
 dependencies = [
 	"ckg-utils",
+	# Writes the database (scripts/make_db.py). Its wheels cover macOS 10.15 on Intel.
+	"duckdb>=2.0.1",
 	# Progress bars in scripts/ (through ckg_utils.progress.TqdmProgress).
 	"tqdm",
 ]

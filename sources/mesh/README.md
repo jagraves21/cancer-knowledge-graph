@@ -3,7 +3,8 @@
 The MeSH source. It downloads NLM's MeSH descriptor file and turns
 branches of the MeSH tree, such as "everything under C04 Neoplasms",
 into the list of descriptor UIs that `ckg_pubmed`'s `build.py
---mesh-filter` reads. Runtime dependencies: `ckg_utils`, `tqdm`.
+--mesh-filter` reads, and writes the descriptors and tree into a DuckDB
+database for the webapp. Runtime dependencies: `ckg_utils`, `duckdb`, `tqdm`.
 
 | Module | What it provides |
 |---|---|
@@ -12,6 +13,7 @@ into the list of descriptor UIs that `ckg_pubmed`'s `build.py
 | `ckg_mesh.tree` | `resolve_roots` (tree number, category letter or descriptor UI to tree numbers), `descriptors_under`, `is_under`, `parent`. |
 | `ckg_mesh.filters` | `write_mesh_filter`: one UI per line with the name as a `#` comment, written atomically. |
 | `ckg_mesh.download` | `MeshClient` (NLM's `MESH_FILES` or a mirror) and `fetch_descriptors`. |
+| `ckg_mesh.database` | `make_database`: a DuckDB file of descriptors and tree numbers, written atomically. |
 
 ## Getting the data
 
@@ -63,6 +65,34 @@ uv run sources/pubmed/scripts/build.py --in data/pubmed/sample10 --out data/pubm
 - **Output.** UIs sorted, one per line, each followed by
   `# <name>`, under a `#` header naming the roots, the input file and
   the counts. `load_mesh_filter` reads it; a test checks that.
+
+## Making the database
+
+```bash
+uv run sources/mesh/scripts/make_db.py --in data/mesh/raw/xmlmesh/desc2027.gz \
+	--out data/mesh/mesh2027.duckdb
+```
+
+`make_db.py` writes the descriptor file into a DuckDB database file,
+the store the webapp reads MeSH names and the tree from. It holds MeSH
+data only, keyed by descriptor UI, so it joins to any source that keeps
+MeSH UIs (PubMed's `article_mesh.ui`).
+
+| Table | One row per | Columns |
+|---|---|---|
+| `descriptors` | descriptor | `ui` (primary key), `name`, `descriptor_class` (`1` topical, `2` publication type, `3` check tag, `4` geographic) |
+| `tree_numbers` | descriptor and tree number | `ui`, `tree_number`, `parent` (`NULL` at the top); sorted by `tree_number` |
+| `database_info` | database (one row) | `schema_version`, `created_utc`, `source_file`, `mesh_year`, `descriptors`, `tree_numbers` |
+
+- **Under a branch.** Everything under C04 is
+  `tree_number = 'C04' OR tree_number LIKE 'C04.%'`, the same rule as
+  `expand.py`. A descriptor in several places has a row for each.
+- **Year.** `mesh_year` comes from the file name (`desc2027.gz` gives
+  2027), and is `NULL` for a file named otherwise.
+- **Atomic.** The file is written as `<out>.part` and moved into place,
+  so a reader never sees a half-written database.
+- **`SCHEMA_VERSION`** in `database/make.py` (and `database_info`)
+  changes whenever a table or column does.
 
 ## Tests
 
