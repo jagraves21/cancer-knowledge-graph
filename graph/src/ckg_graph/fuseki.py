@@ -75,6 +75,9 @@ def server_environment(base):
 	"""Return the environment for ``fuseki-server``, with its work area (``FUSEKI_BASE``) in ``base``.
 
 	Fuseki otherwise creates a ``run/`` folder in the current directory.
+	Run it with ``base`` as the current directory as well: Fuseki 4 takes
+	a ``webapp/`` folder in the current directory for its own web pages,
+	and then serves no datasets.
 	"""
 	return {**os.environ, "FUSEKI_BASE": str(base)}
 

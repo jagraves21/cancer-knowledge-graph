@@ -11,8 +11,8 @@ path = "data/graph/knowledge"
 # table out to find tdb2.tdbloader and fuseki-server on PATH instead.
 # On Windows, use single quotes so backslashes are kept: 'C:\tools\...'.
 [jena]
-home = "tools/apache-jena-6.3.0"
-fuseki_home = "tools/apache-jena-fuseki-6.3.0"
+home = "tools/apache-jena-4.10.0"
+fuseki_home = "tools/apache-jena-fuseki-4.10.0"
 
 # One table per source. Each source loads into its own named graph.
 # path is one RDF file or a directory of them (.nt or .ttl,

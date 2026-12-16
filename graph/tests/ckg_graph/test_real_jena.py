@@ -78,6 +78,7 @@ def test_serve_read_only_with_union_default_graph(tmp_path, sources):
 	config = write_fuseki_config(base / "dataset.ttl", database)
 	server = subprocess.Popen(
 		server_command(jena, config, port=port),
+		cwd=base,
 		env=server_environment(base),
 		stdout=subprocess.DEVNULL,
 		stderr=subprocess.DEVNULL,

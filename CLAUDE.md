@@ -97,6 +97,6 @@ Mark tests that need the internet with `@pytest.mark.network`.
 - **Apache Jena Fuseki (TDB2)** holds the RDF graph, loaded and served
   by the `graph/` package's scripts from `graph/graph.toml`. Each source
   loads into its own named graph (PubMed: `urn:ckg:graph:pubmed`), so
-  sources can share a database or use separate ones. Jena 6 needs Java
-  21, which macOS 10.15 lacks, so Jeff's Mac uses Jena 5.6.0 on Java
-  17; code must work with both.
+  sources can share a database or use separate ones. Jeff's Mac runs Jena
+  and Fuseki 4.10.0 on Java 16 (Jena 5 needs Java 17, Jena 6 Java 21,
+  and he keeps his Java); code must work with Jena 4.10, 5 and 6.

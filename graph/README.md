@@ -90,37 +90,41 @@ graph/
 
 ## Installing Java and Jena
 
-Jena needs Java. Which versions to use depends on the machine:
+Jena needs Java. Each Jena release line needs a minimum Java version;
+the scripts work with all three:
 
-| Machine | Java | Jena and Fuseki |
+| Jena and Fuseki | Needs Java | Use It On |
 |---|---|---|
-| macOS 10.15 (Catalina) | 17 | 5.6.0 |
-| macOS 11 or later, Windows, Linux | 21 or later | 6.3.0 |
+| 4.10.0 | 11 or later | macOS 10.15 (Catalina) with the Java it already has |
+| 5.6.0 | 17 or later | macOS 10.15 with Java 17 |
+| 6.3.0 | 21 or later | macOS 11 or later, Windows, Linux |
 
-Jena 6 needs Java 21, and Java 21 builds do not support macOS 10.15
+Java 21 builds do not support macOS 10.15
 ([Adoptium issue](https://github.com/adoptium/adoptium-support/issues/980),
-[Homebrew cask](https://formulae.brew.sh/cask/temurin@21)), so Catalina
-uses Jena 5.6.0, the last release that runs on Java 17. The scripts
-work with both.
+[Homebrew cask](https://formulae.brew.sh/cask/temurin@21)), so Jena 6
+is out of reach there. Jena 4.10.0 is the last release that runs on
+Java 11 to 16. Run `java -version` to see which Java you have.
 
-**1. Java.** Install Eclipse Temurin from
+**1. Java.** If `java -version` shows a version too old for the Jena
+you want, install Eclipse Temurin from
 <https://adoptium.net/temurin/releases/> (the `.pkg` on macOS, the
-`.msi` on Windows), then check it:
+`.msi` on Windows), then check it again:
 
 ```bash
 java -version
 ```
 
 **2. Jena and Fuseki.** They are two downloads. Put both in `tools/` at
-the repository root (git-ignored). On macOS, for Jena 5.6.0:
+the repository root (git-ignored). On macOS, for Jena 4.10.0 (use
+`5.6.0` in place of `4.10.0` for Jena 5):
 
 ```bash
 mkdir -p tools
 cd tools
-curl -O https://archive.apache.org/dist/jena/binaries/apache-jena-5.6.0.zip
-curl -O https://archive.apache.org/dist/jena/binaries/apache-jena-fuseki-5.6.0.zip
-unzip -q apache-jena-5.6.0.zip
-unzip -q apache-jena-fuseki-5.6.0.zip
+curl -O https://archive.apache.org/dist/jena/binaries/apache-jena-4.10.0.zip
+curl -O https://archive.apache.org/dist/jena/binaries/apache-jena-fuseki-4.10.0.zip
+unzip -q apache-jena-4.10.0.zip
+unzip -q apache-jena-fuseki-4.10.0.zip
 cd ..
 ```
 
@@ -137,7 +141,9 @@ Set-Location ..
 ```
 
 Then set `[jena] home` and `fuseki_home` in `graph/graph.toml` to the
-two folders. Checksums and signatures for each file are next to it at
+two folders. If `tdb2.tdbloader` and `fuseki-server` are already on
+your PATH (`tdb2.tdbloader --version` answers), leave the `[jena]`
+table out instead. Checksums and signatures for each file are next to it at
 <https://archive.apache.org/dist/jena/binaries/>.
 
 ## The Config File
@@ -149,8 +155,8 @@ two folders. Checksums and signatures for each file are next to it at
 path = "data/graph/knowledge"
 
 [jena]
-home = "tools/apache-jena-5.6.0"
-fuseki_home = "tools/apache-jena-fuseki-5.6.0"
+home = "tools/apache-jena-4.10.0"
+fuseki_home = "tools/apache-jena-fuseki-4.10.0"
 
 [sources.pubmed]
 graph = "urn:ckg:graph:pubmed"
@@ -246,7 +252,10 @@ Starts Fuseki on the database, read-only, until Ctrl-C. It writes a
 Fuseki configuration file for the dataset, because the union default
 graph cannot be set on Fuseki's command line. That file and Fuseki's
 work area (`FUSEKI_BASE`, which would otherwise be a `run/` folder in
-the current directory) go in a temporary folder, removed on exit.
+the current directory) go in a temporary folder, removed on exit, and
+Fuseki runs from that folder: Fuseki 4 would otherwise mistake this
+repository's `webapp/` folder for its own web pages and serve no
+datasets.
 
 | Option | Default | Meaning |
 |---|---|---|
@@ -350,7 +359,7 @@ changed, and it leaves no space to compact.
 | `tdb2.tdbloader not found ...` | Jena is not where `[jena] home` says, or not on PATH. Check the folder holds `bin/` (`bat/` on Windows). |
 | `fuseki-server not found ...` | Same, for `[jena] fuseki_home`. |
 | `Failed to get a lock: ... tdb.lock` | Another process has the database open, usually `serve.py`. Stop it and run the command again. |
-| `UnsupportedClassVersionError` | Java is too old for this Jena: Jena 6 needs Java 21, Jena 5 needs Java 17. See [Installing Java and Jena](#installing-java-and-jena). |
+| `UnsupportedClassVersionError` | Java is too old for this Jena: Jena 6 needs Java 21, Jena 5 needs Java 17, Jena 4 needs Java 11. See [Installing Java and Jena](#installing-java-and-jena). |
 | `... already exists; use --replace` | `make_db.py` will not overwrite a database unless asked. |
 | `already has data; skipped` | `load.py` does not reload a source unless `--replace` is given. |
 | `No database at ...` | `graphs.py` and `serve.py` need a database; run `make_db.py` first. |
@@ -368,5 +377,5 @@ a query against a running Fuseki) and are skipped unless Jena is found;
 point them at a download with:
 
 ```bash
-CKG_JENA_HOME=tools/apache-jena-5.6.0 CKG_FUSEKI_HOME=tools/apache-jena-fuseki-5.6.0 uv run pytest graph
+CKG_JENA_HOME=tools/apache-jena-4.10.0 CKG_FUSEKI_HOME=tools/apache-jena-fuseki-4.10.0 uv run pytest graph
 ```

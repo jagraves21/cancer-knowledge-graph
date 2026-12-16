@@ -70,13 +70,15 @@ def main():
 		sys.exit(f"Error: {error}")
 
 	# Fuseki's work area and the dataset configuration go in a temporary folder, removed on exit.
+	# Fuseki runs from that folder too: Fuseki 4 would take a webapp/ folder in the current
+	# directory (such as this repository's) for its own web pages and serve no datasets.
 	base = Path(tempfile.mkdtemp(prefix="ckg-fuseki-"))
 
 	try:
 		fuseki_file = write_fuseki_config(base / "dataset.ttl", config.database, **options)
 		command = server_command(jena, fuseki_file, port=args.port, localhost=not args.public)
 		print(f"Serving {config.database} at {endpoint_url(args.dataset, args.port)} (Ctrl-C to stop)", flush=True)
-		code = subprocess.run(command, env=server_environment(base), check=False).returncode
+		code = subprocess.run(command, cwd=base, env=server_environment(base), check=False).returncode
 	except KeyboardInterrupt:
 		code = 0
 	except (ValueError, OSError) as error:
