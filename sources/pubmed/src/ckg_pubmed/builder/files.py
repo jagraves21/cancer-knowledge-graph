@@ -14,7 +14,7 @@ from ckg_utils.rdf import NTriplesWriter
 
 from ..models import PubmedArticle
 from ..parse import iter_records
-from .rows import DELETED_SCHEMA, PART_SCHEMA, article_row
+from .rows import DELETED_COLUMNS, PART_COLUMNS, article_row
 from .triples import article_triples
 
 
@@ -41,8 +41,8 @@ def write_parts(item, articles_path, deleted_path):
 		``(articles, deleted)``, the numbers of rows written.
 	"""
 	with (
-		ParquetWriter(articles_path, PART_SCHEMA) as articles,
-		ParquetWriter(deleted_path, DELETED_SCHEMA) as deleted,
+		ParquetWriter(articles_path, PART_COLUMNS) as articles,
+		ParquetWriter(deleted_path, DELETED_COLUMNS) as deleted,
 		open_source(item) as source,
 	):
 		for position, record in enumerate(iter_records(source)):

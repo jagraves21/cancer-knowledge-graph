@@ -1,47 +1,35 @@
 """Turn a ``PubmedArticle`` into a row of the all-papers Parquet table."""
 
-import pyarrow as pa
-
 from .. import helpers
 
 
-MESH_TYPE = pa.struct([("ui", pa.string()), ("major", pa.bool_())])
-GRANT_TYPE = pa.struct([
-	("id", pa.string()),
-	("acronym", pa.string()),
-	("agency", pa.string()),
-	("country", pa.string()),
-])
-
-# Columns of articles.parquet, the build's all-papers table.
-ARTICLE_FIELDS = [
-	pa.field("pmid", pa.int64(), nullable=False),
-	pa.field("pmid_version", pa.int16()),
-	pa.field("year", pa.int16()),
-	pa.field("journal_nlm_id", pa.string()),
-	pa.field("journal", pa.string()),
-	pa.field("citation_status", pa.string()),
-	pa.field("languages", pa.list_(pa.string())),
-	pa.field("publication_types", pa.list_(pa.string())),
-	pa.field("mesh", pa.list_(MESH_TYPE)),
-	pa.field("chemicals", pa.list_(pa.string())),
-	pa.field("supplementary_concepts", pa.list_(pa.string())),
-	pa.field("grants", pa.list_(GRANT_TYPE)),
-	pa.field("source_file", pa.string(), nullable=False),
-	pa.field("source_modified", pa.timestamp("us", tz="UTC")),
-]
-
-ARTICLE_SCHEMA = pa.schema(ARTICLE_FIELDS)
+# Columns of articles.parquet, the build's all-papers table, as DuckDB types.
+ARTICLE_COLUMNS = {
+	"pmid": "BIGINT",
+	"pmid_version": "SMALLINT",
+	"year": "SMALLINT",
+	"journal_nlm_id": "VARCHAR",
+	"journal": "VARCHAR",
+	"citation_status": "VARCHAR",
+	"languages": "VARCHAR[]",
+	"publication_types": "VARCHAR[]",
+	"mesh": "STRUCT(ui VARCHAR, major BOOLEAN)[]",
+	"chemicals": "VARCHAR[]",
+	"supplementary_concepts": "VARCHAR[]",
+	"grants": "STRUCT(id VARCHAR, acronym VARCHAR, agency VARCHAR, country VARCHAR)[]",
+	"source_file": "VARCHAR",
+	"source_modified": "TIMESTAMPTZ",
+}
 
 # A per-file part adds each record's position in its file, so a PMID
 # that appears twice in one file resolves to the later copy.
-PART_SCHEMA = pa.schema([*ARTICLE_FIELDS, pa.field("position", pa.int32(), nullable=False)])
+PART_COLUMNS = {**ARTICLE_COLUMNS, "position": "INTEGER"}
 
-DELETED_SCHEMA = pa.schema([
-	pa.field("pmid", pa.int64(), nullable=False),
-	pa.field("source_file", pa.string(), nullable=False),
-	pa.field("position", pa.int32(), nullable=False),
-])
+DELETED_COLUMNS = {
+	"pmid": "BIGINT",
+	"source_file": "VARCHAR",
+	"position": "INTEGER",
+}
 
 
 def article_row(article):

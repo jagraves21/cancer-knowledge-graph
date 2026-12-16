@@ -10,13 +10,13 @@
 from .inputs import BuildInputError, InputFile, local_inputs, remote_inputs
 from .mesh_filter import load_mesh_filter
 from .pipeline import ARTICLES_NAME, LATEST_NAME, MAPPING_VERSION, BuildResult, build
-from .rows import ARTICLE_SCHEMA, article_row
+from .rows import ARTICLE_COLUMNS, article_row
 from .triples import article_triples
 
 
 __all__ = [
 	"ARTICLES_NAME",
-	"ARTICLE_SCHEMA",
+	"ARTICLE_COLUMNS",
 	"LATEST_NAME",
 	"MAPPING_VERSION",
 	"BuildInputError",

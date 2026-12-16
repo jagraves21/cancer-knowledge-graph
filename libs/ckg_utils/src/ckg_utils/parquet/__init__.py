@@ -1,6 +1,6 @@
-"""A batching Parquet writer.
+"""A Parquet writer that streams rows through DuckDB.
 
-``pyarrow`` is imported only when a writer is made, so it is not a
+``duckdb`` is imported only when a writer closes, so it is not a
 dependency of this package; install it where Parquet is written.
 """
 

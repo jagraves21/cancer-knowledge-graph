@@ -7,10 +7,10 @@ requires-python = ">=3.12"
 license = "MIT"
 dependencies = [
 	"ckg-utils",
-	# Consolidates the build's per-file Parquet parts.
+	# Writes Parquet (through ckg_utils.parquet.ParquetWriter) and
+	# consolidates the build's parts. Its wheels cover macOS 10.15 on
+	# Intel, which pyarrow's no longer do.
 	"duckdb>=2.0.1",
-	# Parquet output (through ckg_utils.parquet.ParquetWriter).
-	"pyarrow>=26.0.1",
 	# Progress bars in scripts/ (through ckg_utils.progress.TqdmProgress).
 	"tqdm",
 	# zoneinfo data for NCBI's New York timestamps on systems without it (Windows).
