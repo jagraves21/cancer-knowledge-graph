@@ -36,6 +36,7 @@ version = "0.1.0"
 source = { editable = "sources/mesh" }
 dependencies = [
     { name = "ckg-utils" },
+    { name = "duckdb" },
     { name = "tqdm" },
 ]
 
@@ -47,6 +48,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "ckg-utils", editable = "libs/ckg_utils" },
+    { name = "duckdb", specifier = ">=2.0.1" },
     { name = "tqdm" },
 ]
 
