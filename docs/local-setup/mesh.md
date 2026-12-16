@@ -102,12 +102,17 @@ The first table shows the MeSH year and the counts, and the second shows D009369
 
 ## Summary
 
-Every step above, in order, from the repository root. Each command can be run again: `fetch.py` skips a file it already has, `build.py` and `expand.py` replace their outputs, and `load.py` has `--overwrite`. The last line prints the MeSH year and counts from the new database.
+Every step above, in order, from the repository root. Each command can be run again: `fetch.py` skips a file it already has, `build.py` and `expand.py` replace their outputs, and `load.py` has `--overwrite`. The last command is the check from step 5.
 
 ```bash
 uv run sources/mesh/scripts/fetch.py --out data/mesh/raw --year 2026
 uv run sources/mesh/scripts/build.py --in data/mesh/raw/xmlmesh/desc2026.gz --out data/mesh/build2026
 uv run sources/mesh/scripts/expand.py --in data/mesh/raw/xmlmesh/desc2026.gz --root C04 --out data/mesh/build2026/neoplasms.txt
 uv run libs/ckg_duckdb/scripts/load.py data/mesh/build2026 --out data/mesh/build2026/mesh.duckdb --overwrite
-uv run python -c "import duckdb; print(duckdb.connect('data/mesh/build2026/mesh.duckdb', read_only=True).sql('SELECT mesh_year, descriptors, tree_numbers FROM database_info'))"
+uv run python -c "
+import duckdb
+db = duckdb.connect('data/mesh/build2026/mesh.duckdb', read_only=True)
+print(db.sql('SELECT mesh_year, descriptors, tree_numbers FROM database_info'))
+print(db.sql(\"SELECT d.ui, d.name FROM tree_numbers t JOIN descriptors d USING (ui) WHERE t.tree_number = 'C04'\"))
+"
 ```
