@@ -1,8 +1,6 @@
 # ckg_utils
 
-Generic utilities shared by CKG sources. Nothing in this package knows
-about a specific data source; source-specific logic and schemas belong
-in `sources/`.
+Generic utilities shared by CKG sources. Nothing in this package knows about a specific data source; source-specific logic and schemas belong in `sources/`.
 
 | Subpackage | What it provides |
 |---|---|
@@ -42,6 +40,4 @@ with MirrorServer("mirror/") as server:
 uv run pytest libs/ckg_utils
 ```
 
-Tests live in `tests/ckg_utils/`, mirroring `src/ckg_utils/`. Every test
-directory has an `__init__.py`, so test files with the same name in
-different folders do not clash.
+Tests live in `tests/ckg_utils/`, mirroring `src/ckg_utils/`. Every test directory has an `__init__.py`, so test files with the same name in different folders do not clash.
