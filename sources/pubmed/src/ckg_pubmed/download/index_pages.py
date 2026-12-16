@@ -5,6 +5,7 @@ list only the files on disk, with their sizes on disk and the times
 NCBI listed. ``scripts/serve.py`` serves them as they are.
 """
 
+from ckg_utils.io import write_text_atomic
 from ckg_utils.mirror import ListingEntry, render_index, sort_entries
 
 from .bulk import DIRECTORIES
@@ -70,7 +71,4 @@ def write_index_pages(manifest, url_path=URL_PATH):
 
 
 def _write(path, text):
-	path.parent.mkdir(parents=True, exist_ok=True)
-	path.write_text(text, encoding="utf-8", newline="")
-
-	return path
+	return write_text_atomic(path, text, newline="")

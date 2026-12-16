@@ -23,6 +23,7 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
 
+from ckg_utils.io import write_text_atomic
 from ckg_utils.progress import Progress
 
 from .files import write_parts, write_rdf
@@ -355,9 +356,5 @@ def _load_state(out):
 
 
 def _save_state(out, state):
-	path = Path(out) / STATE_NAME
-	part = path.with_name(f"{path.name}.part")
-
-	path.parent.mkdir(parents=True, exist_ok=True)
-	part.write_text(json.dumps(state, indent="\t", sort_keys=True) + "\n", encoding="utf-8", newline="")
-	os.replace(part, path)
+	text = json.dumps(state, indent="\t", sort_keys=True) + "\n"
+	write_text_atomic(Path(out) / STATE_NAME, text, newline="")
