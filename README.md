@@ -6,16 +6,6 @@ approved drugs. It does this by bringing together publicly available
 data sources, such as PubMed and MeSH, and exploring them through a
 website.
 
-**Contents**
-
-1. [Philosophy](#philosophy)
-2. [Data Source Packages](#data-source-packages)
-3. [Project Tree](#project-tree)
-4. [The Webapp](#the-webapp)
-5. [Running the Website](#running-the-website)
-6. [Development](#development)
-7. [License](#license)
-
 ## Philosophy
 
 - **One package per data source.** Each data source has its own
@@ -49,8 +39,8 @@ source:
 
 | Source | Package | What It Holds |
 |---|---|---|
-| [PubMed](sources/pubmed/README.md) | `ckg_pubmed` | Biomedical papers: titles, journals, authors, MeSH indexing, grants. |
-| [MeSH](sources/mesh/README.md) | `ckg_mesh` | NLM's Medical Subject Headings: descriptor names and the subject tree. |
+| [PubMed](sources/pubmed/) | `ckg_pubmed` | Biomedical papers: titles, journals, authors, MeSH indexing, grants. |
+| [MeSH](sources/mesh/) | `ckg_mesh` | NLM's Medical Subject Headings: descriptor names and the subject tree. |
 
 ## Project Tree
 
