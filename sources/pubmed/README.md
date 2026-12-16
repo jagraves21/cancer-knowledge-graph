@@ -18,19 +18,19 @@ Runtime dependencies: `ckg_utils`, `duckdb`, `tqdm`, `tzdata`.
 
 **Contents**
 
-1. [Quick start](#quick-start)
+1. [Quick Start](#quick-start)
 2. [Layout](#layout)
-3. [How PubMed's data is organised](#how-pubmeds-data-is-organised)
+3. [How PubMed's Data Is Organised](#how-pubmeds-data-is-organised)
 4. [Scripts](#scripts)
 5. [Outputs](#outputs)
-6. [Using the package from Python](#using-the-package-from-python)
-7. [Preparing the data for the webapp](#preparing-the-data-for-the-webapp)
-8. [Databases and local setup](#databases-and-local-setup)
-9. [Keeping the data up to date](#keeping-the-data-up-to-date)
+6. [Using the Package from Python](#using-the-package-from-python)
+7. [Preparing the Data for the Webapp](#preparing-the-data-for-the-webapp)
+8. [Databases and Local Setup](#databases-and-local-setup)
+9. [Keeping the Data Up to Date](#keeping-the-data-up-to-date)
 10. [Troubleshooting](#troubleshooting)
 11. [Development](#development)
 
-## Quick start
+## Quick Start
 
 From the repository root, after `uv sync --all-packages`. This downloads
 about 60 MB, takes a few minutes, and uses about 55 MB of disk.
@@ -49,7 +49,7 @@ uv run sources/pubmed/scripts/make_db.py --build data/pubmed/quick-build \
 
 The first baseline file holds the oldest PMIDs, so these papers are
 mostly from the 1970s, plus the year's first update file. For a sample that covers every year, see
-[Preparing the data for the webapp](#preparing-the-data-for-the-webapp).
+[Preparing the Data for the Webapp](#preparing-the-data-for-the-webapp).
 
 ## Layout
 
@@ -78,7 +78,7 @@ sources/pubmed/
 └── tests/ckg_pubmed/            # mirrors src/, plus fixtures/
 ```
 
-| Subpackage | What it provides |
+| Subpackage | What It Provides |
 |---|---|
 | `ckg_pubmed.models` | View classes generated from the PubMed DTD (`pubmed_250101.py`), date base classes (`CompleteDateView`, `PartialDateView`, `DateTimeView`, `DateParts`), and `yn` for `Y`/`N` attributes. |
 | `ckg_pubmed.parse` | `iter_records`, `iter_articles` and `iter_deleted_pmids` stream records from a path, bytes or a binary stream; `read_article_set` parses a small document whole. Paths and bytes may be gzipped; a stream must already be decompressed. |
@@ -89,7 +89,7 @@ sources/pubmed/
 | `ckg_pubmed.files` | `ArticleSetWriter` (reproducible `.xml.gz` output) and DOCTYPE checks that warn on an unsupported DTD. |
 | `ckg_pubmed.database` | `make_database`: a DuckDB file from a build's `articles.parquet`. |
 
-## How PubMed's data is organised
+## How PubMed's Data Is Organised
 
 A few PubMed ideas the rest of this README relies on.
 
@@ -126,7 +126,7 @@ Run every script from the repository root with `uv run`. All paths are
 arguments: nothing assumes the `data/` layout used in the examples.
 Every script takes `--help`.
 
-### `fetch.py`: copy or sample the bulk files
+### `fetch.py`: Copy or Sample the Bulk Files
 
 Copies PubMed's `baseline/` and `updatefiles/` into a local directory,
 whole or sampled. With `--rate`, each file is streamed from NCBI and only
@@ -160,7 +160,7 @@ uv run sources/pubmed/scripts/fetch.py --out data/pubmed/first5 --directory base
 A directory remembers its rate and salt; topping it up with different
 ones is an error, so samples never mix.
 
-### `serve.py`: serve a local copy at NCBI's URL paths
+### `serve.py`: Serve a Local Copy at NCBI's URL Paths
 
 Serves a directory filled by `fetch.py` at `http://127.0.0.1:8000/pubmed/`,
 the same paths as NCBI. Anything that takes a base URL can then use it:
@@ -181,7 +181,7 @@ uv run sources/pubmed/scripts/fetch.py --out data/pubmed/sample1 --rate 0.01 \
 	--base-url http://127.0.0.1:8000/pubmed/
 ```
 
-### `fetch_recent.py`: the newest days, through E-utilities
+### `fetch_recent.py`: The Newest Days, Through E-utilities
 
 Pulls every record created or modified in a date range and writes it to
 one `.xml.gz` file in `<out>/recent/`, recorded in `manifest.json`. The
@@ -208,7 +208,7 @@ ESearch lists at most 10,000 PMIDs per query, so the range is split in
 half until each part fits. A single day over the limit is an error; use
 that day's update file instead.
 
-### `build.py`: the Parquet table and the RDF graph
+### `build.py`: The Parquet Table and the RDF Graph
 
 Reads every input once into Parquet parts, keeps the newest record of
 each PMID, drops deleted PMIDs, and writes `articles.parquet` and
@@ -237,7 +237,7 @@ one MeSH UI per line and `#` starts a comment; make one with the MeSH
 source's `expand.py` (see `sources/mesh/README.md`), for example every
 descriptor under C04 Neoplasms.
 
-### `make_db.py`: the DuckDB database
+### `make_db.py`: The DuckDB Database
 
 Turns a build's `articles.parquet` into a DuckDB file, the store the
 webapp reads (see [Outputs](#outputs) for its tables). It takes seconds;
@@ -254,7 +254,7 @@ uv run sources/pubmed/scripts/make_db.py --build data/pubmed/build1 \
 	--source data/pubmed/sample1 --out data/pubmed/pubmed1.duckdb
 ```
 
-### `generate_models.py`: regenerate the models (maintainers)
+### `generate_models.py`: Regenerate the Models (Maintainers)
 
 Regenerates `src/ckg_pubmed/models/pubmed_250101.py` from the DTD. Only
 needed after changing the DTD or `models/codegen.py`; see
@@ -262,7 +262,7 @@ needed after changing the DTD or `models/codegen.py`; see
 
 ## Outputs
 
-### The local directory (`fetch.py`, `fetch_recent.py`)
+### The Local Directory (`fetch.py`, `fetch_recent.py`)
 
 ```text
 data/pubmed/sample1/
@@ -286,9 +286,9 @@ data/pubmed/sample1/
   newest), its MD5, and article and deletion counts before and after
   sampling. It also records the sample's rate and salt.
 
-### The build directory (`build.py`)
+### The Build Directory (`build.py`)
 
-| Path | What it holds |
+| Path | What It Holds |
 |---|---|
 | `articles.parquet` | One row per article (columns below). Query it with DuckDB. |
 | `latest.parquet` | PMID to the input file and record that won. |
@@ -309,12 +309,12 @@ schema.org, NLM's MeSH RDF) and public IRIs: articles are
 The field-to-term mapping is in `builder/triples.py`. Abstracts are not
 written.
 
-### The DuckDB database (`make_db.py`)
+### The DuckDB Database (`make_db.py`)
 
 PubMed data only, keyed by native IDs. MeSH names and the tree come
 from the MeSH source's own database.
 
-| Table | One row per | Columns |
+| Table | One Row Per | Columns |
 |---|---|---|
 | `articles` | article | `pmid` (primary key), `pmid_version`, `year`, `journal_nlm_id`, `journal`, `citation_status`, `languages`, `publication_types`, `chemicals`, `supplementary_concepts`, `source_file`, `source_modified` |
 | `article_mesh` | article and MeSH descriptor | `pmid`, `ui`, `major`; sorted by `ui` |
@@ -324,13 +324,13 @@ from the MeSH source's own database.
 The file is written as `<out>.part` and moved into place, so a reader
 never sees a half-written database.
 
-## Using the package from Python
+## Using the Package from Python
 
 Everything the scripts do is available as functions. Install the
 workspace with `uv sync --all-packages` and run your code with
 `uv run python your_script.py` from the repository root.
 
-### Read articles from a file
+### Read Articles from a File
 
 ```python
 from ckg_pubmed.helpers import (
@@ -361,7 +361,7 @@ what you need from it inside the loop. The helpers return plain values
 and frozen dataclasses (`Author`, `Journal`, `MeshHeading`, `Grant`,
 ...); `ckg_pubmed.helpers` lists them all.
 
-### Stream a file from NCBI
+### Stream a File from NCBI
 
 ```python
 import gzip
@@ -380,7 +380,7 @@ with client.open(newest) as response, gzip.open(response) as stream:
 `client.open` yields the bytes as served, still gzipped; a stream given
 to `iter_articles` must already be decompressed.
 
-### Fetch the newest records through E-utilities
+### Fetch the Newest Records Through E-utilities
 
 ```python
 from datetime import date
@@ -408,7 +408,7 @@ keep_pmid("12345678", 0.01)               # same answer every time
 keep_pmid("12345678", 0.01, salt="b")     # an independent sample
 ```
 
-### Run a build from code
+### Run a Build from Code
 
 ```python
 from pathlib import Path
@@ -441,7 +441,7 @@ if __name__ == "__main__":
 by re-importing your script, so the `if __name__ == "__main__":` guard
 is required; without it the build fails with `BrokenProcessPool`.
 
-### Query the outputs with DuckDB
+### Query the Outputs with DuckDB
 
 ```python
 import duckdb
@@ -469,7 +469,7 @@ con.sql("""
 To count papers under a term *and every narrower one*, join with the
 MeSH database's tree; the webapp's `services/` code shows how.
 
-## Preparing the data for the webapp
+## Preparing the Data for the Webapp
 
 The webapp needs two DuckDB files: one from this source and one from the
 MeSH source (for term names and the tree). Run everything from the
@@ -477,7 +477,7 @@ repository root.
 
 **1. Choose a sample size.**
 
-| Sample | `fetch.py` options | Downloads | Articles kept | Good for |
+| Sample | `fetch.py` Options | Downloads | Articles Kept | Good For |
 |---|---|---|---|---|
 | Quick test | `--limit 1 --rate 0.5` | about 60 MB | about 22,000, mostly 1970s | Checking that the chain works |
 | 1% | `--rate 0.01` | all 75 GB, streamed | about 400,000 | Development: every year is covered |
@@ -534,11 +534,11 @@ uv run webapp/scripts/serve.py --config webapp/webapp.toml --frontend webapp/fro
 Open <http://127.0.0.1:8080/>. `http://127.0.0.1:8080/api/v1/status`
 shows whether both stores opened and what they were built from.
 
-## Databases and local setup
+## Databases and Local Setup
 
 The project uses two kinds of database, one for each output.
 
-### DuckDB: the webapp's tables
+### DuckDB: The Webapp's Tables
 
 The webapp reads `pubmed.duckdb` (and `mesh.duckdb`) with DuckDB.
 DuckDB is an embedded database: a single file, opened by the process
@@ -556,7 +556,7 @@ To look at the database by hand:
 uv run python -c "import duckdb; duckdb.connect('data/pubmed/pubmed1.duckdb', read_only=True).sql('SELECT * FROM database_info').show()"
 ```
 
-### Apache Jena Fuseki: the RDF graph
+### Apache Jena Fuseki: The RDF Graph
 
 The RDF in a build's `rdf/` folder is meant for a graph database:
 Apache Jena's TDB2 storage, served over SPARQL by Fuseki. Each source
@@ -583,7 +583,7 @@ The SPARQL endpoint is then `http://localhost:3030/knowledge/sparql`.
 Fuseki started this way is read-only. Stop it before loading again,
 because TDB2 cannot be written while a server has it open.
 
-## Keeping the data up to date
+## Keeping the Data Up to Date
 
 NCBI adds an update file most days. To bring a build up to date:
 
@@ -611,19 +611,19 @@ Two version numbers mark changes in this package's own output:
 
 ## Troubleshooting
 
-| Message | Cause and fix |
+| Message | Cause and Fix |
 |---|---|
 | `No baseline files among the inputs` | The directory only has update files. Fetch at least one baseline file (`--directory baseline --limit 1`). |
 | A sample mismatch error from `fetch.py` or `fetch_recent.py` | The directory was made with another `--rate` or `--salt`. Use the same ones, or a new directory. |
 | `HTTP request failed` or timeouts | NCBI is busy or the connection dropped. Run the same command again; it resumes. For E-utilities, an `--api-key` raises the rate limit. |
 | A day over the ESearch limit | More than 10,000 records changed that day. Wait for that day's update file and use `fetch.py`. |
 | An unsupported DTD warning | NLM changed the DTD. The build may still work; see [Development](#development) to add the new one. |
-| `BrokenProcessPool` when calling `build` from Python | Add the `if __name__ == "__main__":` guard (see [Run a build from code](#run-a-build-from-code)). |
+| `BrokenProcessPool` when calling `build` from Python | Add the `if __name__ == "__main__":` guard (see [Run a Build from Code](#run-a-build-from-code)). |
 | No `manifest.json` from `make_db.py --source` | `--source` must be the directory `fetch.py` wrote, not the build directory. |
 
 ## Development
 
-### The DTD and the generated models
+### The DTD and the Generated Models
 
 `dtd/pubmed_250101.dtd` is an unedited copy of NLM's DTD.
 `src/ckg_pubmed/models/pubmed_250101.py` is generated from it; do not
