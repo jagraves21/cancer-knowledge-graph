@@ -5,8 +5,9 @@
 the URL of NCBI's /pubmed/ or a mirror, read as a stream. Every input is
 read once into Parquet parts; the newest record of each PMID wins and
 deleted PMIDs are dropped. The output directory gets articles.parquet
-(every article) and rdf/*.nt.gz (only articles with a MeSH descriptor
-from --mesh-filter, or all of them without it).
+(every article), rdf/*.nt.gz (only articles with a MeSH descriptor
+from --mesh-filter, or all of them without it), and build.json, which
+records the article count, year range, and the fetch's sample settings.
 
 Run it again after fetching new update files: only what changed is redone.
 
@@ -27,7 +28,7 @@ from ckg_utils.http import HTTPError, HTTPTransport
 from ckg_utils.progress import TqdmProgress
 
 from ckg_pubmed.builder import BuildInputError, build, load_mesh_filter, local_inputs, remote_inputs
-from ckg_pubmed.download import BulkClient
+from ckg_pubmed.download import BulkClient, Manifest
 from ckg_pubmed.parse import PubMedParseError
 
 
@@ -54,14 +55,17 @@ def main():
 	try:
 		if args.source.startswith(("http://", "https://")):
 			inputs = remote_inputs(BulkClient(args.source, HTTPTransport(timeout=120)))
+			sample = None
 		else:
 			inputs = local_inputs(args.source)
+			sample = Manifest.load(args.source).sample
 
 		mesh_filter = load_mesh_filter(args.mesh_filter) if args.mesh_filter else None
 
 		result = build(
 			inputs,
 			args.out,
+			sample=sample,
 			mesh_filter=mesh_filter,
 			workers=args.workers,
 			progress=TqdmProgress(disable=args.no_progress),

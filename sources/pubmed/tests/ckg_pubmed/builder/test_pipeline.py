@@ -1,14 +1,17 @@
 import gzip
 import json
+import subprocess
+import sys
 from datetime import datetime, timezone
+from pathlib import Path
 
 import pytest
 
 from ckg_utils.http import HTTPTransport
 from ckg_utils.mirror import MirrorServer
 
-from ckg_pubmed.builder import BuildInputError, build, local_inputs, remote_inputs
-from ckg_pubmed.download import BulkClient
+from ckg_pubmed.builder import MAPPING_VERSION, BuildInputError, build, local_inputs, remote_inputs
+from ckg_pubmed.download import BulkClient, Manifest
 
 from ..download.recording_progress import RecordingProgress
 from .conftest import FIXTURES, REVISED_TITLE, revised_modern, write_file
@@ -17,6 +20,7 @@ from .conftest import FIXTURES, REVISED_TITLE, revised_modern, write_file
 duckdb = pytest.importorskip("duckdb")
 rdflib = pytest.importorskip("rdflib")
 
+SCRIPT = Path(__file__).parents[3] / "scripts" / "build.py"
 BASELINE_PMIDS = [73, 111, 116, 602, 4627, 23306, 34135]
 
 
@@ -191,3 +195,59 @@ def test_build_from_a_url_matches_local(pubmed_dir, tmp_path):
 
 	for name in ("pubmed26n0001.nt.gz", "pubmed26n0002.nt.gz", "pubmed26n0003.nt.gz"):
 		assert (tmp_path / "remote/rdf" / name).read_bytes() == (tmp_path / "local/rdf" / name).read_bytes()
+
+
+def summary(out):
+	return json.loads((out / "build.json").read_text())["summary"]
+
+
+def test_build_json_summarizes_the_build(pubmed_dir, tmp_path):
+	out = tmp_path / "out"
+	build(local_inputs(pubmed_dir), out)
+
+	result = summary(out)
+	rows = articles(out)
+	years = [row["year"] for row in rows.values() if row["year"] is not None]
+	newest = max(row["source_modified"] for row in rows.values())
+
+	assert result["articles"] == len(rows)
+	assert (result["min_year"], result["max_year"]) == (min(years), max(years))
+	assert result["newest_source_modified"] == datetime.fromtimestamp(newest, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+	assert result["mapping_version"] == MAPPING_VERSION
+	assert result["sample"] is None
+	assert result["built_utc"].endswith("Z")
+
+
+def test_build_json_records_the_sample(pubmed_dir, tmp_path):
+	out = tmp_path / "out"
+	build(local_inputs(pubmed_dir), out, sample={"rate": 0.1, "salt": "x"})
+
+	assert summary(out)["sample"] == {"rate": 0.1, "salt": "x"}
+
+
+def test_rerun_updates_the_summary(pubmed_dir, tmp_path):
+	out = tmp_path / "out"
+	build(local_inputs(pubmed_dir), out)
+
+	state = json.loads((out / "build.json").read_text())
+	del state["summary"]
+	(out / "build.json").write_text(json.dumps(state))
+
+	build(local_inputs(pubmed_dir), out, sample={"rate": 0.5, "salt": "y"})
+
+	assert summary(out)["sample"] == {"rate": 0.5, "salt": "y"}
+
+
+def test_script_records_the_fetch_sample(pubmed_dir, tmp_path):
+	manifest = Manifest.load(pubmed_dir)
+	manifest.data["sample"] = {"rate": 0.25, "salt": "salt"}
+	manifest.save()
+	out = tmp_path / "out"
+
+	subprocess.run(
+		[sys.executable, str(SCRIPT), "--in", str(pubmed_dir), "--out", str(out), "--workers", "1", "--no-progress"],
+		check=True,
+		capture_output=True,
+	)
+
+	assert summary(out)["sample"] == {"rate": 0.25, "salt": "salt"}
