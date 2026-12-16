@@ -1,7 +1,7 @@
 # CKG: Cancer Knowledge Graph
 
 The purpose of this project is to understand the economics of cancer
-research: how research funding turns into papers, clinical trials and
+research: how research funding turns into papers, clinical trials, and
 approved drugs. It does this by bringing together publicly available
 data sources, such as PubMed and MeSH, and exploring them through a
 website.
@@ -10,15 +10,15 @@ website.
 
 - **One package per data source.** Each data source has its own
   package in `sources/`. No source depends on another: each one can be
-  downloaded, prepared and used on its own.
+  downloaded, prepared, and used on its own.
 - **Native IDs.** Each source keeps the IDs its publisher uses, such as
-  PMIDs, MeSH descriptor UIs, grant IDs and DOIs. Nothing is mapped to
+  PMIDs, MeSH descriptor UIs, grant IDs, and DOIs. Nothing is mapped to
   a custom ID scheme. Sources connect where they already share an ID:
   a PubMed article lists the MeSH descriptor UIs it is indexed with, so
   PubMed and MeSH data join on those UIs without either knowing about
   the other.
 - **Shared code lives in `libs/`.** Code that is not about one source,
-  such as HTTP, XML parsing, downloads and local mirrors, goes in a
+  such as HTTP, XML parsing, downloads, and local mirrors, goes in a
   package under `libs/`, which any source may use.
 - **The webapp knows nothing about the sources.** It reads prepared
   data from databases and files, never from the source packages (see
@@ -48,7 +48,7 @@ source:
 cancer-knowledge-graph/
 ├── README.md
 ├── LICENSE
-├── pyproject.toml         # uv workspace root: members, dev tools, pytest and ruff config
+├── pyproject.toml         # uv workspace root: members, dev tools, pytest, and ruff config
 ├── uv.lock
 ├── libs/                  # shared, source-agnostic code
 │   ├── ckg_utils/         # HTTP, XML and XML views, downloads, local mirrors
@@ -58,7 +58,7 @@ cancer-knowledge-graph/
 │   └── mesh/              # MeSH: descriptor downloads, tree expansion, database
 ├── webapp/                # the API and the website
 │   ├── src/ckg_webapp/    # FastAPI app: API routes, services, data stores
-│   ├── frontend/          # the website: plain HTML, CSS and JavaScript
+│   ├── frontend/          # the website: plain HTML, CSS, and JavaScript
 │   └── webapp.example.toml
 └── data/                  # git-ignored; downloads and prepared data
 ```
