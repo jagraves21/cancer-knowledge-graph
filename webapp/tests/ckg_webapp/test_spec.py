@@ -1,0 +1,25 @@
+from pathlib import Path
+
+import yaml
+
+from ckg_webapp.spec import openapi_document, render_openapi
+
+
+COMMITTED = Path(__file__).parents[2] / "openapi.yaml"
+
+
+def test_committed_openapi_matches_the_code():
+	assert COMMITTED.read_text(encoding="utf-8") == render_openapi(), (
+		"webapp/openapi.yaml is out of date; run: uv run webapp/scripts/export_openapi.py --out webapp/openapi.yaml"
+	)
+
+
+def test_yaml_round_trips():
+	assert yaml.safe_load(render_openapi()) == openapi_document()
+
+
+def test_documents_every_route():
+	paths = openapi_document()["paths"]
+
+	assert set(paths) == {"/api/v1/status", "/api/v1/pubmed/terms", "/api/v1/pubmed/publications-per-year"}
+	assert paths["/api/v1/pubmed/publications-per-year"]["get"]["operationId"] == "get_pubmed_publications_per_year"

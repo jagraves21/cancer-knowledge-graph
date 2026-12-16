@@ -1,3 +1,10 @@
+from .pubmed import (
+	PublicationsPerYearResponse,
+	SearchTermsResponse,
+	TermModel,
+	TermSeriesModel,
+	YearCountModel,
+)
 from .status import (
 	GetStatusResponse,
 	StoreStatusModel,
@@ -6,5 +13,10 @@ from .status import (
 
 __all__ = [
 	"GetStatusResponse",
+	"PublicationsPerYearResponse",
+	"SearchTermsResponse",
 	"StoreStatusModel",
+	"TermModel",
+	"TermSeriesModel",
+	"YearCountModel",
 ]
