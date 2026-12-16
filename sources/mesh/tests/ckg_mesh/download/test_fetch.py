@@ -98,8 +98,41 @@ def test_missing_year(client, tmp_path):
 )
 def test_rejects_what_is_not_a_descriptor_file(client, site, tmp_path, served):
 	(site / "xmlmesh" / "desc2027.gz").write_bytes(served)
+	(site / "xmlmesh" / "desc2027.xml").unlink()
 
-	with pytest.raises(NotDescriptorFileError):
+	with pytest.raises((NotDescriptorFileError, HTTPError)):
+		fetch_descriptors(client, tmp_path / "out", year=2027)
+
+	assert not list((tmp_path / "out").rglob("desc2027*"))
+
+
+NOT_FOUND_PAGE = b"\n\n<!doctype html>\n<html lang=\"en\"><head><title>NLM URL Not Found</title></head></html>\n"
+
+
+def test_falls_back_to_the_xml_when_the_gz_is_not_served(client, site, tmp_path):
+	# What NLM did for 2027 in December 2026: the .gz listed, a page sent for it.
+	(site / "xmlmesh" / "desc2027.gz").write_bytes(NOT_FOUND_PAGE)
+
+	year, path = fetch_descriptors(client, tmp_path / "out", year=2027)
+
+	assert path == tmp_path / "out" / "xmlmesh" / "desc2027.gz"
+	assert gzip.decompress(path.read_bytes()) == SAMPLE.read_bytes()
+	assert not list(path.parent.glob("*.unchecked"))
+
+
+def test_falls_back_when_the_gz_is_missing(client, site, tmp_path):
+	(site / "xmlmesh" / "desc2027.gz").unlink()
+
+	_, path = fetch_descriptors(client, tmp_path / "out", year=2027)
+
+	assert "D009369" in read_descriptors(path)
+
+
+def test_rejects_a_page_sent_for_both(client, site, tmp_path):
+	(site / "xmlmesh" / "desc2027.gz").write_bytes(NOT_FOUND_PAGE)
+	(site / "xmlmesh" / "desc2027.xml").write_bytes(NOT_FOUND_PAGE)
+
+	with pytest.raises(NotDescriptorFileError, match="desc2027.xml"):
 		fetch_descriptors(client, tmp_path / "out", year=2027)
 
 	assert not list((tmp_path / "out").rglob("desc2027*"))

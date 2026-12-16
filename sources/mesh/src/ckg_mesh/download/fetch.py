@@ -1,14 +1,19 @@
 """Download a year's MeSH descriptor file into a local ``MESH_FILES`` directory."""
 
 import gzip
+import http.client
+import logging
 import os
 import zlib
 from pathlib import Path
 
 from ckg_utils.download import DownloadError, download_file
+from ckg_utils.http import HTTPError
 from ckg_utils.io import is_gzip_file
 from ckg_utils.progress import Progress
 
+
+logger = logging.getLogger(__name__)
 
 # The root element, which comes within the first few hundred bytes.
 ROOT_TAG = b"<DescriptorRecordSet"
@@ -27,6 +32,10 @@ def fetch_descriptors(client, root, *, year=None, overwrite=False, progress=None
 	kept only if it is gzip, decompresses to the end (gzip's own CRC
 	catches truncation) and starts with ``<DescriptorRecordSet``; a web
 	page served in its place is rejected rather than saved.
+
+	If the ``.gz`` is not served (NLM lists next year's before it serves
+	it), ``desc{year}.xml`` is downloaded instead and gzipped on the way
+	to disk, so the local file is ``desc{year}.gz`` either way.
 
 	Args:
 		client: A ``MeshClient`` for NLM or for a mirror.
@@ -60,14 +69,13 @@ def fetch_descriptors(client, root, *, year=None, overwrite=False, progress=None
 		unchecked = path.with_name(f"{path.name}.unchecked")
 
 		try:
-			download_file(
-				client.transport,
-				client.descriptor_url(year),
-				unchecked,
-				overwrite=True,
-				progress=progress.item_update,
-			)
-			check_descriptor_file(unchecked, client.descriptor_url(year))
+			try:
+				_download_gz(client, year, unchecked, progress)
+			except (HTTPError, NotDescriptorFileError) as error:
+				# NLM lists next year's .gz before serving it; the .xml comes first.
+				logger.info("%s; trying %s", error, client.descriptor_xml_url(year))
+				_download_xml_as_gz(client, year, unchecked, progress)
+
 			os.replace(unchecked, path)
 		finally:
 			unchecked.unlink(missing_ok=True)
@@ -107,3 +115,30 @@ def check_descriptor_file(path, url=None):
 
 	if ROOT_TAG not in head:
 		raise NotDescriptorFileError(f"{source} does not hold a MeSH DescriptorRecordSet")
+
+
+def _download_gz(client, year, target, progress):
+	url = client.descriptor_url(year)
+
+	download_file(client.transport, url, target, overwrite=True, progress=progress.item_update)
+	check_descriptor_file(target, url)
+
+
+def _download_xml_as_gz(client, year, target, progress):
+	url = client.descriptor_xml_url(year)
+	response = client.transport.stream(url)
+
+	try:
+		with target.open("wb") as raw:
+			# Fixed mtime and no name in the header, so equal input gives equal bytes.
+			with gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as stream:
+				while chunk := response.read(CHUNK_SIZE):
+					stream.write(chunk)
+					progress.item_update(len(chunk))
+	except (OSError, http.client.HTTPException) as error:
+		# A short body raises IncompleteRead, which is not an OSError.
+		raise NotDescriptorFileError(f"{url} failed while downloading: {error}") from error
+	finally:
+		response.close()
+
+	check_descriptor_file(target, url)

@@ -35,6 +35,12 @@ uv run sources/mesh/scripts/serve.py --root data/mesh/raw
   is kept only if it is gzip, decompresses to the end (gzip's CRC
   catches truncation) and holds a `DescriptorRecordSet`. A web page sent
   in its place is an error, not a saved file.
+- **`.xml` fallback.** NLM can list a file before serving it: in
+  December 2026 `desc2027.gz` and `.zip` were listed but redirected to a
+  "URL Not Found" page, and only the 314 MB `desc2027.xml` was served
+  (`desc2026.gz` was 17 MB). When the `.gz` is not served, `fetch.py`
+  downloads the `.xml` and gzips it on the way to disk, so the local
+  file is `desc{year}.gz` either way.
 
 ## Making a filter file
 
