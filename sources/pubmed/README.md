@@ -18,11 +18,8 @@ Runtime dependencies: `ckg_utils`, `duckdb`, `tqdm`, `tzdata`.
 4. [Scripts](#scripts)
 5. [Outputs](#outputs)
 6. [Using the Package from Python](#using-the-package-from-python)
-7. [Preparing the Data for the Webapp](#preparing-the-data-for-the-webapp)
-8. [Databases and Local Setup](#databases-and-local-setup)
-9. [Keeping the Data Up to Date](#keeping-the-data-up-to-date)
-10. [Troubleshooting](#troubleshooting)
-11. [Development](#development)
+7. [Troubleshooting](#troubleshooting)
+8. [Development](#development)
 
 ## Quick Start
 
@@ -40,7 +37,7 @@ uv run sources/pubmed/scripts/make_db.py --build data/pubmed/quick-build \
 	--source data/pubmed/quick --out data/pubmed/quick.duckdb
 ```
 
-The first baseline file holds the oldest PMIDs, so these papers are mostly from the 1970s, plus the year's first update file. For a sample that covers every year, see [Preparing the Data for the Webapp](#preparing-the-data-for-the-webapp).
+The first baseline file holds the oldest PMIDs, so these papers are mostly from the 1970s, plus the year's first update file. For a sample that covers every year, sample every file with `--rate` (see [`fetch.py`](#fetchpy-copy-or-sample-the-bulk-files)).
 
 ## Layout
 
@@ -166,7 +163,7 @@ ESearch lists at most 10,000 PMIDs per query, so the range is split in half unti
 
 ### `build.py`: The Parquet Table and the RDF Graph
 
-Reads every input once into Parquet parts, keeps the newest record of each PMID, drops deleted PMIDs, and writes `articles.parquet` and `rdf/*.nt.gz` (see [Outputs](#outputs)). Running it again after fetching new files only redoes what changed.
+Reads every input once into Parquet parts, keeps the newest record of each PMID, drops deleted PMIDs, and writes `articles.parquet` and `rdf/*.nt.gz` (see [Outputs](#outputs)). Running it again after fetching new files only redoes what changed: unchanged inputs are not read again, and only RDF files whose chosen records changed are rewritten. Records from `fetch_recent.py` count as the newest. When NLM publishes a new year's baseline, start a new directory: the build refuses to mix baseline years.
 
 | Option | Default | Meaning |
 |---|---|---|
@@ -389,119 +386,6 @@ con.sql("""
 
 To count papers under a term *and every narrower one*, join with the MeSH database's tree; the webapp's `services/` code shows how.
 
-## Preparing the Data for the Webapp
-
-The webapp needs two DuckDB files: one from this source and one from the MeSH source (for term names and the tree). Run everything from the repository root.
-
-**1. Choose a sample size.**
-
-| Sample | `fetch.py` Options | Downloads | Articles Kept | Good For |
-|---|---|---|---|---|
-| Quick test | `--limit 1 --rate 0.5` | about 60 MB | about 22,000, mostly 1970s | Checking that the chain works |
-| 1% | `--rate 0.01` | all 75 GB, streamed | about 400,000 | Development: every year is covered |
-| 10% | `--rate 0.1` | all 75 GB, streamed | about 4 million | Realistic counts |
-| Everything | none | 75 GB, kept | about 40 million | Production |
-
-A sampled fetch still downloads every file, so it takes hours on a home connection, but only the sampled records are written to disk. It resumes if interrupted. Use `serve.py` to make smaller samples from a bigger one without downloading again.
-
-**2. Get MeSH and the cancer filter.** See `sources/mesh/README.md`.
-
-```bash
-uv run sources/mesh/scripts/fetch.py --out data/mesh/raw --year 2026
-uv run sources/mesh/scripts/expand.py --in data/mesh/raw/xmlmesh/desc2026.gz \
-	--root C04 --out data/mesh/neoplasms.txt
-uv run sources/mesh/scripts/make_db.py --in data/mesh/raw/xmlmesh/desc2026.gz \
-	--out data/mesh/mesh2026.duckdb
-```
-
-**3. Fetch, build and make the PubMed database.**
-
-```bash
-uv run sources/pubmed/scripts/fetch.py --out data/pubmed/sample1 --rate 0.01
-uv run sources/pubmed/scripts/build.py --in data/pubmed/sample1 --out data/pubmed/build1 \
-	--mesh-filter data/mesh/neoplasms.txt
-uv run sources/pubmed/scripts/make_db.py --build data/pubmed/build1 \
-	--source data/pubmed/sample1 --out data/pubmed/pubmed1.duckdb
-```
-
-**4. Point the webapp at both files and start it.**
-
-```bash
-cp webapp/webapp.example.toml webapp/webapp.toml
-```
-
-Edit `webapp/webapp.toml` so the paths match:
-
-```toml
-[stores.pubmed]
-kind = "duckdb"
-path = "data/pubmed/pubmed1.duckdb"
-
-[stores.mesh]
-kind = "duckdb"
-path = "data/mesh/mesh2026.duckdb"
-```
-
-```bash
-uv run webapp/scripts/serve.py --config webapp/webapp.toml --frontend webapp/frontend
-```
-
-Open <http://127.0.0.1:8080/>. `http://127.0.0.1:8080/api/v1/status` shows whether both stores opened and what they were built from.
-
-## Databases and Local Setup
-
-The project uses two kinds of database, one for each output.
-
-### DuckDB: The Webapp's Tables
-
-The webapp reads `pubmed.duckdb` (and `mesh.duckdb`) with DuckDB. DuckDB is an embedded database: a single file, opened by the process that uses it, with no server to install, start or stop. `duckdb` is a Python dependency, so `uv sync` already installed it.
-
-Setting it up locally is the four steps above: build the file with `make_db.py` and list its path in `webapp/webapp.toml`. To replace the data, run `make_db.py` again and restart the webapp; the file is swapped in one step, so the old one stays readable until then.
-
-To look at the database by hand:
-
-```bash
-uv run python -c "import duckdb; duckdb.connect('data/pubmed/pubmed1.duckdb', read_only=True).sql('SELECT * FROM database_info').show()"
-```
-
-### Apache Jena Fuseki: The RDF Graph
-
-The RDF in a build's `rdf/` folder is meant for a graph database: Apache Jena's TDB2 storage, served over SPARQL by Fuseki. Each source loads into its own **named graph**, so PubMed and MeSH can share one database or live in separate ones. The PubMed graph is loaded from:
-
-| Setting | Value |
-|---|---|
-| Files | every `*.nt.gz` in the build's `rdf/` folder |
-| Format | N-Triples, gzipped |
-| Graph name | `urn:ckg:graph:pubmed` |
-
-Scripts to create the TDB2 database, load or replace a source's graph, and start Fuseki will live in the top-level `graph/` package, with its own README covering installing Java and Jena on macOS and Windows. Until then, with Jena on your PATH:
-
-```bash
-tdb2.tdbloader --loc data/graph/knowledge --graph urn:ckg:graph:pubmed data/pubmed/build1/rdf/*.nt.gz
-fuseki-server --loc data/graph/knowledge /knowledge
-```
-
-The SPARQL endpoint is then `http://localhost:3030/knowledge/sparql`. Fuseki started this way is read-only. Stop it before loading again, because TDB2 cannot be written while a server has it open.
-
-## Keeping the Data Up to Date
-
-NCBI adds an update file most days. To bring a build up to date:
-
-```bash
-uv run sources/pubmed/scripts/fetch.py --out data/pubmed/sample1 --rate 0.01
-uv run sources/pubmed/scripts/build.py --in data/pubmed/sample1 --out data/pubmed/build1 \
-	--mesh-filter data/mesh/neoplasms.txt
-uv run sources/pubmed/scripts/make_db.py --build data/pubmed/build1 \
-	--source data/pubmed/sample1 --out data/pubmed/pubmed1.duckdb
-```
-
-`fetch.py` only downloads new files, and `build.py` only reads new or changed inputs and only rewrites RDF files whose chosen records changed. Add `fetch_recent.py` for the days since the newest update file. When NLM publishes a new year's baseline, start a new directory: the build refuses to mix baseline years.
-
-Two version numbers mark changes in this package's own output:
-
-- **`MAPPING_VERSION`** in `builder/pipeline.py`: bump it when the triples for the same record change, so the next build rewrites every RDF file.
-- **`SCHEMA_VERSION`** in `database/make.py`: bump it when a DuckDB table or column changes. It is recorded in `database_info`.
-
 ## Troubleshooting
 
 | Message | Cause and Fix |
@@ -527,6 +411,13 @@ uv run sources/pubmed/scripts/generate_models.py \
 ```
 
 A test fails if the committed module differs from the generator's output. `ckg_dtd` is a development dependency only, used for this.
+
+### Version Numbers
+
+Two version numbers mark changes in this package's own output:
+
+- **`MAPPING_VERSION`** in `builder/pipeline.py`: bump it when the triples for the same record change, so the next build rewrites every RDF file.
+- **`SCHEMA_VERSION`** in `database/make.py`: bump it when a DuckDB table or column changes. It is recorded in `database_info`.
 
 ### Tests
 
