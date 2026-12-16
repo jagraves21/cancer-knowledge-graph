@@ -57,7 +57,6 @@ source:
 ```text
 cancer-knowledge-graph/
 ├── README.md
-├── CLAUDE.md              # conventions for working in this repository
 ├── LICENSE
 ├── pyproject.toml         # uv workspace root: members, dev tools, pytest and ruff config
 ├── uv.lock
@@ -109,27 +108,70 @@ TBD.
 
 ## Development
 
-Install every package and the development tools into `.venv`:
+### Requirements
+
+- **Python 3.12 or later.**
+- **[uv](https://docs.astral.sh/uv/)**, which installs the packages and
+  runs everything.
+- **git.**
+
+Every dependency ships prebuilt wheels for macOS (Intel and Apple
+silicon), Linux and Windows, so nothing needs a compiler.
+
+### Setup
 
 ```bash
+git clone https://github.com/jagraves21/cancer-knowledge-graph.git
+cd cancer-knowledge-graph
 uv sync --all-packages
 ```
 
-Run the tests and the linter:
+`uv sync --all-packages` creates `.venv/` with every package in this
+repository, installed in editable mode, plus the development tools
+(pytest and ruff). Run any script or Python file through it with
+`uv run`, for example `uv run sources/pubmed/scripts/fetch.py --help`.
+
+### Tests and Linting
 
 ```bash
-uv run pytest                    # every package; tests that need the internet are skipped
+uv run pytest                    # every package
 uv run pytest sources/pubmed     # one package
 uv run pytest -m network         # only the tests that need the internet
-uv run ruff check
+uv run ruff check                # lint
 ```
 
-- **CI** runs the linter, and the tests on Python 3.12 and 3.13 for
-  every package a change affects, on each pull request.
-- **Pull requests.** `main` is protected: changes land through pull
-  requests, squash-merged once CI passes.
-- **Conventions** for code, tests, documentation and platforms are in
-  [`CLAUDE.md`](CLAUDE.md).
+Tests that need the internet are marked `@pytest.mark.network` and are
+skipped by default, so the normal run works offline.
+
+### Adding a Data Source
+
+1. Create `sources/<name>/` with a `pyproject.toml`, the code in
+   `src/ckg_<name>/`, tests in `tests/ckg_<name>/` (mirroring `src/`),
+   command-line scripts in `scripts/`, and a `README.md`. Copy the layout
+   of `sources/mesh/`, the smallest existing source.
+2. Depend on `libs/` packages as needed, never on another source.
+3. Keep the publisher's IDs as they are.
+4. Run `uv sync --all-packages`. Every folder under `sources/` is a
+   workspace member, so the new package is picked up automatically,
+   by CI as well.
+
+Code that more than one source could use belongs in a package under
+`libs/` instead.
+
+### Code Style
+
+- Indent with tabs; `uv run ruff check` must pass.
+- Scripts take every input and output path as an argument. Nothing
+  assumes a fixed `data/` layout.
+- Write output files atomically: write to a temporary file and move it
+  into place, so a reader never sees a half-written file.
+
+### Contributing
+
+Work on a branch and open a pull request against `main`. CI runs the
+linter and the tests, on Python 3.12 and 3.13, for every package the
+change affects; a pull request is merged once CI passes. Keep a
+package's README up to date with its code in the same pull request.
 
 ## License
 
