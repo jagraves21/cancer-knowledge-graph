@@ -17,6 +17,7 @@ supplementary concept UIs, publication type UIs, grant IDs, DOI, PMC ID.
 | `ckg_pubmed.sample` | `keep_pmid`: deterministic PMID-hash sampling with a salt; `sample_stream` samples a file, deletions included. |
 | `ckg_pubmed.builder` | `build` (the two-pass build below), `local_inputs` / `remote_inputs`, `load_mesh_filter`, and the per-article mappings `article_triples` and `article_row`. |
 | `ckg_pubmed.files` | `ArticleSetWriter` (reproducible `.xml.gz` output) and DOCTYPE checks that warn on an unsupported DTD. |
+| `ckg_pubmed.database` | `make_database`: a DuckDB file from a build's `articles.parquet`, for the webapp and ad hoc queries. |
 
 ## Getting the data
 
@@ -91,6 +92,34 @@ mirror), read as a stream. The output directory gets:
   `builder/triples.py`. Abstracts are not written. Change
   `MAPPING_VERSION` in `builder/pipeline.py` when the triples for the same
   record change, so a rerun rewrites every RDF file.
+
+## Making the database
+
+```bash
+uv run sources/pubmed/scripts/make_db.py --build data/pubmed/build10 \
+	--source data/pubmed/sample10 --out data/pubmed/pubmed10.duckdb
+```
+
+`make_db.py` turns a build's `articles.parquet` into a DuckDB database
+file, the store the webapp reads. It holds PubMed data only, keyed by
+native IDs; MeSH names and the tree come from the MeSH source's own
+database.
+
+| Table | One row per | Columns |
+|---|---|---|
+| `articles` | article | `pmid` (primary key), `pmid_version`, `year`, `journal_nlm_id`, `journal`, `citation_status`, `languages`, `publication_types`, `chemicals`, `supplementary_concepts`, `source_file`, `source_modified` |
+| `article_mesh` | article and MeSH descriptor | `pmid`, `ui`, `major`; sorted by `ui` |
+| `article_grants` | article and grant | `pmid`, `grant_id`, `acronym`, `agency`, `country` |
+| `database_info` | database (one row) | `schema_version`, `created_utc`, `build_dir`, `articles`, `min_year`, `max_year`, `newest_source_modified`, `sample_rate`, `sample_salt` |
+
+- **`--source`** is the local directory the build read. Its
+  `manifest.json` sample settings go into `database_info`, so a reader
+  can label sample counts as such; without it they are `NULL`.
+- **Atomic.** The file is written as `<out>.part` and moved into place,
+  so a reader never sees a half-written database. Rerun the script
+  after every build; it takes seconds.
+- **`SCHEMA_VERSION`** in `database/make.py` (and `database_info`)
+  changes whenever a table or column does.
 
 ## Example
 
