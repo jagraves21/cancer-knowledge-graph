@@ -32,10 +32,10 @@ uv run sources/mesh/scripts/serve.py --root data/mesh/raw
 
 ```bash
 uv run sources/mesh/scripts/expand.py --in data/mesh/raw/xmlmesh/desc2027.gz \
-	--root C04 --out data/mesh/neoplasms.txt
+	--root C04 --out data/mesh/build2027/neoplasms.txt
 
 uv run sources/pubmed/scripts/build.py --in data/pubmed/sample10 --out data/pubmed/build10 \
-	--mesh-filter data/mesh/neoplasms.txt
+	--mesh-filter data/mesh/build2027/neoplasms.txt
 ```
 
 - **Roots.** `--root` takes a tree number (`C04`, `C04.588.180`), a category letter (`C`) or a descriptor UI (`D009369`, meaning all of its tree numbers). Repeat it for a union. A root that is not in the file is an error, so a typo never silently gives an empty or partial list.

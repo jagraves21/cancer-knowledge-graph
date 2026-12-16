@@ -170,7 +170,7 @@ Reads every input once into Parquet parts, keeps the newest record of each PMID,
 ```bash
 # Every article into the table, only cancer papers into the RDF:
 uv run sources/pubmed/scripts/build.py --in data/pubmed/sample1 --out data/pubmed/build1 \
-	--mesh-filter data/mesh/neoplasms.txt
+	--mesh-filter data/mesh/build2026/neoplasms.txt
 
 # Straight from a mirror, with no local copy:
 uv run sources/pubmed/scripts/build.py --in http://127.0.0.1:8000/pubmed/ --out data/pubmed/build
@@ -313,7 +313,7 @@ def main():
 		local_inputs(source),
 		out,
 		sample=Manifest.load(source).sample,
-		mesh_filter=load_mesh_filter(Path("data/mesh/neoplasms.txt")),
+		mesh_filter=load_mesh_filter(Path("data/mesh/build2026/neoplasms.txt")),
 		workers=4,
 	)
 	print(result.articles, "articles,", result.rdf_articles, "in the RDF")
