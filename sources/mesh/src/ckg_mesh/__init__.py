@@ -9,6 +9,8 @@ Subpackages:
   turns "everything under C04" into a list of descriptors.
 - ``ckg_mesh.filters``: write that list as a file for ckg_pubmed's
   ``--mesh-filter``.
+- ``ckg_mesh.builder``: write descriptors and tree numbers as Parquet
+  files, with a ``build.json`` summary.
 - ``ckg_mesh.download``: ``MeshClient`` and ``fetch_descriptors`` for
   NLM's MeSH files or a local mirror of them.
 """
