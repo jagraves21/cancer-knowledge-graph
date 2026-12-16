@@ -1,0 +1,25 @@
+[project]
+name = "ckg-webapp"
+version = "0.1.0"
+description = "CKG webapp: links the sources' databases and serves the API and the website."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+# Every dependency has wheels (or is pure Python) for macOS 10.15 on Intel.
+dependencies = [
+	# Reads the sources' DuckDB files (same pin as the sources that write them).
+	"duckdb>=2.0.1",
+	"fastapi>=0.168",
+	# Plain uvicorn, not uvicorn[standard]: no compiled extras to install.
+	"uvicorn>=0.57",
+]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[dependency-groups]
+# FastAPI's TestClient (Starlette's) runs on httpx2, pure Python.
+dev = [
+	"httpx2>=2.18",
+]

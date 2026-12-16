@@ -5,7 +5,8 @@ Understanding the economics of cancer research: tracking how funding turns into 
 
 This is a [uv](https://docs.astral.sh/uv/) workspace. Each data source is an
 independent package under `sources/`; shared, source-agnostic code lives
-under `libs/`.
+under `libs/`; `webapp/` reads the databases the sources build and serves
+the API and the website.
 
 ```text
 cancer-knowledge-graph/
@@ -17,6 +18,7 @@ cancer-knowledge-graph/
 ├── sources/
 │   ├── pubmed/         # PubMed: models, parsing, helpers, downloads, builds
 │   └── mesh/           # MeSH: descriptor downloads, tree expansion into filter files
+├── webapp/             # links the sources' databases; FastAPI API and the website
 └── data/               # gitignored; data/<source>/raw and data/<source>/output
 ```
 
