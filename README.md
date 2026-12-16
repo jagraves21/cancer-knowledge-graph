@@ -35,7 +35,7 @@ cancer-knowledge-graph/
 │   ├── ckg_utils/         # HTTP, XML and XML views, downloads, local mirrors
 │   └── ckg_dtd/           # DTD model and parser, DTD-to-views code generator
 ├── sources/               # one package per data source
-│   ├── pubmed/            # PubMed: downloads, sampling, parsing, builds, database
+│   ├── pubmed/            # PubMed: downloads, sampling, parsing, builds
 │   └── mesh/              # MeSH: descriptor downloads, tree expansion, database
 ├── webapp/                # the API and the website
 │   ├── src/ckg_webapp/    # FastAPI app: API routes, services, data stores

@@ -1,10 +1,11 @@
 # ckg_pubmed
 
-The PubMed source of the Cancer Knowledge Graph. It downloads or samples PubMed's XML (the bulk baseline and update files, and E-utilities pulls for the newest days), reads it, and turns it into three outputs:
+The PubMed source of the Cancer Knowledge Graph. It downloads or samples PubMed's XML (the bulk baseline and update files, and E-utilities pulls for the newest days), reads it, and turns it into two outputs:
 
 - an all-papers **Parquet table**, one row per article;
-- a **DuckDB database** built from that table, which the webapp reads;
 - an **RDF graph** (gzipped N-Triples), for loading into a graph database such as Apache Jena Fuseki.
+
+A `build.json` next to them says what they were made from. The package stops at these files: loading them into a database such as DuckDB or Fuseki is done outside the source.
 
 Native IDs are kept everywhere: PMID, MeSH descriptor, qualifier and supplementary concept UIs, publication type UIs, grant IDs, DOI and PMC ID. Nothing is renamed into a private ID scheme, so the outputs join directly with other sources (MeSH, for names and the tree) on those IDs.
 
@@ -31,10 +32,6 @@ uv run sources/pubmed/scripts/fetch.py --out data/pubmed/quick --limit 1 --rate 
 
 # 2. Build the Parquet table and the RDF.
 uv run sources/pubmed/scripts/build.py --in data/pubmed/quick --out data/pubmed/quick-build
-
-# 3. Make the DuckDB database the webapp reads.
-uv run sources/pubmed/scripts/make_db.py --build data/pubmed/quick-build \
-	--source data/pubmed/quick --out data/pubmed/quick.duckdb
 ```
 
 The first baseline file holds the oldest PMIDs, so these papers are mostly from the 1970s, plus the year's first update file. For a sample that covers every year, sample every file with `--rate` (see [`fetch.py`](#fetchpy-copy-or-sample-the-bulk-files)).
@@ -52,7 +49,6 @@ sources/pubmed/
 │   ├── serve.py                 # serve a local copy at NCBI's URL paths
 │   ├── fetch_recent.py          # the newest days, through E-utilities
 │   ├── build.py                 # Parquet table and RDF
-│   ├── make_db.py               # DuckDB database for the webapp
 │   └── generate_models.py       # regenerate models/ from the DTD
 ├── src/ckg_pubmed/
 │   ├── models/                  # typed views over the XML, generated from the DTD
@@ -61,8 +57,7 @@ sources/pubmed/
 │   ├── download/                # bulk site, E-utilities, local mirrors
 │   ├── sample/                  # deterministic PMID sampling
 │   ├── builder/                 # the build: Parquet rows and RDF triples
-│   ├── files/                   # writing PubMed XML, DTD checks
-│   └── database/                # the DuckDB database
+│   └── files/                   # writing PubMed XML, DTD checks
 └── tests/ckg_pubmed/            # mirrors src/, plus fixtures/
 ```
 
@@ -75,7 +70,6 @@ sources/pubmed/
 | `ckg_pubmed.sample` | `keep_pmid`: deterministic PMID-hash sampling with a salt; `sample_stream` samples a file, deletions included. |
 | `ckg_pubmed.builder` | `build` (the build described below), `local_inputs` / `remote_inputs`, `load_mesh_filter`, and the per-article mappings `article_row` and `article_triples`. |
 | `ckg_pubmed.files` | `ArticleSetWriter` (reproducible `.xml.gz` output) and DOCTYPE checks that warn on an unsupported DTD. |
-| `ckg_pubmed.database` | `make_database`: a DuckDB file from a build's `articles.parquet`. |
 
 ## How PubMed's Data Is Organised
 
@@ -163,7 +157,7 @@ ESearch lists at most 10,000 PMIDs per query, so the range is split in half unti
 
 ### `build.py`: The Parquet Table and the RDF Graph
 
-Reads every input once into Parquet parts, keeps the newest record of each PMID, drops deleted PMIDs, and writes `articles.parquet` and `rdf/*.nt.gz` (see [Outputs](#outputs)). Running it again after fetching new files only redoes what changed: unchanged inputs are not read again, and only RDF files whose chosen records changed are rewritten. Records from `fetch_recent.py` count as the newest. When NLM publishes a new year's baseline, start a new directory: the build refuses to mix baseline years.
+Reads every input once into Parquet parts, keeps the newest record of each PMID, drops deleted PMIDs, and writes `articles.parquet` and `rdf/*.nt.gz` (see [Outputs](#outputs)). Running it again after fetching new files only redoes what changed: unchanged inputs are not read again, and only RDF files whose chosen records changed are rewritten. Records from `fetch_recent.py` count as the newest. When `--in` is a directory, the sample rate and salt from its `manifest.json` are recorded in `build.json`. When NLM publishes a new year's baseline, start a new directory: the build refuses to mix baseline years.
 
 | Option | Default | Meaning |
 |---|---|---|
@@ -183,21 +177,6 @@ uv run sources/pubmed/scripts/build.py --in http://127.0.0.1:8000/pubmed/ --out 
 ```
 
 The inputs must include at least one baseline file. The filter file has one MeSH UI per line and `#` starts a comment; make one with the MeSH source's `expand.py` (see `sources/mesh/README.md`), for example every descriptor under C04 Neoplasms.
-
-### `make_db.py`: The DuckDB Database
-
-Turns a build's `articles.parquet` into a DuckDB file, the store the webapp reads (see [Outputs](#outputs) for its tables). It takes seconds; run it again after every build.
-
-| Option | Default | Meaning |
-|---|---|---|
-| `--build` | required | Build directory, from `build.py`. |
-| `--out` | required | DuckDB file to write; replaced if it exists. |
-| `--source` | none | The local directory the build read. Its sample rate and salt are recorded in the database, so readers can label sample counts as such. |
-
-```bash
-uv run sources/pubmed/scripts/make_db.py --build data/pubmed/build1 \
-	--source data/pubmed/sample1 --out data/pubmed/pubmed1.duckdb
-```
 
 ### `generate_models.py`: Regenerate the Models (Maintainers)
 
@@ -231,24 +210,13 @@ data/pubmed/sample1/
 | `latest.parquet` | PMID to the input file and record that won. |
 | `rdf/{input}.nt.gz` | Gzipped N-Triples for the articles whose newest record is in that input and that pass `--mesh-filter`. |
 | `parts/` | Every record of every input, as read. Lets a rerun skip unchanged inputs. |
-| `build.json` | What each part was made from. |
+| `build.json` | What each part was made from, and a summary of the build (below). |
+
+The `summary` in `build.json` describes the finished files, so a loader never has to read the fetch directory: `built_utc`, `mapping_version`, `articles`, `min_year`, `max_year`, `newest_source_modified`, and `sample` (`{"rate": ..., "salt": ...}`, or `null` for a full copy or a build read from a URL). Times are ISO 8601 in UTC.
 
 `articles.parquet` columns: `pmid`, `pmid_version`, `year`, `journal_nlm_id`, `journal`, `citation_status`, `languages`, `publication_types`, `mesh` (list of `{ui, major}`), `chemicals`, `supplementary_concepts`, `grants` (list of `{id, acronym, agency, country}`), `source_file`, `source_modified`.
 
 The RDF uses public vocabularies (Dublin Core terms, FaBiO, BIBO, FOAF, schema.org, NLM's MeSH RDF) and public IRIs: articles are `https://pubmed.ncbi.nlm.nih.gov/{pmid}` and descriptors `http://id.nlm.nih.gov/mesh/{ui}`, so they link to NLM's own MeSH RDF. The field-to-term mapping is in `builder/triples.py`. Abstracts are not written.
-
-### The DuckDB Database (`make_db.py`)
-
-PubMed data only, keyed by native IDs. MeSH names and the tree come from the MeSH source's own database.
-
-| Table | One Row Per | Columns |
-|---|---|---|
-| `articles` | article | `pmid` (primary key), `pmid_version`, `year`, `journal_nlm_id`, `journal`, `citation_status`, `languages`, `publication_types`, `chemicals`, `supplementary_concepts`, `source_file`, `source_modified` |
-| `article_mesh` | article and MeSH descriptor | `pmid`, `ui`, `major`; sorted by `ui` |
-| `article_grants` | article and grant | `pmid`, `grant_id`, `acronym`, `agency`, `country` |
-| `database_info` | database (one row) | `schema_version`, `created_utc`, `build_dir`, `articles`, `min_year`, `max_year`, `newest_source_modified`, `sample_rate`, `sample_salt` |
-
-The file is written as `<out>.part` and moved into place, so a reader never sees a half-written database.
 
 ## Using the Package from Python
 
@@ -334,7 +302,6 @@ keep_pmid("12345678", 0.01, salt="b")     # an independent sample
 from pathlib import Path
 
 from ckg_pubmed.builder import build, load_mesh_filter, local_inputs
-from ckg_pubmed.database import make_database
 from ckg_pubmed.download import Manifest
 
 
@@ -345,12 +312,11 @@ def main():
 	result = build(
 		local_inputs(source),
 		out,
+		sample=Manifest.load(source).sample,
 		mesh_filter=load_mesh_filter(Path("data/mesh/neoplasms.txt")),
 		workers=4,
 	)
 	print(result.articles, "articles,", result.rdf_articles, "in the RDF")
-
-	make_database(out, Path("data/pubmed/pubmed1.duckdb"), sample=Manifest.load(source).sample)
 
 
 if __name__ == "__main__":
@@ -364,7 +330,7 @@ if __name__ == "__main__":
 ```python
 import duckdb
 
-# The Parquet table, directly:
+# Papers per year:
 duckdb.sql("""
 	SELECT year, count(*) AS papers
 	FROM 'data/pubmed/build1/articles.parquet'
@@ -372,19 +338,17 @@ duckdb.sql("""
 	ORDER BY year
 """).show()
 
-# The database: papers per year indexed with Neoplasms (D009369).
-con = duckdb.connect("data/pubmed/pubmed1.duckdb", read_only=True)
-con.sql("""
-	SELECT a.year, count(*) AS papers
-	FROM article_mesh m
-	JOIN articles a USING (pmid)
-	WHERE m.ui = 'D009369'
-	GROUP BY a.year
-	ORDER BY a.year
+# Papers per year indexed with Neoplasms (D009369):
+duckdb.sql("""
+	SELECT year, count(*) AS papers
+	FROM 'data/pubmed/build1/articles.parquet'
+	WHERE list_contains(list_transform(mesh, lambda m: m.ui), 'D009369')
+	GROUP BY year
+	ORDER BY year
 """).show()
 ```
 
-To count papers under a term *and every narrower one*, join with the MeSH database's tree; the webapp's `services/` code shows how.
+To count papers under a term *and every narrower one*, join with the MeSH tree.
 
 ## Troubleshooting
 
@@ -396,7 +360,6 @@ To count papers under a term *and every narrower one*, join with the MeSH databa
 | A day over the ESearch limit | More than 10,000 records changed that day. Wait for that day's update file and use `fetch.py`. |
 | An unsupported DTD warning | NLM changed the DTD. The build may still work; see [Development](#development) to add the new one. |
 | `BrokenProcessPool` when calling `build` from Python | Add the `if __name__ == "__main__":` guard (see [Run a Build from Code](#run-a-build-from-code)). |
-| No `manifest.json` from `make_db.py --source` | `--source` must be the directory `fetch.py` wrote, not the build directory. |
 
 ## Development
 
@@ -414,10 +377,7 @@ A test fails if the committed module differs from the generator's output. `ckg_d
 
 ### Version Numbers
 
-Two version numbers mark changes in this package's own output:
-
-- **`MAPPING_VERSION`** in `builder/pipeline.py`: bump it when the triples for the same record change, so the next build rewrites every RDF file.
-- **`SCHEMA_VERSION`** in `database/make.py`: bump it when a DuckDB table or column changes. It is recorded in `database_info`.
+**`MAPPING_VERSION`** in `builder/pipeline.py` marks changes in the RDF. Bump it when the triples for the same record change, so the next build rewrites every RDF file. It is recorded in the `build.json` summary.
 
 ### Tests
 

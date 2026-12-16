@@ -2,7 +2,7 @@
 # paths. Relative paths are relative to the directory you start the
 # server from (the repository root in the README's examples).
 
-# PubMed: sources/pubmed/scripts/make_db.py
+# PubMed: no loader yet (the PubMed source delivers Parquet and RDF only)
 [stores.pubmed]
 kind = "duckdb"
 path = "data/pubmed/pubmed10.duckdb"

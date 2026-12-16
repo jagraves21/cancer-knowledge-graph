@@ -11,8 +11,9 @@ The output directory holds:
 - ``rdf/{stem}.nt.gz``: triples for the articles whose newest record is
   in that input and that pass the MeSH filter.
 - ``build.json``: what each part was made from, so a rerun redoes only
-  what changed. Running the build again after new update files arrive
-  is how a build is updated.
+  what changed, and a ``summary`` of the whole build (see ``build``).
+  Running the build again after new update files arrive is how a
+  build is updated.
 """
 
 import hashlib
@@ -21,6 +22,7 @@ import multiprocessing
 import os
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 
 from ckg_utils.io import write_text_atomic
@@ -52,12 +54,20 @@ class BuildResult:
 	rdf_articles: int
 
 
-def build(inputs, out, *, mesh_filter=None, workers=1, progress=None):
+def build(inputs, out, *, sample=None, mesh_filter=None, workers=1, progress=None):
 	"""Build ``out`` from ``inputs`` (``InputFile`` objects, oldest first).
+
+	``build.json`` gets a ``summary`` of the result, so the files can be
+	described without reading the fetch directory: ``built_utc``,
+	``mapping_version``, ``articles``, ``min_year``, ``max_year``,
+	``newest_source_modified`` (ISO 8601 times), and ``sample``.
 
 	Args:
 		inputs: From ``local_inputs`` or ``remote_inputs``.
 		out: Output directory.
+		sample: The fetch's sample settings, ``{"rate": ..., "salt": ...}``
+			(``Manifest.sample``), or ``None`` for a full copy. Recorded in
+			the summary so readers can label sample counts as such.
 		mesh_filter: MeSH UIs (from ``load_mesh_filter``); only articles
 			with one of them as a descriptor go into the RDF. ``None``
 			puts every article in.
@@ -152,6 +162,9 @@ def build(inputs, out, *, mesh_filter=None, workers=1, progress=None):
 		"Writing RDF",
 		rdf_done,
 	)
+
+	state["summary"] = _summary(out, sample)
+	_save_state(out, state)
 
 	rdf_total = sum(1 for item in inputs if selected.get(item.name))
 
@@ -296,6 +309,37 @@ def _select(out, mesh_filter):
 		chosen.setdefault(source_file, []).append(position)
 
 	return chosen
+
+
+def _summary(out, sample):
+	"""Describe the finished ``articles.parquet`` for ``build.json``."""
+	import duckdb
+
+	with duckdb.connect() as connection:
+		articles, min_year, max_year, newest = connection.execute(
+			f"""
+			SELECT count(*), min(year), max(year), max(source_modified)
+			FROM read_parquet('{_sql_path(out / ARTICLES_NAME)}')
+			"""
+		).fetchone()
+
+	return {
+		"built_utc": _iso(datetime.now(timezone.utc)),
+		"mapping_version": MAPPING_VERSION,
+		"articles": articles,
+		"min_year": min_year,
+		"max_year": max_year,
+		"newest_source_modified": _iso(newest),
+		"sample": dict(sample) if sample else None,
+	}
+
+
+def _iso(moment):
+	"""An aware time as ISO 8601 in UTC, such as ``2026-01-02T03:04:05Z``."""
+	if moment is None:
+		return None
+
+	return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _fingerprint(item, positions):

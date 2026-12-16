@@ -14,9 +14,8 @@ flowchart LR
 ## Running it
 
 ```bash
-# Build the stores (see sources/pubmed and sources/mesh).
-uv run sources/pubmed/scripts/make_db.py --build data/pubmed/build10 \
-	--source data/pubmed/sample10 --out data/pubmed/pubmed10.duckdb
+# Build the stores. The PubMed store has no loader yet: the PubMed source
+# delivers Parquet and RDF only (see sources/pubmed).
 uv run sources/mesh/scripts/make_db.py --in data/mesh/raw/xmlmesh/desc2027.gz \
 	--out data/mesh/mesh2027.duckdb
 
