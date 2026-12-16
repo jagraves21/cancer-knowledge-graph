@@ -1,6 +1,6 @@
 # ckg_webapp
 
-The webapp. It reads the databases the sources build, links them on their native IDs, and serves an API (FastAPI) and a website (plain HTML, CSS and JavaScript). It never builds data itself: each source's `make_db.py` does that. Runtime dependencies: `duckdb`, `fastapi`, `pyyaml`, `uvicorn`.
+The webapp. It reads databases built from the sources' files, links them on their native IDs, and serves an API (FastAPI) and a website (plain HTML, CSS and JavaScript). It never builds data itself. Runtime dependencies: `duckdb`, `fastapi`, `pyyaml`, `uvicorn`.
 
 ```mermaid
 flowchart LR
@@ -14,10 +14,9 @@ flowchart LR
 ## Running it
 
 ```bash
-# Build the stores. The PubMed store has no loader yet: the PubMed source
-# delivers Parquet and RDF only (see sources/pubmed).
-uv run sources/mesh/scripts/make_db.py --in data/mesh/raw/xmlmesh/desc2027.gz \
-	--out data/mesh/mesh2027.duckdb
+# Build the stores. There is no loader yet: the sources deliver Parquet and
+# RDF files only (see sources/pubmed and sources/mesh), and the DuckDB files
+# below have to be made from them.
 
 # Say where they are, then serve the API and the website.
 cp webapp/webapp.example.toml webapp/webapp.toml
@@ -55,7 +54,7 @@ All routes live under `/api/v1`.
 
 ### `GET /api/v1/status`
 
-Which stores are configured, whether each could be opened, and the `database_info` row its source wrote.
+Which stores are configured, whether each could be opened, and its `database_info` row.
 
 ```bash
 curl http://127.0.0.1:8080/api/v1/status

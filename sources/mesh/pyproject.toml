@@ -1,13 +1,13 @@
 [project]
 name = "ckg-mesh"
 version = "0.1.0"
-description = "MeSH source for CKG: descriptor downloads, parsing, and tree-number expansion into MeSH filter files."
+description = "MeSH source for CKG: descriptor downloads, parsing, Parquet files, and tree-number expansion into MeSH filter files."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
 dependencies = [
 	"ckg-utils",
-	# Writes the database (scripts/make_db.py). Its wheels cover macOS 10.15 on Intel.
+	# Writes Parquet (through ckg_utils.parquet.ParquetWriter). Its wheels cover macOS 10.15 on Intel.
 	"duckdb>=2.0.1",
 	# Progress bars in scripts/ (through ckg_utils.progress.TqdmProgress).
 	"tqdm",

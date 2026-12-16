@@ -7,7 +7,7 @@
 kind = "duckdb"
 path = "data/pubmed/pubmed10.duckdb"
 
-# MeSH names and tree: sources/mesh/scripts/make_db.py
+# MeSH names and tree: no loader yet (the MeSH source delivers Parquet only)
 [stores.mesh]
 kind = "duckdb"
 path = "data/mesh/mesh2027.duckdb"

@@ -1,9 +1,8 @@
 """One DuckDB connection with every configured DuckDB store attached.
 
-Each source writes its own DuckDB file (``ckg_pubmed``'s and
-``ckg_mesh``'s ``make_db.py``). ``Database`` attaches them all,
-read-only, to one in-memory connection under their store names, so a
-single query can join across sources: ``pubmed.article_mesh`` to
+Each source's data is loaded into its own DuckDB file. ``Database``
+attaches them all, read-only, to one in-memory connection under their
+store names, so a single query can join across sources: ``pubmed.article_mesh`` to
 ``mesh.tree_numbers`` on the MeSH UI. That join is the "linking" the
 webapp is for; the files themselves are never written here.
 

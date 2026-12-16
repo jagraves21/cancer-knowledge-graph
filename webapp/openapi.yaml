@@ -322,9 +322,8 @@ components:
             type: object
           - type: 'null'
           title: Info
-          description: 'The store''s database_info row, as written by the source''s make_db.py: schema
-            version, when it was made, counts, and source-specific details such as the PubMed sample rate
-            or the MeSH year.'
+          description: 'The store''s database_info row: schema version, when it was made, counts, and
+            source-specific details such as the PubMed sample rate or the MeSH year.'
           examples:
           - articles: 3712345
             sample_rate: 0.1

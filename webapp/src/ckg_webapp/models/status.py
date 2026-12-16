@@ -36,7 +36,7 @@ class StoreStatusModel(BaseModel):
 	info: dict[str, Any] | None = Field(
 		default=None,
 		description=(
-			"The store's database_info row, as written by the source's make_db.py: "
+			"The store's database_info row: "
 			"schema version, when it was made, counts, and source-specific details "
 			"such as the PubMed sample rate or the MeSH year."
 		),

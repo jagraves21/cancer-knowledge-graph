@@ -1,22 +1,23 @@
 #!/usr/bin/env python3
-"""Write a DuckDB database of MeSH descriptors and tree numbers.
+"""Write Parquet files of MeSH descriptors and tree numbers.
 
 --in is a descriptor file from fetch.py (desc{year}.gz, or .xml). The
-database gets the descriptors (UI, name, class), their tree numbers, and
-the MeSH year from the file name. It is written to a temporary file and
-moved into place, so --out is never left half written.
+output directory gets descriptors.parquet (UI, name, class),
+tree_numbers.parquet (UI, tree number, parent), and build.json, which
+records the source file, the MeSH year from its name, and the counts.
+Each file is written to a temporary name and moved into place.
 
 Example:
 
-	uv run sources/mesh/scripts/make_db.py --in data/mesh/raw/xmlmesh/desc2027.gz \
-		--out data/mesh/mesh2027.duckdb
+	uv run sources/mesh/scripts/build.py --in data/mesh/raw/xmlmesh/desc2027.gz \
+		--out data/mesh/build2027
 """
 
 import argparse
 import sys
 from pathlib import Path
 
-from ckg_mesh.database import make_database
+from ckg_mesh.builder import build
 from ckg_mesh.parse import MeshParseError
 
 
@@ -24,7 +25,7 @@ def parse_args():
 	parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
 
 	parser.add_argument("--in", dest="source", type=Path, required=True, help="MeSH descriptor file (desc{year}.gz or .xml).")
-	parser.add_argument("--out", type=Path, required=True, help="DuckDB file to write; replaced if it exists.")
+	parser.add_argument("--out", type=Path, required=True, help="Output directory.")
 
 	return parser.parse_args()
 
@@ -33,7 +34,7 @@ def main():
 	args = parse_args()
 
 	try:
-		result = make_database(args.source, args.out)
+		result = build(args.source, args.out)
 	except (OSError, MeshParseError) as error:
 		sys.exit(f"Error: {error}")
 
