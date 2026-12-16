@@ -17,6 +17,7 @@ import logging
 from dataclasses import dataclass
 
 from ckg_utils.download import ChecksumError, download_file, format_md5_sidecar, md5_file
+from ckg_utils.io import write_text_atomic
 from ckg_utils.progress import Progress
 
 from ..sample import sample_stream
@@ -223,7 +224,7 @@ def _sample(client, manifest, file, rate, salt, progress):
 def _write_sidecar(manifest, file, text):
 	path = f"{file.path}.md5"
 
-	(manifest.root / path).write_text(text, encoding="utf-8", newline="")
+	write_text_atomic(manifest.root / path, text, newline="")
 	manifest.add_file(path, listed=file.listed, modified_utc=file.modified_utc)
 
 

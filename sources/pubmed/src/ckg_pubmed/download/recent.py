@@ -4,6 +4,7 @@ import logging
 from datetime import datetime, timezone
 
 from ckg_utils.download import format_md5_sidecar, md5_file
+from ckg_utils.io import write_text_atomic
 from ckg_utils.progress import Progress
 
 from ..files import ArticleSetWriter, check_dtd, find_doctype
@@ -81,7 +82,7 @@ def fetch_recent(client, root, start, end, *, rate=None, salt="", now=None, prog
 		progress.end()
 
 	digest = md5_file(target)
-	(manifest.root / f"{path}.md5").write_text(format_md5_sidecar(name, digest), encoding="utf-8", newline="")
+	write_text_atomic(manifest.root / f"{path}.md5", format_md5_sidecar(name, digest), newline="")
 
 	manifest.add_file(
 		path,

@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 
 from ckg_dtd.exceptions import DTDParserError, ModelError
+from ckg_utils.io import write_text_atomic
 
 from ckg_pubmed.models.codegen import generate_models
 
@@ -34,8 +35,7 @@ def main():
 	except (OSError, DTDParserError, ModelError) as error:
 		sys.exit(f"Error: {error}")
 
-	args.out.parent.mkdir(parents=True, exist_ok=True)
-	args.out.write_text(source, encoding="utf-8")
+	write_text_atomic(args.out, source)
 
 	print(f"Wrote {args.out}")
 

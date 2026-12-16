@@ -8,10 +8,10 @@ so a sampled copy is never topped up with a different rate or salt.
 """
 
 import json
-import os
 from datetime import datetime, timezone
 from pathlib import Path
 
+from ckg_utils.io import write_text_atomic
 from ckg_utils.mirror.listing import DATE_FORMAT
 
 
@@ -52,13 +52,8 @@ class Manifest:
 
 	def save(self):
 		"""Write the manifest atomically."""
-		self.root.mkdir(parents=True, exist_ok=True)
-
-		path = self.root / MANIFEST_NAME
-		part = path.with_name(f"{path.name}.part")
-
-		part.write_text(json.dumps(self.data, indent="\t", sort_keys=True) + "\n", encoding="utf-8", newline="")
-		os.replace(part, path)
+		text = json.dumps(self.data, indent="\t", sort_keys=True) + "\n"
+		write_text_atomic(self.root / MANIFEST_NAME, text, newline="")
 
 	@property
 	def files(self):

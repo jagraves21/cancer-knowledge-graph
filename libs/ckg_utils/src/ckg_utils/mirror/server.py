@@ -13,6 +13,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from ..download.checksum import format_md5_sidecar, md5_file
+from ..io import write_text_atomic
 from .listing import render_listing
 
 
@@ -92,7 +93,7 @@ def write_md5_sidecars(root, pattern="*.gz", force=False):
 		if sidecar.exists() and not force:
 			continue
 
-		sidecar.write_text(format_md5_sidecar(path.name, md5_file(path)))
+		write_text_atomic(sidecar, format_md5_sidecar(path.name, md5_file(path)))
 		written.append(sidecar)
 
 		logger.info("%s", sidecar)
