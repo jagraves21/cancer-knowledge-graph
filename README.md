@@ -100,13 +100,8 @@ TBD.
 
 ### Requirements
 
-- **Python 3.12 or later.**
-- **[uv](https://docs.astral.sh/uv/)**, which installs the packages and
-  runs everything.
-- **git.**
-
-Every dependency ships prebuilt wheels for macOS (Intel and Apple
-silicon), Linux and Windows, so nothing needs a compiler.
+- Code written in **Python 3.12** or later.
+- **[uv](https://docs.astral.sh/uv/)** for installing packages and running tests and scripts.
 
 ### Setup
 
