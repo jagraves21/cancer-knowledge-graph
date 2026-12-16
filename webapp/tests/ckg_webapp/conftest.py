@@ -1,4 +1,4 @@
-"""Small stores with the tables the sources' make_db.py write, and a client for the app.
+"""Small stores with the tables the webapp reads, and a client for the app.
 
 The MeSH tree is a trimmed, synthetic piece of the real one:
 

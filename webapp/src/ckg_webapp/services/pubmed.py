@@ -1,8 +1,8 @@
 """PubMed counts by MeSH term, joining the ``pubmed`` and ``mesh`` stores.
 
 Both stores are attached to one DuckDB connection (``ckg_webapp.stores``):
-``pubmed.article_mesh`` (PMID, MeSH UI) from ckg_pubmed's make_db.py and
-``mesh.descriptors`` / ``mesh.tree_numbers`` from ckg_mesh's.
+``pubmed.article_mesh`` (PMID, MeSH UI) and ``mesh.descriptors`` /
+``mesh.tree_numbers``.
 
 "Narrower terms" follows PubMed's own MeSH explosion: a term counts every
 paper indexed with it or with any descriptor below any of its tree

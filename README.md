@@ -36,7 +36,7 @@ cancer-knowledge-graph/
 │   └── ckg_dtd/           # DTD model and parser, DTD-to-views code generator
 ├── sources/               # one package per data source
 │   ├── pubmed/            # PubMed: downloads, sampling, parsing, builds
-│   └── mesh/              # MeSH: descriptor downloads, tree expansion, database
+│   └── mesh/              # MeSH: descriptor downloads, tree expansion, builds
 ├── webapp/                # the API and the website
 │   ├── src/ckg_webapp/    # FastAPI app: API routes, services, data stores
 │   ├── frontend/          # the website: plain HTML, CSS, and JavaScript
@@ -52,7 +52,7 @@ The data is explored through the website in `webapp/`, which is built in layers 
 
 ```mermaid
 flowchart LR
-    A["Source packages<br/>(sources/)"] -->|prepare| B["Databases and files"]
+    A["Source packages<br/>(sources/)"] -->|prepare| B["Files, loaded<br/>into databases"]
     C["webapp.toml"] -.->|where the data lives| D["Backend API<br/>(FastAPI)"]
     B --> D
     D -->|JSON| E["Website<br/>(browser)"]
@@ -60,7 +60,7 @@ flowchart LR
 
 - **The website** gets all its data from the backend API. It knows nothing about the data sources or how the data is stored.
 - **The backend API** reads databases and files. It knows how to query them, but nothing about the packages in `sources/`: it never imports them, and it never downloads or builds data.
-- **The source packages** prepare the data. Their scripts write it out as databases or files, which are then loaded where the API can reach them.
+- **The source packages** prepare the data. Their scripts write it out as files, such as Parquet and RDF, which are then loaded into databases the API can reach.
 - **The config** (`webapp/webapp.toml`) tells the API where each database or file lives. Pointing the API at new data is a config change, not a code change.
 
 ## Running the Website
