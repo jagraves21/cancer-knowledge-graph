@@ -175,4 +175,4 @@ package's README up to date with its code in the same pull request.
 
 ## License
 
-MIT. See [`LICENSE`](LICENSE).
+The CKG project is released under the [MIT License](LICENSE).
