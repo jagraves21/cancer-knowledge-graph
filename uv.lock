@@ -5,6 +5,7 @@ requires-python = ">=3.12"
 [manifest]
 members = [
     "ckg-dtd",
+    "ckg-duckdb",
     "ckg-mesh",
     "ckg-pubmed",
     "ckg-utils",
@@ -61,6 +62,17 @@ requires-dist = [{ name = "lxml", specifier = ">=5" }]
 
 [package.metadata.requires-dev]
 dev = [{ name = "ckg-utils", editable = "libs/ckg_utils" }]
+
+[[package]]
+name = "ckg-duckdb"
+version = "0.1.0"
+source = { editable = "libs/ckg_duckdb" }
+dependencies = [
+    { name = "duckdb" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "duckdb", specifier = ">=2.0.1" }]
 
 [[package]]
 name = "ckg-mesh"

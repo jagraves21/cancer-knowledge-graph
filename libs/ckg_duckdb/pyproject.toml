@@ -1,0 +1,15 @@
+[project]
+name = "ckg-duckdb"
+version = "0.1.0"
+description = "Load Parquet files, such as a source's build directory, into a DuckDB file."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+# duckdb has wheels for macOS 10.15 on Intel (same pin as the sources and the webapp).
+dependencies = [
+	"duckdb>=2.0.1",
+]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
