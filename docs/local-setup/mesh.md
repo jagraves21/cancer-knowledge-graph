@@ -18,7 +18,7 @@ This guide takes you from nothing to both files. Do it before [Setting Up PubMed
 | `data/mesh/raw/xmlmesh/desc2026.gz` | NLM's Descriptor File, as Downloaded | The steps below |
 | `data/mesh/build2026/` | Parquet Files and `build.json` | The DuckDB step below |
 | `data/mesh/build2026/neoplasms.txt` | Descriptor UIs Under C04 Neoplasms | PubMed's `build.py --mesh-filter` |
-| `data/mesh/mesh2026.duckdb` | The `descriptors`, `tree_numbers`, and `database_info` Tables | The webapp's `[stores.mesh]` |
+| `data/mesh/build2026/mesh.duckdb` | The `descriptors`, `tree_numbers`, and `database_info` Tables | The webapp's `[stores.mesh]` |
 
 Every command runs from the repository root. `data/` is git-ignored, and every script takes its paths as arguments, so you can put the files anywhere; these are the paths the other guides and `webapp.example.toml` expect.
 
@@ -76,17 +76,17 @@ A descriptor counts when any of its tree numbers is C04 or below it, so *Lung Ne
 ## 4. Build the DuckDB File
 
 ```bash
-uv run libs/ckg_duckdb/scripts/load.py data/mesh/build2026 --out data/mesh/mesh2026.duckdb
+uv run libs/ckg_duckdb/scripts/load.py data/mesh/build2026 --out data/mesh/build2026/mesh.duckdb
 ```
 
-Each Parquet file becomes a table named after it, and the `summary` in `build.json` becomes a one-row `database_info` table, so the database has `descriptors`, `tree_numbers`, and `database_info`. The tables are copies, so the database keeps working if the build directory is moved or deleted. To rebuild it later, for example after a new MeSH year, add `--overwrite`.
+Each Parquet file becomes a table named after it, and the `summary` in `build.json` becomes a one-row `database_info` table, so the database has `descriptors`, `tree_numbers`, and `database_info`. The database goes in the build directory with the files it was made from; `load.py` reads only `*.parquet`, so it never loads the database or `neoplasms.txt` as a table. The tables are copies, so rebuilding the Parquet files does not change the database until you load it again, with `--overwrite` to replace it.
 
 ## 5. Check the Result
 
 ```bash
 uv run python -c "
 import duckdb
-db = duckdb.connect('data/mesh/mesh2026.duckdb', read_only=True)
+db = duckdb.connect('data/mesh/build2026/mesh.duckdb', read_only=True)
 print(db.sql('SELECT mesh_year, descriptors, tree_numbers FROM database_info'))
 print(db.sql(\"SELECT d.ui, d.name FROM tree_numbers t JOIN descriptors d USING (ui) WHERE t.tree_number = 'C04'\"))
 "
@@ -99,3 +99,20 @@ The first table shows the MeSH year and the counts, and the second shows D009369
 - **`fetch.py` fails or saves nothing.** A download is kept only if it is gzip, decompresses to the end, and holds a `DescriptorRecordSet`, so a truncated file or an error page is refused rather than saved. Run it again; if NLM is down, try later or copy the file from a machine that has it, through `serve.py`.
 - **`expand.py` says a root is not in the file.** Check the tree number or UI for a typo; tree numbers change between MeSH years, so a deep one may not exist in the year you downloaded.
 - **`load.py` says the output exists.** Add `--overwrite` to replace it.
+
+## Summary
+
+Every step above, in order, from the repository root. Each command can be run again: `fetch.py` skips a file it already has, `build.py` and `expand.py` replace their outputs, and `load.py` has `--overwrite`. The last command is the check from step 5.
+
+```bash
+uv run sources/mesh/scripts/fetch.py --out data/mesh/raw --year 2026
+uv run sources/mesh/scripts/build.py --in data/mesh/raw/xmlmesh/desc2026.gz --out data/mesh/build2026
+uv run sources/mesh/scripts/expand.py --in data/mesh/raw/xmlmesh/desc2026.gz --root C04 --out data/mesh/build2026/neoplasms.txt
+uv run libs/ckg_duckdb/scripts/load.py data/mesh/build2026 --out data/mesh/build2026/mesh.duckdb --overwrite
+uv run python -c "
+import duckdb
+db = duckdb.connect('data/mesh/build2026/mesh.duckdb', read_only=True)
+print(db.sql('SELECT mesh_year, descriptors, tree_numbers FROM database_info'))
+print(db.sql(\"SELECT d.ui, d.name FROM tree_numbers t JOIN descriptors d USING (ui) WHERE t.tree_number = 'C04'\"))
+"
+```
