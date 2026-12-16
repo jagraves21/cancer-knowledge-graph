@@ -5,6 +5,10 @@ NLM publishes the current files under
 by MeSH year: ``desc2027.gz``, ``.xml`` and ``.zip``. From about
 November the next year's files sit beside the current year's, and the
 folder is refreshed on weekdays. There are no checksum files.
+
+A listed file is not always served: in December 2026 the page listed
+``desc2027.gz`` and ``.zip`` while both redirected (302, then 200) to
+NLM's "URL Not Found" page; only ``desc2027.xml`` was served.
 """
 
 import re
@@ -49,6 +53,14 @@ class MeshClient:
 	def descriptor_url(self, year):
 		"""URL of a year's gzipped descriptor file."""
 		return self.url(self.descriptor_path(year))
+
+	def descriptor_xml_url(self, year):
+		"""URL of a year's uncompressed descriptor file (``desc{year}.xml``).
+
+		NLM lists the next year's ``.gz`` before it serves it; the
+		``.xml`` is served first, so ``fetch_descriptors`` falls back to it.
+		"""
+		return self.url(f"{XMLMESH}/desc{int(year)}.xml")
 
 	def list_years(self):
 		"""Return the MeSH years with a ``desc{year}.gz`` on the ``xmlmesh/`` page, oldest first."""
