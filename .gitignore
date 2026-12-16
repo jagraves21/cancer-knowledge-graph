@@ -15,3 +15,5 @@ dist/
 .mypy_cache/
 .ipynb_checkpoints/
 /webapp/webapp.toml
+/graph/graph.toml
+/tools/

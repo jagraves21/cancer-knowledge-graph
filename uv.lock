@@ -5,6 +5,7 @@ requires-python = ">=3.12"
 [manifest]
 members = [
     "ckg-dtd",
+    "ckg-graph",
     "ckg-mesh",
     "ckg-pubmed",
     "ckg-utils",
@@ -61,6 +62,11 @@ requires-dist = [{ name = "lxml", specifier = ">=5" }]
 
 [package.metadata.requires-dev]
 dev = [{ name = "ckg-utils", editable = "libs/ckg_utils" }]
+
+[[package]]
+name = "ckg-graph"
+version = "0.1.0"
+source = { editable = "graph" }
 
 [[package]]
 name = "ckg-mesh"

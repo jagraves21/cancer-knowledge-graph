@@ -569,19 +569,26 @@ database or live in separate ones. The PubMed graph is loaded from:
 | Format | N-Triples, gzipped |
 | Graph name | `urn:ckg:graph:pubmed` |
 
-Scripts to create the TDB2 database, load or replace a source's graph,
-and start Fuseki will live in the top-level `graph/` package, with its
-own README covering installing Java and Jena on macOS and Windows. Until
-then, with Jena on your PATH:
+The `graph/` package loads it and serves it; see `graph/README.md` for
+installing Java and Jena on macOS and Windows. List the build in
+`graph/graph.toml`:
+
+```toml
+[sources.pubmed]
+graph = "urn:ckg:graph:pubmed"
+path = "data/pubmed/build1/rdf"
+```
+
+Then create the database and serve it:
 
 ```bash
-tdb2.tdbloader --loc data/graph/knowledge --graph urn:ckg:graph:pubmed data/pubmed/build1/rdf/*.nt.gz
-fuseki-server --loc data/graph/knowledge /knowledge
+uv run graph/scripts/make_db.py --config graph/graph.toml
+uv run graph/scripts/serve.py --config graph/graph.toml
 ```
 
 The SPARQL endpoint is then `http://localhost:3030/knowledge/sparql`.
-Fuseki started this way is read-only. Stop it before loading again,
-because TDB2 cannot be written while a server has it open.
+After a new build, stop the server and reload only PubMed with
+`uv run graph/scripts/load.py --config graph/graph.toml --replace pubmed`.
 
 ## Keeping the Data Up to Date
 

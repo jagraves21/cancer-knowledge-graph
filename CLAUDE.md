@@ -32,7 +32,7 @@ README.
 
 ## Code Conventions
 
-- `uv` workspace: members are `libs/*`, `sources/*` and `webapp`. Each
+- `uv` workspace: members are `libs/*`, `sources/*`, `graph` and `webapp`. Each
   package uses a `src/` layout with a flat `ckg_` name, and keeps tests
   in `tests/`, mirroring `src/`.
 - Indent with **tabs**. Lint with `uv run ruff check` (line length 100,
@@ -94,6 +94,9 @@ Mark tests that need the internet with `@pytest.mark.network`.
 
 - **DuckDB** files are the webapp's stores, one per source, built by
   each source's `make_db.py` and listed in `webapp/webapp.toml`.
-- **Apache Jena Fuseki (TDB2)** will hold the RDF graph. Each source
+- **Apache Jena Fuseki (TDB2)** holds the RDF graph, loaded and served
+  by the `graph/` package's scripts from `graph/graph.toml`. Each source
   loads into its own named graph (PubMed: `urn:ckg:graph:pubmed`), so
-  sources can share a database or use separate ones.
+  sources can share a database or use separate ones. Jena 6 needs Java
+  21, which macOS 10.15 lacks, so Jeff's Mac uses Jena 5.6.0 on Java
+  17; code must work with both.
