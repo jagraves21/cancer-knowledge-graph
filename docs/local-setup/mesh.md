@@ -99,3 +99,14 @@ The first table shows the MeSH year and the counts, and the second shows D009369
 - **`fetch.py` fails or saves nothing.** A download is kept only if it is gzip, decompresses to the end, and holds a `DescriptorRecordSet`, so a truncated file or an error page is refused rather than saved. Run it again; if NLM is down, try later or copy the file from a machine that has it, through `serve.py`.
 - **`expand.py` says a root is not in the file.** Check the tree number or UI for a typo; tree numbers change between MeSH years, so a deep one may not exist in the year you downloaded.
 - **`load.py` says the output exists.** Add `--overwrite` to replace it.
+
+## Summary
+
+Every step above, in order, from the repository root. Each command can be run again: `fetch.py` skips a file it already has, `build.py` and `expand.py` replace their outputs, and `load.py` has `--overwrite`.
+
+```bash
+uv run sources/mesh/scripts/fetch.py --out data/mesh/raw --year 2026
+uv run sources/mesh/scripts/build.py --in data/mesh/raw/xmlmesh/desc2026.gz --out data/mesh/build2026
+uv run sources/mesh/scripts/expand.py --in data/mesh/raw/xmlmesh/desc2026.gz --root C04 --out data/mesh/build2026/neoplasms.txt
+uv run libs/ckg_duckdb/scripts/load.py data/mesh/build2026 --out data/mesh/build2026/mesh.duckdb --overwrite
+```
