@@ -2,11 +2,65 @@
 <html lang="en">
 <head>
 	<meta charset="utf-8">
-	<title>Cancer Knowledge Graph</title>
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>PubMed publications over time · Cancer Knowledge Graph</title>
+	<link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-	<h1>Cancer Knowledge Graph</h1>
-	<p>The website is coming. For now, see the <a href="/docs">API documentation</a>
-	and the <a href="/api/v1/status">data status</a>.</p>
+	<header class="page-header">
+		<p class="site-name">Cancer Knowledge Graph</p>
+		<h1>PubMed publications over time</h1>
+		<p class="lead">Pick one or more cancer terms to see how many papers are published about each one per year.</p>
+		<p id="data-note" class="data-note" hidden></p>
+	</header>
+
+	<main>
+		<section class="controls" aria-label="Choose terms">
+			<div class="search">
+				<label for="term-search">Find a cancer term</label>
+				<input id="term-search" type="search" autocomplete="off"
+					placeholder="e.g. lung, breast, leukemia" aria-controls="search-results">
+				<ul id="search-results" class="search-results" hidden></ul>
+			</div>
+
+			<div class="options">
+				<label class="checkbox">
+					<input id="include-narrower" type="checkbox" checked>
+					Include narrower terms
+				</label>
+				<label>
+					From
+					<input id="start-year" type="number" min="1000" max="9999" step="1" placeholder="first">
+				</label>
+				<label>
+					To
+					<input id="end-year" type="number" min="1000" max="9999" step="1" placeholder="last">
+				</label>
+			</div>
+
+			<ul id="selected-terms" class="selected-terms" aria-label="Chosen terms"></ul>
+		</section>
+
+		<p id="message" class="message" role="status"></p>
+
+		<section class="chart-section" aria-label="Chart">
+			<div id="chart" class="chart"></div>
+		</section>
+
+		<section class="table-section" aria-label="Table">
+			<h2>Papers per year</h2>
+			<div id="table" class="table-wrap"></div>
+		</section>
+	</main>
+
+	<footer class="page-footer">
+		Counts are papers indexed in PubMed with each MeSH term.
+		<a href="/docs">API documentation</a>
+	</footer>
+
+	<script src="vendor/d3/d3.min.js"></script>
+	<script src="js/api.js"></script>
+	<script src="js/chart.js"></script>
+	<script src="js/app.js"></script>
 </body>
 </html>
