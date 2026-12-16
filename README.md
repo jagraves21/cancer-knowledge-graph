@@ -33,7 +33,8 @@ cancer-knowledge-graph/
 ├── uv.lock
 ├── libs/                  # shared, source-agnostic code
 │   ├── ckg_utils/         # HTTP, XML and XML views, downloads, local mirrors
-│   └── ckg_dtd/           # DTD model and parser, DTD-to-views code generator
+│   ├── ckg_dtd/           # DTD model and parser, DTD-to-views code generator
+│   └── ckg_duckdb/        # Parquet files, such as a source's build, into a DuckDB file
 ├── sources/               # one package per data source
 │   ├── pubmed/            # PubMed: downloads, sampling, parsing, builds
 │   └── mesh/              # MeSH: descriptor downloads, tree expansion, builds
