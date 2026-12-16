@@ -1,9 +1,6 @@
 # ckg_dtd
 
-Parse Document Type Definitions (DTDs) into a Python model, and generate
-lazy XML view classes from them. Generic: nothing here knows about a
-specific data source. The PubMed source uses it to generate its model
-classes from the PubMed DTD; PubTator's BioC format is also DTD-based.
+Parse Document Type Definitions (DTDs) into a Python model, and generate lazy XML view classes from them. Generic: nothing here knows about a specific data source. The PubMed source uses it to generate its model classes from the PubMed DTD; PubTator's BioC format is also DTD-based.
 
 | Subpackage | What it provides |
 |---|---|
@@ -13,8 +10,7 @@ classes from the PubMed DTD; PubTator's BioC format is also DTD-based.
 | `ckg_dtd.codegen` | `generate_module(dtd, config)`: the source of one Python module with a view class per element, built on `ckg_utils.xml.view`. |
 | `ckg_dtd.exceptions` | `ModelError` and `DTDParserError` hierarchies. |
 
-Parsers do not download anything. To parse a remote DTD, download it
-first with `ckg_utils.download.download_file`, then call `parse_file`.
+Parsers do not download anything. To parse a remote DTD, download it first with `ckg_utils.download.download_file`, then call `parse_file`.
 
 ## Generating view classes
 
@@ -38,19 +34,13 @@ config = GeneratorConfig(
 Path("pubmed_250101.py").write_text(generate_module(dtd, config))
 ```
 
-Each declared element becomes one class, sorted by name, in a single
-module. Regenerating from the same DTD gives an identical file, so the
-diff between two DTD versions shows exactly what changed. For each
-element the generator picks a base class:
+Each declared element becomes one class, sorted by name, in a single module. Regenerating from the same DTD gives an identical file, so the diff between two DTD versions shows exactly what changed. For each element the generator picks a base class:
 
 - `TextView` if it contains text (`#PCDATA` or mixed content), with `.value`
-- `CollectionView` if its content is one repeated child, such as
-  `AuthorList (Author+)`; it supports `len`, iteration and indexing
+- `CollectionView` if its content is one repeated child, such as `AuthorList (Author+)`; it supports `len`, iteration and indexing
 - `XmlView` otherwise, or the class named in `config.base_classes`
 
-Children become `child(tag, cardinality)` descriptors and attributes
-become `attribute(name, required=..., default=...)` descriptors, named in
-`snake_case`. A generated class looks like this:
+Children become `child(tag, cardinality)` descriptors and attributes become `attribute(name, required=..., default=...)` descriptors, named in `snake_case`. A generated class looks like this:
 
 ```python
 class AuthorList(CollectionView):
@@ -75,7 +65,4 @@ class AuthorList(CollectionView):
 uv run pytest libs/ckg_dtd
 ```
 
-Tests live in `tests/ckg_dtd/`, mirroring `src/ckg_dtd/`, with an
-`__init__.py` in every test directory. `codegen/test_generate.py` runs
-the whole pipeline: it generates views from the PubMed DTD and reads
-every field of real articles in `fixtures/pubmed_articles.xml`.
+Tests live in `tests/ckg_dtd/`, mirroring `src/ckg_dtd/`, with an `__init__.py` in every test directory. `codegen/test_generate.py` runs the whole pipeline: it generates views from the PubMed DTD and reads every field of real articles in `fixtures/pubmed_articles.xml`.

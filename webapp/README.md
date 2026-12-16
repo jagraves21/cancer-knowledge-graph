@@ -1,10 +1,6 @@
 # ckg_webapp
 
-The webapp. It reads the databases the sources build, links them on
-their native IDs, and serves an API (FastAPI) and a website (plain
-HTML, CSS and JavaScript). It never builds data itself: each source's
-`make_db.py` does that. Runtime dependencies: `duckdb`, `fastapi`,
-`pyyaml`, `uvicorn`.
+The webapp. It reads the databases the sources build, links them on their native IDs, and serves an API (FastAPI) and a website (plain HTML, CSS and JavaScript). It never builds data itself: each source's `make_db.py` does that. Runtime dependencies: `duckdb`, `fastapi`, `pyyaml`, `uvicorn`.
 
 ```mermaid
 flowchart LR
@@ -29,8 +25,7 @@ cp webapp/webapp.example.toml webapp/webapp.toml
 uv run webapp/scripts/serve.py --config webapp/webapp.toml --frontend webapp/frontend
 ```
 
-Then open <http://127.0.0.1:8080/>. The interactive API documentation
-is at `/docs`, and the machine-readable schema at `/openapi.json`.
+Then open <http://127.0.0.1:8080/>. The interactive API documentation is at `/docs`, and the machine-readable schema at `/openapi.json`.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
@@ -42,8 +37,7 @@ is at `/docs`, and the machine-readable schema at `/openapi.json`.
 
 ## Config
 
-`webapp.toml` (git-ignored; start from `webapp.example.toml`) has one
-`[stores.<name>]` table per data store:
+`webapp.toml` (git-ignored; start from `webapp.example.toml`) has one `[stores.<name>]` table per data store:
 
 ```toml
 [stores.pubmed]
@@ -51,15 +45,10 @@ kind = "duckdb"
 path = "data/pubmed/pubmed10.duckdb"
 ```
 
-- **`kind`** is `duckdb` for now. A SPARQL store such as Fuseki will be
-  another kind with an `endpoint` instead of a `path`.
+- **`kind`** is `duckdb` for now. A SPARQL store such as Fuseki will be another kind with an `endpoint` instead of a `path`.
 - **`path`** is relative to the directory the server is started from.
-- **The name** is how services refer to the store. DuckDB stores are
-  attached read-only to one connection under their names, so a query
-  can join them: `pubmed.article_mesh` to `mesh.tree_numbers`.
-- **A missing or unreadable store** does not stop the server. It shows
-  as unavailable in `/api/v1/status`, and routes that need it answer
-  `503`.
+- **The name** is how services refer to the store. DuckDB stores are attached read-only to one connection under their names, so a query can join them: `pubmed.article_mesh` to `mesh.tree_numbers`.
+- **A missing or unreadable store** does not stop the server. It shows as unavailable in `/api/v1/status`, and routes that need it answer `503`.
 
 ## API
 
@@ -67,8 +56,7 @@ All routes live under `/api/v1`.
 
 ### `GET /api/v1/status`
 
-Which stores are configured, whether each could be opened, and the
-`database_info` row its source wrote.
+Which stores are configured, whether each could be opened, and the `database_info` row its source wrote.
 
 ```bash
 curl http://127.0.0.1:8080/api/v1/status
@@ -93,10 +81,7 @@ Counts in the examples below are illustrative.
 
 ### `GET /api/v1/pubmed/terms`
 
-Finds cancer terms: MeSH descriptors under C04 Neoplasms whose name
-contains `q`, case ignored. Names starting with `q` come first, then the
-most-studied. `papers` counts papers indexed with the term or a narrower
-one. An empty `q` lists the most-studied cancer terms.
+Finds cancer terms: MeSH descriptors under C04 Neoplasms whose name contains `q`, case ignored. Names starting with `q` come first, then the most-studied. `papers` counts papers indexed with the term or a narrower one. An empty `q` lists the most-studied cancer terms.
 
 | Parameter | Default | Meaning |
 | --- | --- | --- |
@@ -121,8 +106,7 @@ curl 'http://127.0.0.1:8080/api/v1/pubmed/terms?q=lung&limit=2'
 
 ### `GET /api/v1/pubmed/publications-per-year`
 
-Papers per year for one or more MeSH descriptors, one series per term
-in request order.
+Papers per year for one or more MeSH descriptors, one series per term in request order.
 
 | Parameter | Default | Meaning |
 | --- | --- | --- |
@@ -149,15 +133,9 @@ curl 'http://127.0.0.1:8080/api/v1/pubmed/publications-per-year?term=D008175&ter
 }
 ```
 
-- **Narrower terms** follow PubMed's own MeSH explosion: every tree
-  number of the term counts, so Lung Neoplasms includes what sits under
-  it in C08 as well as C04. A paper with several matching terms counts
-  once.
-- **Every year in the range** gets a count, zeros included, so series
-  line up for a chart. Papers without a year are left out.
-- **`sample_rate`** comes from the PubMed store's `database_info`. When
-  it is set, the data is a sample of PubMed and the counts are sample
-  counts; it is `null` for all of PubMed or when unknown.
+- **Narrower terms** follow PubMed's own MeSH explosion: every tree number of the term counts, so Lung Neoplasms includes what sits under it in C08 as well as C04. A paper with several matching terms counts once.
+- **Every year in the range** gets a count, zeros included, so series line up for a chart. Papers without a year are left out.
+- **`sample_rate`** comes from the PubMed store's `database_info`. When it is set, the data is a sample of PubMed and the counts are sample counts; it is `null` for all of PubMed or when unknown.
 
 ### Errors
 
@@ -169,10 +147,7 @@ curl 'http://127.0.0.1:8080/api/v1/pubmed/publications-per-year?term=D008175&ter
 
 ## OpenAPI
 
-The code is the source of truth for the API: routes and models make the
-OpenAPI document FastAPI serves at `/openapi.json`. `openapi.yaml` is
-the same document, committed so it can be read and reviewed without
-running the server. After changing a route or a model, write it again:
+The code is the source of truth for the API: routes and models make the OpenAPI document FastAPI serves at `/openapi.json`. `openapi.yaml` is the same document, committed so it can be read and reviewed without running the server. After changing a route or a model, write it again:
 
 ```bash
 uv run webapp/scripts/export_openapi.py --out webapp/openapi.yaml
@@ -182,10 +157,7 @@ A test fails when the committed file no longer matches the code.
 
 ## Website
 
-`frontend/` is plain HTML, CSS and JavaScript with no build step,
-served at `/` by `--frontend`. Charts use [D3](https://d3js.org) 7.9.2,
-committed under `frontend/vendor/d3/` (see the README there), so the
-site works offline.
+`frontend/` is plain HTML, CSS and JavaScript with no build step, served at `/` by `--frontend`. Charts use [D3](https://d3js.org) 7.9.2, committed under `frontend/vendor/d3/` (see the README there), so the site works offline.
 
 | Path | Purpose |
 | --- | --- |
@@ -195,15 +167,10 @@ site works offline.
 | `js/chart.js` | `chart.draw`: the D3 line chart, with a hover line and tooltip, and names at the line ends for up to four terms. |
 | `js/app.js` | The page's behavior: search as you type, up to eight chosen terms, options, the table, and the address bar. |
 
-- **Up to eight terms**, one color each. A term keeps its color until
-  it is removed, so removing one never repaints the others.
-- **The address bar** holds the view
-  (`/?term=D008175&term=D001943&narrower=0&from=2000&to=2020`), so it
-  can be bookmarked or shared.
-- **Sample data** is labelled: the note under the title and the y axis
-  say when counts come from a sample of PubMed.
-- **The table** under the chart has the same numbers, newest year first,
-  with totals.
+- **Up to eight terms**, one color each. A term keeps its color until it is removed, so removing one never repaints the others.
+- **The address bar** holds the view (`/?term=D008175&term=D001943&narrower=0&from=2000&to=2020`), so it can be bookmarked or shared.
+- **Sample data** is labelled: the note under the title and the y axis say when counts come from a sample of PubMed.
+- **The table** under the chart has the same numbers, newest year first, with totals.
 
 ## Code layout
 
@@ -229,5 +196,4 @@ site works offline.
 uv run pytest webapp
 ```
 
-Tests build small DuckDB stores in a temporary directory and call the
-app through FastAPI's `TestClient`.
+Tests build small DuckDB stores in a temporary directory and call the app through FastAPI's `TestClient`.
