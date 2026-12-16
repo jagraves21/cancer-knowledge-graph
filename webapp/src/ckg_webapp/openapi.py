@@ -1,6 +1,6 @@
 API_VERSION = "0.1.0"
 
-API_DESCRIPTION = """
+API_DESCRIPTION = """\
 The Cancer Knowledge Graph (CKG) tracks how cancer research funding turns
 into papers, clinical trials and approved drugs.
 
@@ -11,11 +11,26 @@ own store, and the API reads them together.
 
 Use `GET /api/v1/status` to see which stores are configured, whether
 each one could be opened, and what it was built from.
+
+## PubMed
+
+Use `GET /api/v1/pubmed/terms?q=lung` to find cancer terms (MeSH
+descriptors under C04 Neoplasms), then
+`GET /api/v1/pubmed/publications-per-year?term=D008175&term=D001943`
+for papers per year for each term.
+
+Counts come from the PubMed build the server was given. When that build
+is a sample of PubMed, `sample_rate` says so and counts are sample
+counts.
 """
 
 OPENAPI_TAGS = [
 	{
 		"name": "Status",
 		"description": "Which data stores are loaded and what they were built from.",
+	},
+	{
+		"name": "PubMed",
+		"description": "Find cancer terms and count papers per year.",
 	},
 ]

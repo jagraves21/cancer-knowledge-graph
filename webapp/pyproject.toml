@@ -10,6 +10,8 @@ dependencies = [
 	# Reads the sources' DuckDB files (same pin as the sources that write them).
 	"duckdb>=2.0.1",
 	"fastapi>=0.168",
+	# Writes openapi.yaml (scripts/export_openapi.py).
+	"pyyaml>=6.0.5",
 	# Plain uvicorn, not uvicorn[standard]: no compiled extras to install.
 	"uvicorn>=0.57",
 ]

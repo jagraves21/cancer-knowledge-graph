@@ -1,0 +1,461 @@
+# Generated from the code by webapp/scripts/export_openapi.py; do not edit by hand.
+# Change the routes or models, then run the script again.
+openapi: 3.1.0
+info:
+  title: CKG API
+  summary: Data behind the Cancer Knowledge Graph website.
+  description: |
+    The Cancer Knowledge Graph (CKG) tracks how cancer research funding turns
+    into papers, clinical trials and approved drugs.
+
+    The API serves the data the CKG sources build: each source writes its
+    own store, and the API reads them together.
+
+    ## Status
+
+    Use `GET /api/v1/status` to see which stores are configured, whether
+    each one could be opened, and what it was built from.
+
+    ## PubMed
+
+    Use `GET /api/v1/pubmed/terms?q=lung` to find cancer terms (MeSH
+    descriptors under C04 Neoplasms), then
+    `GET /api/v1/pubmed/publications-per-year?term=D008175&term=D001943`
+    for papers per year for each term.
+
+    Counts come from the PubMed build the server was given. When that build
+    is a sample of PubMed, `sample_rate` says so and counts are sample
+    counts.
+  version: 0.1.0
+paths:
+  /api/v1/status:
+    get:
+      tags:
+      - Status
+      summary: Show which data stores are loaded
+      description: Returns every store named in the config file, whether it could be opened, and the database_info
+        its source wrote. ready is true only when every store is available.
+      operationId: get_status
+      responses:
+        '200':
+          description: The configured stores and their state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetStatusResponse'
+  /api/v1/pubmed/terms:
+    get:
+      tags:
+      - PubMed
+      summary: Search cancer terms
+      description: Finds MeSH descriptors under C04 Neoplasms whose name contains q (case ignored). Names
+        starting with q come first, then the most-studied. Each term's paper count includes narrower terms.
+        An empty q lists the most-studied cancer terms.
+      operationId: search_pubmed_terms
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          description: Text to find in term names, such as lung.
+          examples:
+          - lung
+          default: ''
+          title: Q
+        description: Text to find in term names, such as lung.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          description: Most terms to return.
+          default: 20
+          title: Limit
+        description: Most terms to return.
+      responses:
+        '200':
+          description: The matching cancer terms.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchTermsResponse'
+        '503':
+          description: The pubmed or mesh store is not configured or could not be opened.
+          content:
+            application/json:
+              example:
+                detail: 'Store ''mesh'' is unavailable: No file at data/mesh/mesh2027.duckdb'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/pubmed/publications-per-year:
+    get:
+      tags:
+      - PubMed
+      summary: Count papers per year for MeSH terms
+      description: Returns one series of yearly paper counts per term, in request order. With include_narrower
+        (the default) a term also counts papers indexed with any descriptor below it in the MeSH tree,
+        as PubMed's own MeSH search does. Every year in the range gets a count, zeros included; without
+        start_year and end_year the range is the first to the last year any of the terms has a paper.
+      operationId: get_pubmed_publications_per_year
+      parameters:
+      - name: term
+        in: query
+        required: true
+        schema:
+          type: array
+          items:
+            type: string
+          minItems: 1
+          maxItems: 10
+          description: MeSH descriptor UIs; repeat for several (at most 10).
+          examples:
+          - - D008175
+            - D001943
+          title: Term
+        description: MeSH descriptor UIs; repeat for several (at most 10).
+      - name: include_narrower
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Also count papers indexed with narrower terms.
+          default: true
+          title: Include Narrower
+        description: Also count papers indexed with narrower terms.
+      - name: start_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: First year to count.
+          title: Start Year
+        description: First year to count.
+      - name: end_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: Last year to count.
+          title: End Year
+        description: Last year to count.
+      responses:
+        '200':
+          description: Yearly paper counts per term.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicationsPerYearResponse'
+        '404':
+          description: A term is not a MeSH descriptor.
+          content:
+            application/json:
+              example:
+                detail: 'Not a MeSH descriptor: D999999'
+        '422':
+          description: No terms, too many terms, a malformed UI, or start_year after end_year.
+          content:
+            application/json:
+              example:
+                detail: start_year (2020) is after end_year (2010)
+        '503':
+          description: The pubmed or mesh store is not configured or could not be opened.
+          content:
+            application/json:
+              example:
+                detail: 'Store ''mesh'' is unavailable: No file at data/mesh/mesh2027.duckdb'
+components:
+  schemas:
+    GetStatusResponse:
+      properties:
+        version:
+          type: string
+          title: Version
+          description: The API version.
+          examples:
+          - 0.1.0
+        ready:
+          type: boolean
+          title: Ready
+          description: Whether every configured store is available.
+          examples:
+          - true
+        stores:
+          items:
+            $ref: '#/components/schemas/StoreStatusModel'
+          type: array
+          title: Stores
+          description: Every configured store, in config file order.
+      type: object
+      required:
+      - version
+      - ready
+      - stores
+      title: GetStatusResponse
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    PublicationsPerYearResponse:
+      properties:
+        start_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Start Year
+          description: First year counted; null when no term has any papers.
+          examples:
+          - 1990
+        end_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: End Year
+          description: Last year counted; null when no term has any papers.
+          examples:
+          - 2026
+        include_narrower:
+          type: boolean
+          title: Include Narrower
+          description: Whether papers indexed with narrower terms were counted.
+          examples:
+          - true
+        sample_rate:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Sample Rate
+          description: Fraction of PubMed the data is a sample of, such as 0.1; null for all of PubMed
+            or when unknown. Counts are sample counts.
+          examples:
+          - 0.1
+        series:
+          items:
+            $ref: '#/components/schemas/TermSeriesModel'
+          type: array
+          title: Series
+          description: One series per requested term, in request order.
+      type: object
+      required:
+      - start_year
+      - end_year
+      - include_narrower
+      - sample_rate
+      - series
+      title: PublicationsPerYearResponse
+    SearchTermsResponse:
+      properties:
+        query:
+          type: string
+          title: Query
+          description: The search text, as given.
+          examples:
+          - lung
+        terms:
+          items:
+            $ref: '#/components/schemas/TermModel'
+          type: array
+          title: Terms
+          description: 'Matching cancer terms: names starting with the query first, then the most-studied.'
+      type: object
+      required:
+      - query
+      - terms
+      title: SearchTermsResponse
+    StoreStatusModel:
+      properties:
+        name:
+          type: string
+          title: Name
+          description: The store's name in the config file, such as pubmed or mesh.
+          examples:
+          - pubmed
+        kind:
+          type: string
+          title: Kind
+          description: The kind of store. Only duckdb for now.
+          examples:
+          - duckdb
+        location:
+          type: string
+          title: Location
+          description: 'Where the store lives: a file path for duckdb.'
+          examples:
+          - data/pubmed/pubmed10.duckdb
+        available:
+          type: boolean
+          title: Available
+          description: Whether the store could be opened.
+          examples:
+          - true
+        error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error
+          description: Why the store is unavailable; null when it is available.
+          examples:
+          - null
+        info:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Info
+          description: 'The store''s database_info row, as written by the source''s make_db.py: schema
+            version, when it was made, counts, and source-specific details such as the PubMed sample rate
+            or the MeSH year.'
+          examples:
+          - articles: 3712345
+            sample_rate: 0.1
+            schema_version: 1
+      type: object
+      required:
+      - name
+      - kind
+      - location
+      - available
+      title: StoreStatusModel
+    TermModel:
+      properties:
+        ui:
+          type: string
+          title: Ui
+          description: MeSH descriptor UI.
+          examples:
+          - D008175
+        name:
+          type: string
+          title: Name
+          description: MeSH preferred name.
+          examples:
+          - Lung Neoplasms
+        tree_numbers:
+          items:
+            type: string
+          type: array
+          title: Tree Numbers
+          description: Every place the descriptor sits in the MeSH tree.
+          examples:
+          - - C04.588.894.797.520
+            - C08.381.540
+            - C08.785.520
+        papers:
+          type: integer
+          minimum: 0.0
+          title: Papers
+          description: Papers indexed with this term or a narrower one.
+          examples:
+          - 23817
+      type: object
+      required:
+      - ui
+      - name
+      - tree_numbers
+      - papers
+      title: TermModel
+    TermSeriesModel:
+      properties:
+        ui:
+          type: string
+          title: Ui
+          description: MeSH descriptor UI.
+          examples:
+          - D008175
+        name:
+          type: string
+          title: Name
+          description: MeSH preferred name.
+          examples:
+          - Lung Neoplasms
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          description: Papers over the whole year range.
+          examples:
+          - 23817
+        counts:
+          items:
+            $ref: '#/components/schemas/YearCountModel'
+          type: array
+          title: Counts
+          description: One entry per year from start_year to end_year, zeros included.
+      type: object
+      required:
+      - ui
+      - name
+      - total
+      - counts
+      title: TermSeriesModel
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+    YearCountModel:
+      properties:
+        year:
+          type: integer
+          title: Year
+          description: Publication year.
+          examples:
+          - 2020
+        papers:
+          type: integer
+          minimum: 0.0
+          title: Papers
+          description: Papers published that year.
+          examples:
+          - 1534
+      type: object
+      required:
+      - year
+      - papers
+      title: YearCountModel
+tags:
+- name: Status
+  description: Which data stores are loaded and what they were built from.
+- name: PubMed
+  description: Find cancer terms and count papers per year.

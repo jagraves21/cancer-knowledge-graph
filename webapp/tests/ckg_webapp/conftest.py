@@ -1,4 +1,24 @@
-"""Small stores shaped like the sources' make_db.py output, and a client for the app."""
+"""Small stores with the tables the sources' make_db.py write, and a client for the app.
+
+The MeSH tree is a trimmed, synthetic piece of the real one:
+
+	C04            Neoplasms (D009369)
+	C04.588        Neoplasms by Site (D009371)
+	C04.588.180    Breast Neoplasms (D001943)
+	C04.588.894.797.520       Lung Neoplasms (D008175), also C08.381.540
+	C04.588.894.797.520.109   Small Cell Lung Carcinoma (D055752), also C08.381.540.140
+	C08.381.540.200           Adenocarcinoma of Lung (D000077192), only under C08 here
+	A04.411        Lung (D008168), an organ, not a cancer term
+
+Papers (PMID: year, MeSH):
+
+	1: 2019, Lung Neoplasms
+	2: 2020, Small Cell Lung Carcinoma (major) and Lung Neoplasms
+	3: 2020, Adenocarcinoma of Lung
+	4: 2022, Breast Neoplasms
+	5: no year, Lung Neoplasms
+	6: 2021, Lung
+"""
 
 import duckdb
 import pytest
@@ -8,16 +28,44 @@ from ckg_webapp.config import parse_settings
 from ckg_webapp.main import create_app
 
 
-def make_pubmed(path):
+DESCRIPTORS = [
+	("D009369", "Neoplasms", ["C04"]),
+	("D009371", "Neoplasms by Site", ["C04.588"]),
+	("D001943", "Breast Neoplasms", ["C04.588.180"]),
+	("D008175", "Lung Neoplasms", ["C04.588.894.797.520", "C08.381.540"]),
+	("D055752", "Small Cell Lung Carcinoma", ["C04.588.894.797.520.109", "C08.381.540.140"]),
+	("D000077192", "Adenocarcinoma of Lung", ["C08.381.540.200"]),
+	("D008168", "Lung", ["A04.411"]),
+]
+
+ARTICLES = [
+	(1, 2019, [("D008175", False)]),
+	(2, 2020, [("D055752", True), ("D008175", False)]),
+	(3, 2020, [("D000077192", True)]),
+	(4, 2022, [("D001943", True)]),
+	(5, None, [("D008175", True)]),
+	(6, 2021, [("D008168", False)]),
+]
+
+
+def make_pubmed(path, *, sample_rate=0.1):
 	with duckdb.connect(str(path)) as connection:
-		connection.execute("CREATE TABLE articles (pmid BIGINT PRIMARY KEY, year SMALLINT)")
-		connection.execute("INSERT INTO articles VALUES (1, 2020), (2, 2021)")
+		connection.execute("CREATE TABLE articles (pmid BIGINT PRIMARY KEY, year SMALLINT, journal VARCHAR)")
+		connection.execute("CREATE TABLE article_mesh (pmid BIGINT, ui VARCHAR, major BOOLEAN)")
+
+		for pmid, year, headings in ARTICLES:
+			connection.execute("INSERT INTO articles VALUES (?, ?, 'J')", [pmid, year])
+
+			for ui, major in headings:
+				connection.execute("INSERT INTO article_mesh VALUES (?, ?, ?)", [pmid, ui, major])
+
 		connection.execute(
 			"""
 			CREATE TABLE database_info AS
 			SELECT 1 AS schema_version, TIMESTAMPTZ '2026-12-16 06:00:00+00' AS created_utc,
-				2 AS articles, 0.1::DOUBLE AS sample_rate
-			"""
+				6 AS articles, $rate::DOUBLE AS sample_rate
+			""",
+			{"rate": sample_rate},
 		)
 
 	return path
@@ -25,8 +73,16 @@ def make_pubmed(path):
 
 def make_mesh(path):
 	with duckdb.connect(str(path)) as connection:
-		connection.execute("CREATE TABLE descriptors (ui VARCHAR PRIMARY KEY, name VARCHAR)")
-		connection.execute("INSERT INTO descriptors VALUES ('D009369', 'Neoplasms')")
+		connection.execute("CREATE TABLE descriptors (ui VARCHAR PRIMARY KEY, name VARCHAR, descriptor_class VARCHAR)")
+		connection.execute("CREATE TABLE tree_numbers (ui VARCHAR, tree_number VARCHAR, parent VARCHAR)")
+
+		for ui, name, numbers in DESCRIPTORS:
+			connection.execute("INSERT INTO descriptors VALUES (?, ?, '1')", [ui, name])
+
+			for number in numbers:
+				parent = number.rpartition(".")[0] or None
+				connection.execute("INSERT INTO tree_numbers VALUES (?, ?, ?)", [ui, number, parent])
+
 		connection.execute("CREATE TABLE database_info AS SELECT 1 AS schema_version, 2027 AS mesh_year")
 
 	return path
@@ -60,3 +116,8 @@ def client_for():
 
 	for client in clients:
 		client.__exit__(None, None, None)
+
+
+@pytest.fixture
+def client(stores, client_for):
+	return client_for(settings_for(**stores))

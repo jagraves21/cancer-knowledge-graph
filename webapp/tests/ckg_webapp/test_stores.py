@@ -12,12 +12,12 @@ def test_attaches_stores_under_their_names(stores):
 	try:
 		cursor = database.cursor()
 		rows = cursor.execute(
-			"SELECT a.pmid, d.name FROM pubmed.articles AS a, mesh.descriptors AS d ORDER BY a.pmid"
+			"SELECT a.pmid, d.name FROM pubmed.articles AS a JOIN pubmed.article_mesh AS m USING (pmid) JOIN mesh.descriptors AS d ON d.ui = m.ui WHERE a.pmid <= 2 ORDER BY a.pmid, d.name"
 		).fetchall()
 	finally:
 		database.close()
 
-	assert rows == [(1, "Neoplasms"), (2, "Neoplasms")]
+	assert rows == [(1, "Lung Neoplasms"), (2, "Lung Neoplasms"), (2, "Small Cell Lung Carcinoma")]
 
 
 def test_stores_are_read_only(stores):
@@ -25,7 +25,7 @@ def test_stores_are_read_only(stores):
 
 	try:
 		with pytest.raises(Exception, match="read-only"):
-			database.cursor().execute("INSERT INTO pubmed.articles VALUES (3, 2022)")
+			database.cursor().execute("INSERT INTO pubmed.articles VALUES (7, 2022, 'J')")
 	finally:
 		database.close()
 

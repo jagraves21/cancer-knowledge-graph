@@ -4,7 +4,7 @@ The webapp. It reads the databases the sources build, links them on
 their native IDs, and serves an API (FastAPI) and a website (plain
 HTML, CSS and JavaScript). It never builds data itself: each source's
 `make_db.py` does that. Runtime dependencies: `duckdb`, `fastapi`,
-`uvicorn`.
+`pyyaml`, `uvicorn`.
 
 ```mermaid
 flowchart LR
@@ -89,17 +89,104 @@ curl http://127.0.0.1:8080/api/v1/status
 }
 ```
 
+Counts in the examples below are illustrative.
+
+### `GET /api/v1/pubmed/terms`
+
+Finds cancer terms: MeSH descriptors under C04 Neoplasms whose name
+contains `q`, case ignored. Names starting with `q` come first, then the
+most-studied. `papers` counts papers indexed with the term or a narrower
+one. An empty `q` lists the most-studied cancer terms.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `q` | empty | Text to find in term names (at most 100 characters). |
+| `limit` | `20` | Most terms to return, 1 to 100. |
+
+```bash
+curl 'http://127.0.0.1:8080/api/v1/pubmed/terms?q=lung&limit=2'
+```
+
+```json
+{
+  "query": "lung",
+  "terms": [
+    {"ui": "D008175", "name": "Lung Neoplasms",
+     "tree_numbers": ["C04.588.894.797.520", "C08.381.540", "C08.785.520"], "papers": 23817},
+    {"ui": "D055752", "name": "Small Cell Lung Carcinoma",
+     "tree_numbers": ["C04.557.470.035.510.700", "..."], "papers": 1630}
+  ]
+}
+```
+
+### `GET /api/v1/pubmed/publications-per-year`
+
+Papers per year for one or more MeSH descriptors, one series per term
+in request order.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `term` | required | MeSH descriptor UI; repeat for several (at most 10). |
+| `include_narrower` | `true` | Also count papers indexed with any descriptor below the term in the MeSH tree. |
+| `start_year`, `end_year` | first and last year any term has a paper | Years to count. |
+
+```bash
+curl 'http://127.0.0.1:8080/api/v1/pubmed/publications-per-year?term=D008175&term=D001943&start_year=2020&end_year=2022'
+```
+
+```json
+{
+  "start_year": 2020,
+  "end_year": 2022,
+  "include_narrower": true,
+  "sample_rate": 0.1,
+  "series": [
+    {"ui": "D008175", "name": "Lung Neoplasms", "total": 4821,
+     "counts": [{"year": 2020, "papers": 1534}, {"year": 2021, "papers": 1660}, {"year": 2022, "papers": 1627}]},
+    {"ui": "D001943", "name": "Breast Neoplasms", "total": 5310,
+     "counts": [{"year": 2020, "papers": 1702}, {"year": 2021, "papers": 1811}, {"year": 2022, "papers": 1797}]}
+  ]
+}
+```
+
+- **Narrower terms** follow PubMed's own MeSH explosion: every tree
+  number of the term counts, so Lung Neoplasms includes what sits under
+  it in C08 as well as C04. A paper with several matching terms counts
+  once.
+- **Every year in the range** gets a count, zeros included, so series
+  line up for a chart. Papers without a year are left out.
+- **`sample_rate`** comes from the PubMed store's `database_info`. When
+  it is set, the data is a sample of PubMed and the counts are sample
+  counts; it is `null` for all of PubMed or when unknown.
+
 ### Errors
 
 | Status | When |
 | --- | --- |
+| `404` | A `term` is not a MeSH descriptor. |
+| `422` | The request is invalid: no `term`, more than 10, a value that is not a descriptor UI (`D` and digits), `start_year` after `end_year`, or a `limit` out of range. |
 | `503` | A store the route needs is not configured or could not be opened. |
+
+## OpenAPI
+
+The code is the source of truth for the API: routes and models make the
+OpenAPI document FastAPI serves at `/openapi.json`. `openapi.yaml` is
+the same document, committed so it can be read and reviewed without
+running the server. After changing a route or a model, write it again:
+
+```bash
+uv run webapp/scripts/export_openapi.py --out webapp/openapi.yaml
+```
+
+A test fails when the committed file no longer matches the code.
 
 ## Code layout
 
 | Path | Purpose |
 | --- | --- |
 | `scripts/serve.py` | Command line options; loads the config and calls `main.run`. |
+| `scripts/export_openapi.py` | Writes `openapi.yaml` from the code. |
+| `openapi.yaml` | The API's OpenAPI document, generated; do not edit by hand. |
 | `src/ckg_webapp/main.py` | `create_app` (routers under `/api/v1`, the website at `/`, CORS, the `503` handler) and `run`. |
 | `src/ckg_webapp/config.py` | `load_settings`: the config file into `Settings`. |
 | `src/ckg_webapp/stores/` | `Database`: the DuckDB stores attached read-only to one connection, with a status per store. |
@@ -108,6 +195,7 @@ curl http://127.0.0.1:8080/api/v1/status
 | `src/ckg_webapp/services/` | The work behind the routes, with no HTTP in it. |
 | `src/ckg_webapp/exceptions.py` | `StoreUnavailableError`, answered with `503`. |
 | `src/ckg_webapp/openapi.py` | Version, description and tags for the API documentation. |
+| `src/ckg_webapp/spec.py` | The OpenAPI document as YAML, for `export_openapi.py` and the drift test. |
 | `frontend/` | The website, served at `/`. |
 
 ## Tests
