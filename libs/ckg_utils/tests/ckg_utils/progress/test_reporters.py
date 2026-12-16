@@ -21,7 +21,7 @@ def test_tqdm_progress_draws_outer_and_item_bars():
 	out = io.StringIO()
 	progress = TqdmProgress(file=out)
 
-	progress.begin(2, "file")
+	progress.begin(2, "file", name="Reading")
 	progress.start_item("baseline/a.xml.gz", 100)
 	progress.item_update(60)
 	progress.item_update(60)
@@ -35,6 +35,7 @@ def test_tqdm_progress_draws_outer_and_item_bars():
 	text = out.getvalue()
 
 	assert "1/2" in text
+	assert "Reading" in text
 	assert "file" in text
 	assert progress._outer is None
 	assert progress._item is None

@@ -1,0 +1,77 @@
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://purl.org/spar/fabio/JournalArticle> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <http://purl.org/spar/fabio/hasPubMedId> "99000001" .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <urn:ckg:pubmed:pmidVersion> "2"^^<http://www.w3.org/2001/XMLSchema#integer> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <http://purl.org/dc/terms/title> "PD-1 blockade in KRAS-mutant tumours with n = 40 patients1." .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <http://purl.org/ontology/bibo/volume> "12" .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <http://purl.org/ontology/bibo/issue> "3" .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <http://purl.org/dc/terms/isPartOf> <https://www.ncbi.nlm.nih.gov/nlmcatalog/999999999> .
+<https://www.ncbi.nlm.nih.gov/nlmcatalog/999999999> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://purl.org/spar/fabio/Journal> .
+<https://www.ncbi.nlm.nih.gov/nlmcatalog/999999999> <http://purl.org/spar/fabio/hasNationalLibraryOfMedicineJournalId> "999999999" .
+<https://www.ncbi.nlm.nih.gov/nlmcatalog/999999999> <http://purl.org/dc/terms/title> "Journal of Synthetic Oncology" .
+<https://www.ncbi.nlm.nih.gov/nlmcatalog/999999999> <http://purl.org/ontology/bibo/shortTitle> "J Synth Oncol" .
+<https://www.ncbi.nlm.nih.gov/nlmcatalog/999999999> <urn:ckg:pubmed:medlineTA> "J Synth Oncol" .
+<https://www.ncbi.nlm.nih.gov/nlmcatalog/999999999> <http://purl.org/ontology/bibo/eissn> "1234-5678" .
+<https://www.ncbi.nlm.nih.gov/nlmcatalog/999999999> <urn:ckg:pubmed:issnLinking> "1234-5678" .
+<https://www.ncbi.nlm.nih.gov/nlmcatalog/999999999> <urn:ckg:pubmed:country> "England" .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <http://purl.org/dc/terms/issued> "2024-03-01"^^<http://www.w3.org/2001/XMLSchema#date> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <http://purl.org/spar/fabio/hasPublicationYear> "2024"^^<http://www.w3.org/2001/XMLSchema#gYear> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <urn:ckg:pubmed:dateCompleted> "2024-03-05"^^<http://www.w3.org/2001/XMLSchema#date> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <http://purl.org/dc/terms/modified> "2025-11-20"^^<http://www.w3.org/2001/XMLSchema#date> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <http://purl.org/spar/fabio/hasDateReceived> "2023-10-02T00:00:00"^^<http://www.w3.org/2001/XMLSchema#dateTime> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <urn:ckg:pubmed:entrezDate> "2024-01-16T06:42:07"^^<http://www.w3.org/2001/XMLSchema#dateTime> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <http://purl.org/dc/terms/language> <http://id.loc.gov/vocabulary/iso639-2/eng> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <http://purl.org/dc/terms/language> <http://id.loc.gov/vocabulary/iso639-2/fre> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <http://purl.org/dc/terms/type> <http://id.nlm.nih.gov/mesh/D016428> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <http://purl.org/dc/terms/type> <http://id.nlm.nih.gov/mesh/D017065> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <http://purl.org/ontology/bibo/doi> "10.9999/jso.2024.001" .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <http://purl.org/spar/fabio/hasPubMedCentralId> "PMC9900001" .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <urn:ckg:pubmed:citationStatus> "MEDLINE" .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <urn:ckg:pubmed:publicationStatus> "ppublish" .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <urn:ckg:pubmed:indexingMethod> "Automated" .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <urn:ckg:pubmed:meshHeading> <https://pubmed.ncbi.nlm.nih.gov/99000001#mesh-1> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <http://purl.org/dc/terms/subject> <http://id.nlm.nih.gov/mesh/D006801> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001#mesh-1> <http://id.nlm.nih.gov/mesh/vocab#hasDescriptor> <http://id.nlm.nih.gov/mesh/D006801> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001#mesh-1> <urn:ckg:pubmed:majorTopic> "false"^^<http://www.w3.org/2001/XMLSchema#boolean> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <urn:ckg:pubmed:meshHeading> <https://pubmed.ncbi.nlm.nih.gov/99000001#mesh-2> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <http://purl.org/dc/terms/subject> <http://id.nlm.nih.gov/mesh/D009369> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001#mesh-2> <http://id.nlm.nih.gov/mesh/vocab#hasDescriptor> <http://id.nlm.nih.gov/mesh/D009369> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001#mesh-2> <urn:ckg:pubmed:majorTopic> "false"^^<http://www.w3.org/2001/XMLSchema#boolean> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001#mesh-2> <http://id.nlm.nih.gov/mesh/vocab#hasQualifier> <http://id.nlm.nih.gov/mesh/Q000188> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001#mesh-2> <urn:ckg:pubmed:majorQualifier> <http://id.nlm.nih.gov/mesh/Q000188> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001#mesh-2> <http://id.nlm.nih.gov/mesh/vocab#hasQualifier> <http://id.nlm.nih.gov/mesh/Q000235> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <urn:ckg:pubmed:meshHeading> <https://pubmed.ncbi.nlm.nih.gov/99000001#mesh-3> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <http://purl.org/dc/terms/subject> <http://id.nlm.nih.gov/mesh/D061026> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001#mesh-3> <http://id.nlm.nih.gov/mesh/vocab#hasDescriptor> <http://id.nlm.nih.gov/mesh/D061026> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001#mesh-3> <urn:ckg:pubmed:majorTopic> "true"^^<http://www.w3.org/2001/XMLSchema#boolean> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <urn:ckg:pubmed:chemical> <http://id.nlm.nih.gov/mesh/D061026> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <urn:ckg:pubmed:supplementaryConcept> <http://id.nlm.nih.gov/mesh/C000000001> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <urn:ckg:pubmed:supplementaryConcept> <http://id.nlm.nih.gov/mesh/C000000002> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <http://purl.org/dc/terms/creator> <https://pubmed.ncbi.nlm.nih.gov/99000001#author-1> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001#author-1> <urn:ckg:pubmed:position> "1"^^<http://www.w3.org/2001/XMLSchema#integer> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001#author-1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://xmlns.com/foaf/0.1/Person> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001#author-1> <http://xmlns.com/foaf/0.1/familyName> "Doe" .
+<https://pubmed.ncbi.nlm.nih.gov/99000001#author-1> <http://xmlns.com/foaf/0.1/givenName> "Jane Q" .
+<https://pubmed.ncbi.nlm.nih.gov/99000001#author-1> <urn:ckg:pubmed:initials> "JQ" .
+<https://pubmed.ncbi.nlm.nih.gov/99000001#author-1> <urn:ckg:pubmed:suffix> "Jr" .
+<https://pubmed.ncbi.nlm.nih.gov/99000001#author-1> <http://schema.org/sameAs> <https://orcid.org/0000-0000-0000-0001> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001#author-1> <urn:ckg:pubmed:affiliation> "Department of Oncology, Example University." .
+<https://pubmed.ncbi.nlm.nih.gov/99000001#author-1> <urn:ckg:pubmed:affiliation> "Example Cancer Center." .
+<https://pubmed.ncbi.nlm.nih.gov/99000001#author-1> <urn:ckg:pubmed:equalContribution> "true"^^<http://www.w3.org/2001/XMLSchema#boolean> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <http://purl.org/dc/terms/creator> <https://pubmed.ncbi.nlm.nih.gov/99000001#author-2> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001#author-2> <urn:ckg:pubmed:position> "2"^^<http://www.w3.org/2001/XMLSchema#integer> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001#author-2> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://xmlns.com/foaf/0.1/Organization> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001#author-2> <http://xmlns.com/foaf/0.1/name> "Synthetic Trials Group" .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <http://purl.org/cerif/frapo/isFundedBy> <https://pubmed.ncbi.nlm.nih.gov/99000001#grant-1> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001#grant-1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://purl.org/cerif/frapo/Grant> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001#grant-1> <http://purl.org/cerif/frapo/hasGrantNumber> "R01 CA000001" .
+<https://pubmed.ncbi.nlm.nih.gov/99000001#grant-1> <urn:ckg:pubmed:grantAcronym> "CA" .
+<https://pubmed.ncbi.nlm.nih.gov/99000001#grant-1> <http://purl.org/cerif/frapo/isAwardedBy> <urn:ckg:pubmed:agency:NCI%20NIH%20HHS> .
+<urn:ckg:pubmed:agency:NCI%20NIH%20HHS> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://purl.org/cerif/frapo/FundingAgency> .
+<urn:ckg:pubmed:agency:NCI%20NIH%20HHS> <http://www.w3.org/2000/01/rdf-schema#label> "NCI NIH HHS" .
+<urn:ckg:pubmed:agency:NCI%20NIH%20HHS> <urn:ckg:pubmed:country> "United States" .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <http://purl.org/cerif/frapo/isFundedBy> <https://pubmed.ncbi.nlm.nih.gov/99000001#grant-2> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001#grant-2> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://purl.org/cerif/frapo/Grant> .
+<https://pubmed.ncbi.nlm.nih.gov/99000001#grant-2> <http://purl.org/cerif/frapo/isAwardedBy> <urn:ckg:pubmed:agency:Example%20Foundation> .
+<urn:ckg:pubmed:agency:Example%20Foundation> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://purl.org/cerif/frapo/FundingAgency> .
+<urn:ckg:pubmed:agency:Example%20Foundation> <http://www.w3.org/2000/01/rdf-schema#label> "Example Foundation" .
+<https://pubmed.ncbi.nlm.nih.gov/99000001> <urn:ckg:pubmed:retractedBy> <https://pubmed.ncbi.nlm.nih.gov/99000005> .

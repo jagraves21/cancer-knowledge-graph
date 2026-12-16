@@ -105,6 +105,15 @@
         <SupplMeshName Type="Protocol" UI="C000000002">Synthetic Protocol</SupplMeshName>
       </SupplMeshList>
       <CitationSubset>IM</CitationSubset>
+      <CommentsCorrectionsList>
+        <CommentsCorrections RefType="RetractionIn">
+          <RefSource>J Synth Oncol. 2025;13(1):1.</RefSource>
+          <PMID Version="1">99000005</PMID>
+        </CommentsCorrections>
+        <CommentsCorrections RefType="CommentIn">
+          <RefSource>J Synth Oncol. 2024;12(4):9.</RefSource>
+        </CommentsCorrections>
+      </CommentsCorrectionsList>
       <MeshHeadingList>
         <MeshHeading>
           <DescriptorName UI="D006801" MajorTopicYN="N">Humans</DescriptorName>

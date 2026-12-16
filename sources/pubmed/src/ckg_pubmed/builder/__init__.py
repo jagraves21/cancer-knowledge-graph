@@ -1,0 +1,31 @@
+"""Build the all-papers Parquet table and the RDF graph from PubMed's files.
+
+- ``local_inputs`` / ``remote_inputs`` list the files to read, oldest first.
+- ``build`` reads them in parallel, keeps the newest record of every
+  PMID (deletions applied), writes ``articles.parquet``, and writes
+  ``rdf/*.nt.gz`` for the articles that pass the MeSH filter.
+- ``article_triples`` and ``article_row`` map one article.
+"""
+
+from .inputs import BuildInputError, InputFile, local_inputs, remote_inputs
+from .mesh_filter import load_mesh_filter
+from .pipeline import ARTICLES_NAME, LATEST_NAME, MAPPING_VERSION, BuildResult, build
+from .rows import ARTICLE_SCHEMA, article_row
+from .triples import article_triples
+
+
+__all__ = [
+	"ARTICLES_NAME",
+	"ARTICLE_SCHEMA",
+	"LATEST_NAME",
+	"MAPPING_VERSION",
+	"BuildInputError",
+	"BuildResult",
+	"InputFile",
+	"article_row",
+	"article_triples",
+	"build",
+	"load_mesh_filter",
+	"local_inputs",
+	"remote_inputs",
+]

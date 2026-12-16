@@ -4,16 +4,17 @@ class Progress:
 	A job has an outer count (files, records) and, for each item, an
 	optional inner count (usually bytes):
 
-	- ``begin(total, unit)`` once, before the first item.
+	- ``begin(total, unit, name)`` before the first item; a job with
+	  several phases calls it once per phase.
 	- ``start_item(name, total)``, ``item_update(amount)`` as the item
 	  moves, and ``end_item()`` when it is done.
 	- ``step(amount)`` to advance the outer count.
-	- ``end()`` once, at the end, also after an error.
+	- ``end()`` at the end of each phase, also after an error.
 
 	Subclass it and override what you need.
 	"""
 
-	def begin(self, total, unit="item"):
+	def begin(self, total, unit="item", name=None):
 		pass
 
 	def step(self, amount=1):
@@ -48,9 +49,9 @@ class TqdmProgress(Progress):
 		self._outer = None
 		self._item = None
 
-	def begin(self, total, unit="item"):
+	def begin(self, total, unit="item", name=None):
 		self.end()
-		self._outer = self._tqdm(total=total, unit=f" {unit}", position=0, **self._options)
+		self._outer = self._tqdm(total=total, desc=name, unit=f" {unit}", position=0, **self._options)
 
 	def step(self, amount=1):
 		if self._outer is not None:

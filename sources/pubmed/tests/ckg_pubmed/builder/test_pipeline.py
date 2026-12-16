@@ -1,0 +1,185 @@
+import gzip
+import json
+from datetime import datetime, timezone
+
+import pytest
+
+from ckg_utils.http import HTTPTransport
+from ckg_utils.mirror import MirrorServer
+
+from ckg_pubmed.builder import BuildInputError, build, local_inputs, remote_inputs
+from ckg_pubmed.download import BulkClient
+
+from ..download.recording_progress import RecordingProgress
+from .conftest import FIXTURES, REVISED_TITLE, revised_modern, write_file
+
+
+pq = pytest.importorskip("pyarrow.parquet")
+rdflib = pytest.importorskip("rdflib")
+
+BASELINE_PMIDS = [73, 111, 116, 602, 4627, 23306, 34135]
+
+
+def articles(out):
+	return {row["pmid"]: row for row in pq.read_table(out / "articles.parquet").to_pylist()}
+
+
+def graph(out):
+	result = rdflib.Graph()
+
+	for path in sorted((out / "rdf").glob("*.nt.gz")):
+		result.parse(data=gzip.decompress(path.read_bytes()).decode("utf-8"), format="nt")
+
+	return result
+
+
+def titles(out):
+	query = "SELECT ?s ?t WHERE { ?s <http://purl.org/dc/terms/title> ?t ; a <http://purl.org/spar/fabio/JournalArticle> }"
+
+	return {str(subject).rsplit("/", 1)[-1]: str(title) for subject, title in graph(out).query(query)}
+
+
+def test_inputs_are_ordered_by_time(pubmed_dir):
+	inputs = local_inputs(pubmed_dir)
+
+	assert [item.name for item in inputs] == [
+		"baseline/pubmed26n0001.xml.gz",
+		"baseline/pubmed26n0002.xml.gz",
+		"updatefiles/pubmed26n0003.xml.gz",
+	]
+	assert inputs[0].stem == "pubmed26n0001"
+
+
+def test_build_applies_updates_and_deletes(pubmed_dir, tmp_path):
+	out = tmp_path / "out"
+	result = build(local_inputs(pubmed_dir), out)
+
+	rows = articles(out)
+
+	# 111 is deleted by the update file; 99000002 arrives with it; books are skipped.
+	assert sorted(rows) == sorted([pmid for pmid in BASELINE_PMIDS if pmid != 111] + [99000001, 99000002])
+	assert rows[99000002]["source_file"] == "updatefiles/pubmed26n0003.xml.gz"
+	assert rows[73]["source_modified"] == datetime(2026, 1, 29, 19, 48, tzinfo=timezone.utc)
+	assert result.articles == 8
+	assert (result.parsed, result.parse_skipped) == (3, 0)
+	assert (result.rdf_written, result.rdf_articles) == (3, 8)
+
+	assert sorted(titles(out)) == sorted(str(pmid) for pmid in rows)
+	assert sorted(path.name for path in (out / "rdf").iterdir()) == [
+		"pubmed26n0001.nt.gz",
+		"pubmed26n0002.nt.gz",
+		"pubmed26n0003.nt.gz",
+	]
+
+
+def test_rerun_redoes_only_what_changed(pubmed_dir, tmp_path):
+	out = tmp_path / "out"
+	build(local_inputs(pubmed_dir), out)
+
+	before = {path.name: path.read_bytes() for path in (out / "rdf").iterdir()}
+	again = build(local_inputs(pubmed_dir), out)
+
+	assert (again.parsed, again.parse_skipped, again.rdf_written, again.rdf_skipped) == (0, 3, 0, 3)
+
+	# A newer update revises 99000001: only its new file and the file that held it change.
+	write_file(pubmed_dir, "updatefiles/pubmed26n0004.xml.gz", revised_modern(), datetime(2026, 2, 1, tzinfo=timezone.utc))
+	update = build(local_inputs(pubmed_dir), out)
+
+	assert (update.parsed, update.parse_skipped) == (1, 3)
+	assert (update.rdf_written, update.rdf_removed) == (1, 1)
+	assert not (out / "rdf/pubmed26n0002.nt.gz").exists()
+	assert (out / "rdf/pubmed26n0001.nt.gz").read_bytes() == before["pubmed26n0001.nt.gz"]
+
+	assert titles(out)["99000001"] == REVISED_TITLE
+	assert articles(out)[99000001]["pmid_version"] == 3
+	assert len(articles(out)) == 8
+
+
+def test_mesh_filter_limits_the_rdf_only(pubmed_dir, tmp_path):
+	out = tmp_path / "out"
+	result = build(local_inputs(pubmed_dir), out, mesh_filter=("D000818", "D009369"))
+
+	assert len(articles(out)) == 8
+	assert sorted(titles(out)) == ["116", "73", "99000001"]
+	assert result.rdf_articles == 3
+	assert not (out / "rdf/pubmed26n0003.nt.gz").exists()
+
+	# Dropping the filter adds the rest; files whose choice did not change are kept.
+	wider = build(local_inputs(pubmed_dir), out)
+
+	assert (wider.rdf_written, wider.rdf_skipped) == (2, 1)
+	assert len(titles(out)) == 8
+
+
+def test_parallel_build_matches_serial(pubmed_dir, tmp_path):
+	build(local_inputs(pubmed_dir), tmp_path / "serial")
+	build(local_inputs(pubmed_dir), tmp_path / "parallel", workers=2)
+
+	for name in ("pubmed26n0001.nt.gz", "pubmed26n0002.nt.gz", "pubmed26n0003.nt.gz"):
+		assert (tmp_path / "serial/rdf" / name).read_bytes() == (tmp_path / "parallel/rdf" / name).read_bytes()
+
+	assert articles(tmp_path / "serial") == articles(tmp_path / "parallel")
+
+
+def test_removed_inputs_are_cleaned_up(pubmed_dir, tmp_path):
+	out = tmp_path / "out"
+	build(local_inputs(pubmed_dir), out)
+
+	manifest = json.loads((pubmed_dir / "manifest.json").read_text())
+	del manifest["files"]["updatefiles/pubmed26n0003.xml.gz"]
+	(pubmed_dir / "manifest.json").write_text(json.dumps(manifest))
+
+	build(local_inputs(pubmed_dir), out)
+
+	assert not (out / "parts/pubmed26n0003.articles.parquet").exists()
+	assert not (out / "rdf/pubmed26n0003.nt.gz").exists()
+	assert 111 in articles(out)
+	assert "pubmed26n0003" not in json.loads((out / "build.json").read_text())["parts"]
+
+
+def test_progress_reports_each_phase(pubmed_dir, tmp_path):
+	progress = RecordingProgress()
+	build(local_inputs(pubmed_dir), tmp_path / "out", progress=progress)
+
+	assert progress.ended
+	assert progress.steps == 3 + 1 + 3
+
+
+def test_recent_files_count_as_newest(pubmed_dir, tmp_path):
+	write_file(pubmed_dir, "recent/pubmed-recent-20260201-20260202-20260202T100000Z.xml.gz", revised_modern(), datetime(2026, 2, 2, 10, tzinfo=timezone.utc))
+	out = tmp_path / "out"
+	build(local_inputs(pubmed_dir), out)
+
+	assert articles(out)[99000001]["source_file"].startswith("recent/")
+
+
+def test_mixed_baseline_years_are_refused(pubmed_dir):
+	write_file(pubmed_dir, "baseline/pubmed25n0001.xml.gz", (FIXTURES / "modern_article.xml").read_bytes(), datetime(2025, 1, 1, tzinfo=timezone.utc))
+
+	with pytest.raises(BuildInputError, match="baseline years"):
+		local_inputs(pubmed_dir)
+
+
+def test_missing_manifest(tmp_path):
+	with pytest.raises(BuildInputError, match="manifest"):
+		local_inputs(tmp_path)
+
+
+def test_missing_file(pubmed_dir):
+	(pubmed_dir / "baseline/pubmed26n0002.xml.gz").unlink()
+
+	with pytest.raises(BuildInputError, match="not on disk"):
+		local_inputs(pubmed_dir)
+
+
+def test_build_from_a_url_matches_local(pubmed_dir, tmp_path):
+	with MirrorServer(pubmed_dir) as server:
+		inputs = remote_inputs(BulkClient(server.url, HTTPTransport(min_request_interval=0, timeout=5)))
+		build(inputs, tmp_path / "remote", workers=2)
+
+	build(local_inputs(pubmed_dir), tmp_path / "local")
+
+	assert [item.name for item in inputs] == [item.name for item in local_inputs(pubmed_dir)]
+
+	for name in ("pubmed26n0001.nt.gz", "pubmed26n0002.nt.gz", "pubmed26n0003.nt.gz"):
+		assert (tmp_path / "remote/rdf" / name).read_bytes() == (tmp_path / "local/rdf" / name).read_bytes()
