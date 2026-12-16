@@ -16,8 +16,8 @@ This guide takes you from nothing to both files. Do it before [Setting Up PubMed
 | Path | What It Holds | Used By |
 |---|---|---|
 | `data/mesh/raw/xmlmesh/desc2026.gz` | NLM's Descriptor File, as Downloaded | The steps below |
-| `data/mesh/neoplasms2026.txt` | Descriptor UIs Under C04 Neoplasms | PubMed's `build.py --mesh-filter` |
 | `data/mesh/build2026/` | Parquet Files and `build.json` | The DuckDB step below |
+| `data/mesh/build2026/neoplasms.txt` | Descriptor UIs Under C04 Neoplasms | PubMed's `build.py --mesh-filter` |
 | `data/mesh/mesh2026.duckdb` | The `descriptors`, `tree_numbers`, and `database_info` Tables | The webapp's `[stores.mesh]` |
 
 Every command runs from the repository root. `data/` is git-ignored, and every script takes its paths as arguments, so you can put the files anywhere; these are the paths the other guides and `webapp.example.toml` expect.
@@ -34,31 +34,9 @@ This writes `data/mesh/raw/xmlmesh/desc2026.gz`. Running it again does nothing i
 - **File size.** `desc2026.gz` is about 17 MB. NLM sometimes lists a year's `.gz` before serving it, as with 2027 in December 2026; `fetch.py` then downloads the plain `.xml` (about 315 MB) and gzips it on the way to disk, so the local file is `desc{year}.gz` either way.
 - **Offline.** `uv run sources/mesh/scripts/serve.py --root data/mesh/raw` serves a downloaded copy at NLM's URL paths, and `fetch.py --base-url` can copy from it, for example onto another machine.
 
-If you use another year, replace `2026` in every path in this guide, in the filter file name, and in `webapp/webapp.toml`.
+If you use another year, replace `2026` in every path in this guide and in `webapp/webapp.toml`.
 
-## 2. Make the Neoplasms Filter File
-
-```bash
-uv run sources/mesh/scripts/expand.py --in data/mesh/raw/xmlmesh/desc2026.gz \
-	--root C04 --out data/mesh/neoplasms2026.txt
-```
-
-This writes every descriptor under C04 Neoplasms, sorted, one UI per line with its name as a comment, under a header that names the root and the input file:
-
-```text
-# MeSH descriptors under C04 (Neoplasms)
-# From desc2026.gz: ...
-...
-D008175  # Lung Neoplasms
-D009369  # Neoplasms
-...
-```
-
-A descriptor counts when any of its tree numbers is C04 or below it, so *Lung Neoplasms*, which is also in C08 Respiratory Tract Diseases, is included. `--root` can be repeated, and also takes a deeper tree number such as `C04.588.894` or a descriptor UI such as `D009369`; a root that is not in the file is an error.
-
-[Setting Up PubMed](pubmed.md) passes this file to `build.py --mesh-filter`.
-
-## 3. Build the Parquet Files
+## 2. Build the Parquet Files
 
 ```bash
 uv run sources/mesh/scripts/build.py --in data/mesh/raw/xmlmesh/desc2026.gz \
@@ -72,6 +50,28 @@ This writes three files to `data/mesh/build2026/`:
 | `descriptors.parquet` | Descriptor | `ui`, `name`, `descriptor_class` |
 | `tree_numbers.parquet` | Descriptor and Tree Number | `ui`, `tree_number`, `parent` |
 | `build.json` | Build | `built_utc`, `source_file`, `mesh_year`, `descriptors`, `tree_numbers` (under `summary`) |
+
+## 3. Make the Neoplasms Filter File
+
+```bash
+uv run sources/mesh/scripts/expand.py --in data/mesh/raw/xmlmesh/desc2026.gz \
+	--root C04 --out data/mesh/build2026/neoplasms.txt
+```
+
+This writes `neoplasms.txt` next to the Parquet files: every descriptor under C04 Neoplasms, sorted, one UI per line with its name as a comment, under a header that names the root and the input file:
+
+```text
+# MeSH descriptors under C04 (Neoplasms)
+# From desc2026.gz: ...
+...
+D008175  # Lung Neoplasms
+D009369  # Neoplasms
+...
+```
+
+A descriptor counts when any of its tree numbers is C04 or below it, so *Lung Neoplasms*, which is also in C08 Respiratory Tract Diseases, is included. `--root` can be repeated, and also takes a deeper tree number such as `C04.588.894` or a descriptor UI such as `D009369`; a root that is not in the file is an error.
+
+[Setting Up PubMed](pubmed.md) passes this file to `build.py --mesh-filter`. The DuckDB step below loads only the Parquet files, so it leaves this file out.
 
 ## 4. Build the DuckDB File
 
