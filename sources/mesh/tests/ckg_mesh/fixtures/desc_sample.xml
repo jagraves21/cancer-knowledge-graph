@@ -1,0 +1,130 @@
+<?xml version="1.0"?>
+<!DOCTYPE DescriptorRecordSet SYSTEM "https://nlmpubs.nlm.nih.gov/projects/mesh/2027/xmlmesh/nlmdescriptorrecordset_20270101.dtd">
+<DescriptorRecordSet LanguageCode="eng">
+<DescriptorRecord DescriptorClass="1">
+  <DescriptorUI>D009369</DescriptorUI>
+  <DescriptorName>
+   <String>Neoplasms</String>
+  </DescriptorName>
+  <DateCreated>
+   <Year>1999</Year>
+   <Month>01</Month>
+   <Day>01</Day>
+  </DateCreated>
+  <TreeNumberList>
+   <TreeNumber>C04</TreeNumber>
+  </TreeNumberList>
+  <ConceptList>
+   <Concept PreferredConceptYN="Y">
+    <ConceptUI>M0014585</ConceptUI>
+    <ConceptName>
+     <String>Neoplasms</String>
+    </ConceptName>
+    <TermList>
+     <Term ConceptPreferredTermYN="Y" IsPermutedTermYN="N" LexicalTag="NON" RecordPreferredTermYN="Y">
+      <TermUI>T028071</TermUI>
+      <String>Neoplasms</String>
+     </Term>
+     <Term ConceptPreferredTermYN="N" IsPermutedTermYN="N" LexicalTag="NON" RecordPreferredTermYN="N">
+      <TermUI>T028066</TermUI>
+      <String>Tumors</String>
+     </Term>
+    </TermList>
+   </Concept>
+  </ConceptList>
+</DescriptorRecord>
+<DescriptorRecord DescriptorClass="1">
+  <DescriptorUI>D009370</DescriptorUI>
+  <DescriptorName>
+   <String>Neoplasms by Histologic Type</String>
+  </DescriptorName>
+  <TreeNumberList>
+   <TreeNumber>C04.557</TreeNumber>
+  </TreeNumberList>
+</DescriptorRecord>
+<DescriptorRecord DescriptorClass="1">
+  <DescriptorUI>D002277</DescriptorUI>
+  <DescriptorName>
+   <String>Carcinoma</String>
+  </DescriptorName>
+  <TreeNumberList>
+   <TreeNumber>C04.557.470.200</TreeNumber>
+  </TreeNumberList>
+</DescriptorRecord>
+<DescriptorRecord DescriptorClass="1">
+  <DescriptorUI>D009371</DescriptorUI>
+  <DescriptorName>
+   <String>Neoplasms by Site</String>
+  </DescriptorName>
+  <TreeNumberList>
+   <TreeNumber>C04.588</TreeNumber>
+  </TreeNumberList>
+</DescriptorRecord>
+<DescriptorRecord DescriptorClass="1">
+  <DescriptorUI>D001943</DescriptorUI>
+  <DescriptorName>
+   <String>Breast Neoplasms</String>
+  </DescriptorName>
+  <TreeNumberList>
+   <TreeNumber>C04.588.180</TreeNumber>
+   <TreeNumber>C17.800.090.500</TreeNumber>
+  </TreeNumberList>
+  <SeeRelatedList>
+   <SeeRelatedDescriptor>
+    <DescriptorReferredTo>
+     <DescriptorUI>D000072656</DescriptorUI>
+     <DescriptorName>
+      <String>Breast Cancer Lymphedema</String>
+     </DescriptorName>
+    </DescriptorReferredTo>
+   </SeeRelatedDescriptor>
+  </SeeRelatedList>
+</DescriptorRecord>
+<DescriptorRecord DescriptorClass="1">
+  <DescriptorUI>D008175</DescriptorUI>
+  <DescriptorName>
+   <String>Lung Neoplasms</String>
+  </DescriptorName>
+  <TreeNumberList>
+   <TreeNumber>C04.588.894.797.520</TreeNumber>
+   <TreeNumber>C08.381.540</TreeNumber>
+   <TreeNumber>C08.785.520</TreeNumber>
+  </TreeNumberList>
+</DescriptorRecord>
+<DescriptorRecord DescriptorClass="1">
+  <DescriptorUI>D001249</DescriptorUI>
+  <DescriptorName>
+   <String>Asthma</String>
+  </DescriptorName>
+  <PharmacologicalActionList>
+   <PharmacologicalAction>
+    <DescriptorReferredTo>
+     <DescriptorUI>D018927</DescriptorUI>
+     <DescriptorName>
+      <String>Anti-Asthmatic Agents</String>
+     </DescriptorName>
+    </DescriptorReferredTo>
+   </PharmacologicalAction>
+  </PharmacologicalActionList>
+  <TreeNumberList>
+   <TreeNumber>C08.127.108</TreeNumber>
+   <TreeNumber>C08.381.495.108</TreeNumber>
+  </TreeNumberList>
+</DescriptorRecord>
+<DescriptorRecord DescriptorClass="1">
+  <DescriptorUI>D003920</DescriptorUI>
+  <DescriptorName>
+   <String>Diabetes Mellitus</String>
+  </DescriptorName>
+  <TreeNumberList>
+   <TreeNumber>C18.452.394.750</TreeNumber>
+   <TreeNumber>C19.246</TreeNumber>
+  </TreeNumberList>
+</DescriptorRecord>
+<DescriptorRecord DescriptorClass="3">
+  <DescriptorUI>D005260</DescriptorUI>
+  <DescriptorName>
+   <String>Female</String>
+  </DescriptorName>
+</DescriptorRecord>
+</DescriptorRecordSet>

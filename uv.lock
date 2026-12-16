@@ -5,6 +5,7 @@ requires-python = ">=3.12"
 [manifest]
 members = [
     "ckg-dtd",
+    "ckg-mesh",
     "ckg-pubmed",
     "ckg-utils",
     "ckg-workspace",
@@ -28,6 +29,29 @@ requires-dist = [{ name = "lxml", specifier = ">=5" }]
 
 [package.metadata.requires-dev]
 dev = [{ name = "ckg-utils", editable = "libs/ckg_utils" }]
+
+[[package]]
+name = "ckg-mesh"
+version = "0.1.0"
+source = { editable = "sources/mesh" }
+dependencies = [
+    { name = "ckg-utils" },
+    { name = "tqdm" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "ckg-pubmed" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "ckg-utils", editable = "libs/ckg_utils" },
+    { name = "tqdm" },
+]
+
+[package.metadata.requires-dev]
+dev = [{ name = "ckg-pubmed", editable = "sources/pubmed" }]
 
 [[package]]
 name = "ckg-pubmed"

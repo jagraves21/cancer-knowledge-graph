@@ -1,0 +1,27 @@
+[project]
+name = "ckg-mesh"
+version = "0.1.0"
+description = "MeSH source for CKG: descriptor downloads, parsing, and tree-number expansion into MeSH filter files."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = [
+	"ckg-utils",
+	# Progress bars in scripts/ (through ckg_utils.progress.TqdmProgress).
+	"tqdm",
+]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[dependency-groups]
+# The filter-file test reads expand.py's output with ckg_pubmed's
+# load_mesh_filter, so the two cannot drift apart.
+dev = [
+	"ckg-pubmed",
+]
+
+[tool.uv.sources]
+ckg-utils = { workspace = true }
+ckg-pubmed = { workspace = true }

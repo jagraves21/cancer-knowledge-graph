@@ -15,7 +15,8 @@ cancer-knowledge-graph/
 │   ├── ckg_utils/      # HTTP, XML and XML views, downloads, local mirrors
 │   └── ckg_dtd/        # DTD model and parser, DTD-to-views code generator
 ├── sources/
-│   └── pubmed/         # PubMed: models, parsing, helpers
+│   ├── pubmed/         # PubMed: models, parsing, helpers, downloads, builds
+│   └── mesh/           # MeSH: descriptor downloads, tree expansion into filter files
 └── data/               # gitignored; data/<source>/raw and data/<source>/output
 ```
 

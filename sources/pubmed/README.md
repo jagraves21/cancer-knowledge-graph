@@ -86,8 +86,8 @@ mirror), read as a stream. The output directory gets:
   run the build again: unchanged inputs are not read again, and only RDF
   files whose chosen records changed are rewritten.
 - **Filter file.** One MeSH UI per line; `#` starts a comment. The build
-  only compares UIs, so a list such as "every descriptor under C04"
-  has to be made from the MeSH descriptor file.
+  only compares UIs; make a list such as "every descriptor under C04"
+  with `sources/mesh/scripts/expand.py` (see `sources/mesh/README.md`).
 - **Terms.** The field-to-term mapping is in the ckg_pubmed plan doc and
   `builder/triples.py`. Abstracts are not written. Change
   `MAPPING_VERSION` in `builder/pipeline.py` when the triples for the same
