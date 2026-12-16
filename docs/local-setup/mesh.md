@@ -1,0 +1,112 @@
+# Setting Up MeSH
+
+MeSH (Medical Subject Headings) is NLM's vocabulary for indexing biomedical papers. Every PubMed article lists the MeSH descriptors it is indexed with, and the descriptors sit in a tree: *Lung Neoplasms* (D008175) is under *Neoplasms by Site*, which is under *Neoplasms* (C04). The project uses MeSH for two things:
+
+- **A filter file** of every descriptor under C04 Neoplasms. The PubMed build uses it to keep only cancer papers in its RDF.
+- **A DuckDB file** of descriptor names and tree numbers. The webapp uses it to search terms and to count papers under a term.
+
+This guide takes you from nothing to both files. Do it before [Setting Up PubMed](pubmed.md), which needs the filter file.
+
+## What You End Up With
+
+| Path | What It Holds | Used By |
+|---|---|---|
+| `data/mesh/raw/xmlmesh/desc2027.gz` | NLM's Descriptor File, as Downloaded | The steps below |
+| `data/mesh/neoplasms.txt` | Descriptor UIs Under C04 Neoplasms | PubMed's `build.py --mesh-filter` |
+| `data/mesh/build2027/` | Parquet Files and `build.json` | The DuckDB step below |
+| `data/mesh/mesh2027.duckdb` | The `descriptors`, `tree_numbers`, and `database_info` Tables | The webapp's `[stores.mesh]` |
+
+Every command runs from the repository root. `data/` is git-ignored, and every script takes its paths as arguments, so you can put the files anywhere; these are the paths the other guides and `webapp.example.toml` expect.
+
+## Before You Start
+
+Install the workspace once, if you have not already:
+
+```bash
+uv sync --all-packages
+```
+
+The steps download one file, between 17 MB and about 315 MB depending on the year (see below), and take a few minutes in all.
+
+## 1. Download the Descriptor File
+
+```bash
+uv run sources/mesh/scripts/fetch.py --out data/mesh/raw --year 2027
+```
+
+This writes `data/mesh/raw/xmlmesh/desc2027.gz`. Running it again does nothing if the file is already there; add `--overwrite` to fetch NLM's latest refresh of it.
+
+- **Which year.** Choose the MeSH year that matches the PubMed records you will build, so the descriptor UIs in the papers are in your tree. MEDLINE moves to the new MeSH year around the turn of the year. Without `--year`, `fetch.py` gets the newest year NLM lists, which from about November is next year's.
+- **File size.** NLM sometimes lists a year's `.gz` before serving it; `fetch.py` then downloads the plain `.xml` (about 315 MB for 2027) and gzips it on the way to disk, so the local file is `desc2027.gz` either way. A served `.gz` is about 17 MB.
+- **Offline.** `uv run sources/mesh/scripts/serve.py --root data/mesh/raw` serves a downloaded copy at NLM's URL paths, and `fetch.py --base-url` can copy from it, for example onto another machine.
+
+If you use another year, replace `2027` in every path in this guide and in `webapp/webapp.toml`.
+
+## 2. Make the Neoplasms Filter File
+
+```bash
+uv run sources/mesh/scripts/expand.py --in data/mesh/raw/xmlmesh/desc2027.gz \
+	--root C04 --out data/mesh/neoplasms.txt
+```
+
+This writes every descriptor under C04 Neoplasms, sorted, one UI per line with its name as a comment, under a header that names the root and the input file:
+
+```text
+# MeSH descriptors under C04 (Neoplasms)
+# From desc2027.gz: ...
+...
+D008175  # Lung Neoplasms
+D009369  # Neoplasms
+...
+```
+
+A descriptor counts when any of its tree numbers is C04 or below it, so *Lung Neoplasms*, which is also in C08 Respiratory Tract Diseases, is included. `--root` can be repeated, and also takes a deeper tree number such as `C04.588.894` or a descriptor UI such as `D009369`; a root that is not in the file is an error.
+
+[Setting Up PubMed](pubmed.md) passes this file to `build.py --mesh-filter`.
+
+## 3. Build the Parquet Files
+
+```bash
+uv run sources/mesh/scripts/build.py --in data/mesh/raw/xmlmesh/desc2027.gz \
+	--out data/mesh/build2027
+```
+
+This writes three files to `data/mesh/build2027/`:
+
+| File | One Row Per | Columns |
+|---|---|---|
+| `descriptors.parquet` | Descriptor | `ui`, `name`, `descriptor_class` |
+| `tree_numbers.parquet` | Descriptor and Tree Number | `ui`, `tree_number`, `parent` |
+| `build.json` | Build | `built_utc`, `source_file`, `mesh_year`, `descriptors`, `tree_numbers` (under `summary`) |
+
+## 4. Build the DuckDB File
+
+```bash
+uv run libs/ckg_duckdb/scripts/load.py data/mesh/build2027 --out data/mesh/mesh2027.duckdb
+```
+
+Each Parquet file becomes a table named after it, and the `summary` in `build.json` becomes a one-row `database_info` table, so the database has `descriptors`, `tree_numbers`, and `database_info`. The tables are copies, so the database keeps working if the build directory is moved or deleted. To rebuild it later, for example after a new MeSH year, add `--overwrite`.
+
+## 5. Check the Result
+
+```bash
+uv run python -c "
+import duckdb
+db = duckdb.connect('data/mesh/mesh2027.duckdb', read_only=True)
+print(db.sql('SELECT mesh_year, descriptors, tree_numbers FROM database_info'))
+print(db.sql(\"SELECT d.ui, d.name FROM tree_numbers t JOIN descriptors d USING (ui) WHERE t.tree_number = 'C04'\"))
+"
+```
+
+The first table shows the MeSH year and the counts, and the second shows D009369 Neoplasms.
+
+## Next Steps
+
+- [Setting Up PubMed](pubmed.md) uses `data/mesh/neoplasms.txt`.
+- [Running the Website](webapp.md) points the webapp's `[stores.mesh]` at `data/mesh/mesh2027.duckdb`.
+
+## Troubleshooting
+
+- **`fetch.py` fails or saves nothing.** A download is kept only if it is gzip, decompresses to the end, and holds a `DescriptorRecordSet`, so a truncated file or an error page is refused rather than saved. Run it again; if NLM is down, try later or copy the file from a machine that has it, through `serve.py`.
+- **`expand.py` says a root is not in the file.** Check the tree number or UI for a typo; tree numbers change between MeSH years, so a deep one may not exist in the year you downloaded.
+- **`load.py` says the output exists.** Add `--overwrite` to replace it.
