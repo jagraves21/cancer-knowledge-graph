@@ -31,9 +31,10 @@ uv run sources/mesh/scripts/serve.py --root data/mesh/raw
   without `--year` the newest listed is fetched. Pick the year whose
   vocabulary matches the PubMed records you build from (MEDLINE moves
   to the new MeSH year around the turn of the year).
-- **No checksums.** NLM publishes none for these files. The download
-  goes to a `.part` file and is renamed when complete; a truncated file
-  fails when it is read.
+- **No checksums.** NLM publishes none for these files, so a download
+  is kept only if it is gzip, decompresses to the end (gzip's CRC
+  catches truncation) and holds a `DescriptorRecordSet`. A web page sent
+  in its place is an error, not a saved file.
 
 ## Making a filter file
 

@@ -1,24 +1,40 @@
 """Download a year's MeSH descriptor file into a local ``MESH_FILES`` directory."""
 
+import gzip
+import os
+import zlib
 from pathlib import Path
 
-from ckg_utils.download import download_file
+from ckg_utils.download import DownloadError, download_file
+from ckg_utils.io import is_gzip_file
 from ckg_utils.progress import Progress
+
+
+# The root element, which comes within the first few hundred bytes.
+ROOT_TAG = b"<DescriptorRecordSet"
+HEAD_SIZE = 4096
+CHUNK_SIZE = 1024 * 1024
+
+
+class NotDescriptorFileError(DownloadError):
+	"""Raised when a download is not a gzipped MeSH descriptor file (such as a web page sent in its place)."""
 
 
 def fetch_descriptors(client, root, *, year=None, overwrite=False, progress=None):
 	"""Download ``desc{year}.gz`` to ``root/xmlmesh/``, as served (still gzipped).
 
-	The file is written to a ``.part`` file and renamed when complete.
-	NLM publishes no checksums for these files, so none is checked; a
-	truncated download fails when the gzip stream is read.
+	NLM publishes no checksums for these files. Instead the download is
+	kept only if it is gzip, decompresses to the end (gzip's own CRC
+	catches truncation) and starts with ``<DescriptorRecordSet``; a web
+	page served in its place is rejected rather than saved.
 
 	Args:
 		client: A ``MeshClient`` for NLM or for a mirror.
 		root: Local directory standing for ``MESH_FILES``.
 		year: MeSH year; the newest one listed when ``None``.
 		overwrite: Download again even if the file is present. NLM
-			refreshes the current year's file on weekdays.
+			refreshes the current year's file on weekdays. A present
+			file that is not gzip is always downloaded again.
 		progress: A ``ckg_utils.progress.Progress`` told of the bytes
 			downloaded.
 
@@ -32,23 +48,62 @@ def fetch_descriptors(client, root, *, year=None, overwrite=False, progress=None
 
 	path = Path(root) / client.descriptor_path(year)
 
-	if path.exists() and not overwrite:
+	# A non-gzip file left by an older version (a web page saved as the
+	# data file) is fetched again rather than kept.
+	if path.exists() and not overwrite and is_gzip_file(path):
 		return year, path
 
 	progress.begin(1, "file")
 
 	try:
 		progress.start_item(path.name)
-		download_file(
-			client.transport,
-			client.descriptor_url(year),
-			path,
-			overwrite=True,
-			progress=progress.item_update,
-		)
+		unchecked = path.with_name(f"{path.name}.unchecked")
+
+		try:
+			download_file(
+				client.transport,
+				client.descriptor_url(year),
+				unchecked,
+				overwrite=True,
+				progress=progress.item_update,
+			)
+			check_descriptor_file(unchecked, client.descriptor_url(year))
+			os.replace(unchecked, path)
+		finally:
+			unchecked.unlink(missing_ok=True)
+
 		progress.end_item()
 		progress.step()
 	finally:
 		progress.end()
 
 	return year, path
+
+
+def check_descriptor_file(path, url=None):
+	"""Check that ``path`` is a whole gzipped MeSH descriptor file.
+
+	Raises:
+		NotDescriptorFileError: If it is not gzip, is truncated or
+			corrupt, or does not hold a ``DescriptorRecordSet``.
+	"""
+	source = url or path
+
+	if not is_gzip_file(path):
+		with Path(path).open("rb") as handle:
+			head = handle.read(200).decode("utf-8", errors="replace").strip()
+
+		raise NotDescriptorFileError(f"{source} did not send a gzip file; it starts with {head[:120]!r}")
+
+	head = b""
+
+	try:
+		with gzip.open(path, "rb") as stream:
+			while chunk := stream.read(CHUNK_SIZE):
+				if len(head) < HEAD_SIZE:
+					head += chunk[: HEAD_SIZE - len(head)]
+	except (OSError, EOFError, zlib.error) as error:
+		raise NotDescriptorFileError(f"{source} is truncated or corrupt: {error}") from error
+
+	if ROOT_TAG not in head:
+		raise NotDescriptorFileError(f"{source} does not hold a MeSH DescriptorRecordSet")

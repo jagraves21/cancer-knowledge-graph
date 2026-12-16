@@ -5,7 +5,7 @@ import pytest
 from ckg_utils.http import HTTPError, HTTPTransport
 from ckg_utils.mirror import MirrorServer
 
-from ckg_mesh.download import URL_PATH, MeshClient, fetch_descriptors
+from ckg_mesh.download import URL_PATH, MeshClient, NotDescriptorFileError, fetch_descriptors
 from ckg_mesh.parse import read_descriptors
 
 from ..conftest import SAMPLE
@@ -60,13 +60,24 @@ def test_fetches_the_newest_year(client, site, tmp_path):
 def test_keeps_a_file_already_present(client, tmp_path):
 	path = tmp_path / "out" / "xmlmesh" / "desc2026.gz"
 	path.parent.mkdir(parents=True)
-	path.write_bytes(b"kept")
+	kept = gzip.compress(b"kept")
+	path.write_bytes(kept)
 
 	assert fetch_descriptors(client, tmp_path / "out", year=2026) == (2026, path)
-	assert path.read_bytes() == b"kept"
+	assert path.read_bytes() == kept
 
 	fetch_descriptors(client, tmp_path / "out", year=2026, overwrite=True)
-	assert path.read_bytes() != b"kept"
+	assert path.read_bytes() != kept
+
+
+def test_replaces_a_saved_web_page(client, site, tmp_path):
+	path = tmp_path / "out" / "xmlmesh" / "desc2027.gz"
+	path.parent.mkdir(parents=True)
+	path.write_bytes(b"<!doctype html>")
+
+	fetch_descriptors(client, tmp_path / "out", year=2027)
+
+	assert path.read_bytes() == (site / "xmlmesh" / "desc2027.gz").read_bytes()
 
 
 def test_missing_year(client, tmp_path):
@@ -74,3 +85,21 @@ def test_missing_year(client, tmp_path):
 		fetch_descriptors(client, tmp_path / "out", year=2001)
 
 	assert not list((tmp_path / "out").rglob("*.gz"))
+
+
+@pytest.mark.parametrize(
+	"served",
+	[
+		b"\n\n<!doctype html>\n<html lang=\"en\"><head><title>NLM</title></head></html>\n",
+		gzip.compress(SAMPLE.read_bytes())[:-200],
+		gzip.compress(b"<html>not MeSH</html>"),
+	],
+	ids=["web page", "truncated", "other xml"],
+)
+def test_rejects_what_is_not_a_descriptor_file(client, site, tmp_path, served):
+	(site / "xmlmesh" / "desc2027.gz").write_bytes(served)
+
+	with pytest.raises(NotDescriptorFileError):
+		fetch_descriptors(client, tmp_path / "out", year=2027)
+
+	assert not list((tmp_path / "out").rglob("desc2027*"))

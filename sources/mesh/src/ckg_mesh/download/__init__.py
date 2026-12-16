@@ -15,7 +15,7 @@ from .client import (
 	descriptor_file_name,
 )
 
-from .fetch import fetch_descriptors
+from .fetch import NotDescriptorFileError, check_descriptor_file, fetch_descriptors
 
 
 __all__ = [
@@ -25,5 +25,7 @@ __all__ = [
 	"MeshClient",
 	"descriptor_file_name",
 
+	"NotDescriptorFileError",
+	"check_descriptor_file",
 	"fetch_descriptors",
 ]
