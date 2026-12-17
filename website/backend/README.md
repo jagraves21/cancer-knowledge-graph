@@ -183,13 +183,19 @@ A test fails when the committed file no longer matches the code.
 
 | Path | Purpose |
 | --- | --- |
-| `index.html` | The PubMed page: term search, chosen terms, options, chart, notes, and table. |
+| `index.html` | The Trends page: term search, chosen terms, options, chart, notes, and table. |
 | `examples/` | Settings to copy to `config.js`: `apiBase`, where the API is, for one server or two. |
 | `css/style.css` | Layout and colors. Light and dark colors are CSS variables; `--series-1` to `--series-8` are the line colors, in a fixed color-blind-safe order. |
 | `js/api.js` | `api.getStatus`, `api.searchTerms`, `api.publicationsPerYear`, `api.papersPerYear`: calls to the API at `config.js`'s `apiBase` (`/api/v1` if unset). |
-| `js/chart.js` | `chart.draw`: the D3 line chart of any yearly measure, with a hover line and tooltip, names at the line ends for up to four lines, dashed provisional years over a shaded band, and an optional gray reference line. |
-| `js/app.js` | The page's behavior: search as you type, up to eight chosen terms, options, the measures, the notes, the table, and the address bar. |
+| `js/util.js` | `util`: number and percent formats, years, series colors, the status message, the store check, and redrawing on resize or a light/dark change. |
+| `js/nav.js` | `nav`: the list of pages and the navigation bar, whose links carry the chosen terms to the next page. |
+| `js/term-picker.js` | `termPicker.create`: the search box with suggestions and the chosen terms as chips, for up to eight terms or exactly one. |
+| `js/charts/shared.js` | `chartParts`: the pieces every chart uses, such as the frame, year and value axes, the provisional band, labels at the right, and the tooltip. |
+| `js/charts/line.js` | `lineChart.draw`: the line chart of any yearly measure, with a hover line and tooltip, names at the line ends for up to four lines, dashed provisional years, and an optional gray reference line. |
+| `js/pages/trends.js` | The Trends page's behavior: up to eight terms, options, the measures, the notes, the table, and the address bar. |
 
+- **One HTML file per page**, listed in `js/nav.js`. Every page loads `d3`, `config.js`, `api.js`, `util.js`, and `nav.js` first, then the modules it uses, and its own `js/pages/<page>.js` last. A page is added to the navigation only once it exists; a test checks both.
+- **The navigation** sits beside the site name. Its links carry the chosen terms (`term=...`), so a term stays chosen when you switch pages; a page that shows one term uses the first.
 - **Up to eight terms**, one color each. A term keeps its color until it is removed, so removing one never repaints the others.
 - **Four measures**, chosen with Show. **Papers** is the raw count. **% of all papers** divides by `indexed_papers` that year and **% of cancer papers** by `cancer_papers` (both from `papers-per-year`), so a term that only keeps pace with PubMed's growth shows a flat share. **Growth index** sets a base year to 100, with all indexed papers as a gray line on the same scale; the base year is the first year in the range when every term has papers, unless one is given. A note under the chart says how to read the measure.
 - **Major topic only** counts a paper only when the term is one of its main subjects, for the terms and for the totals behind the shares and the index alike. A note under the chart says so while it is on.

@@ -1,12 +1,30 @@
+import re
 from pathlib import Path
+
+import pytest
 
 from .conftest import settings_for
 
 
 FRONTEND = Path(__file__).parents[3] / "frontend"
 
+PAGES = sorted(FRONTEND.glob("*.html"))
 
-def test_serves_the_pubmed_page_and_its_files(stores, client_for):
+# Scripts every page loads, in this order: each one uses only those before it.
+SHARED_SCRIPTS = [
+	"vendor/d3/d3.min.js",
+	"config.js",
+	"js/api.js",
+	"js/util.js",
+	"js/nav.js",
+]
+
+
+def scripts(page):
+	return re.findall(r'<script src="([^"]+)"></script>', page.read_text(encoding="utf-8"))
+
+
+def test_serves_the_trends_page_and_its_files(stores, client_for):
 	client = client_for(settings_for(**stores), frontend=FRONTEND)
 
 	page = client.get("/")
@@ -14,25 +32,37 @@ def test_serves_the_pubmed_page_and_its_files(stores, client_for):
 	assert page.status_code == 200
 	assert "PubMed publications over time" in page.text
 
-	for path in ("css/style.css", "js/api.js", "js/chart.js", "js/app.js", "vendor/d3/d3.min.js"):
+	for path in ["css/style.css"] + [path for path in scripts(FRONTEND / "index.html") if path != "config.js"]:
 		response = client.get("/" + path)
 
 		assert response.status_code == 200, path
 		assert response.content
 
 
-def test_page_loads_every_script_it_needs():
-	page = (FRONTEND / "index.html").read_text(encoding="utf-8")
+@pytest.mark.parametrize("page", PAGES, ids=lambda page: page.name)
+def test_page_loads_scripts_that_exist(page):
+	for path in scripts(page):
+		# config.js is copied from examples/ and git-ignored.
+		assert path == "config.js" or (FRONTEND / path).is_file(), path
 
-	for path in ("vendor/d3/d3.min.js", "js/api.js", "js/chart.js", "js/app.js"):
-		assert f'src="{path}"' in page
-		assert (FRONTEND / path).is_file()
+
+@pytest.mark.parametrize("page", PAGES, ids=lambda page: page.name)
+def test_page_loads_the_shared_scripts_first_and_its_own_script_last(page):
+	loaded = scripts(page)
+
+	assert loaded[: len(SHARED_SCRIPTS)] == SHARED_SCRIPTS
+	assert loaded[-1].startswith("js/pages/")
+	assert 'id="site-nav"' in page.read_text(encoding="utf-8")
 
 
-def test_page_loads_its_config_before_the_api_script():
-	page = (FRONTEND / "index.html").read_text(encoding="utf-8")
+def test_navigation_links_only_pages_that_exist():
+	script = (FRONTEND / "js" / "nav.js").read_text(encoding="utf-8")
+	hrefs = re.findall(r'href: "([^"]+)"', script)
 
-	assert page.index('src="config.js"') < page.index('src="js/api.js"')
+	assert hrefs[0] == "./"
+
+	for href in hrefs:
+		assert (FRONTEND / ("index.html" if href == "./" else href)).is_file(), href
 
 
 def test_example_configs_point_at_the_api():
@@ -57,6 +87,6 @@ def test_api_paths_used_by_the_page_exist(client_for):
 
 	assert 'var DEFAULT_BASE = "/api/v1";' in script
 
-	for route in ("/status", "/pubmed/terms", "/pubmed/publications-per-year"):
+	for route in ("/status", "/pubmed/terms", "/pubmed/publications-per-year", "/pubmed/papers-per-year"):
 		assert f'"{route}"' in script
 		assert "/api/v1" + route in paths
