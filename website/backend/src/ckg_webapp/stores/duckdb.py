@@ -7,11 +7,10 @@ store names, so a single query can join across sources: ``pubmed.article_mesh`` 
 webapp is for; the files themselves are never written here.
 
 A store whose file is missing or unreadable is recorded as unavailable
-instead of stopping the app, so ``/api/v1/status`` can say what is
-wrong.
+instead of stopping the app, so ``/api/v1/status`` can say which
+stores are down; routes that need one answer 503 with the reason.
 """
 
-import json
 import logging
 import threading
 from dataclasses import dataclass
@@ -26,14 +25,13 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class StoreStatus:
-	"""Whether a store could be opened, and what its ``database_info`` says."""
+	"""Whether a store could be opened, and why not."""
 
 	name: str
 	kind: str
 	location: str
 	available: bool
 	error: str | None = None
-	info: dict | None = None
 
 
 class Database:
@@ -67,16 +65,7 @@ class Database:
 
 			return StoreStatus(store.name, store.kind, location, available=False, error=str(error))
 
-		return StoreStatus(store.name, store.kind, location, available=True, info=self._info(store.name))
-
-	def _info(self, name):
-		"""The store's ``database_info`` row as plain JSON values, or ``None`` if it has none."""
-		try:
-			row = self._connection.execute(f"SELECT to_json(i) FROM {name}.database_info AS i LIMIT 1").fetchone()
-		except duckdb.CatalogException:
-			return None
-
-		return json.loads(row[0]) if row else None
+		return StoreStatus(store.name, store.kind, location, available=True)
 
 	def statuses(self):
 		"""Every configured store's ``StoreStatus``, by name."""

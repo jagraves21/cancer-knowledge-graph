@@ -44,7 +44,7 @@ path = "data/pubmed/build2026-quick/pubmed.duckdb"
 - **`kind`** is `duckdb` for now. A SPARQL store such as Fuseki will be another kind with an `endpoint` instead of a `path`.
 - **`path`** is relative to the directory the server is started from.
 - **The name** is how services refer to the store. DuckDB stores are attached read-only to one connection under their names, so a query can join them: `pubmed.article_mesh` to `mesh.tree_numbers`.
-- **A missing or unreadable store** does not stop the server. It shows as unavailable in `/api/v1/status`, and routes that need it answer `503`.
+- **A missing or unreadable store** does not stop the server. It shows as unavailable in `/api/v1/status`, the server logs why, and routes that need it answer `503` with the reason.
 
 ## API
 
@@ -52,7 +52,7 @@ All routes live under `/api/v1`.
 
 ### `GET /api/v1/status`
 
-Which stores are configured, whether each could be opened, and its `database_info` row.
+Which stores are configured and whether each could be opened. Nothing else: not the file paths and not what the data was built from. Why a store is down is in the server's log, and in the `503` a route that needs it answers.
 
 ```bash
 curl http://127.0.0.1:8080/api/v1/status
@@ -60,15 +60,9 @@ curl http://127.0.0.1:8080/api/v1/status
 
 ```json
 {
-  "version": "0.1.0",
-  "ready": true,
   "stores": [
-    {"name": "pubmed", "kind": "duckdb", "location": "data/pubmed/build2026-quick/pubmed.duckdb",
-     "available": true, "error": null,
-     "info": {"schema_version": 1, "articles": 3712345, "...": "..."}},
-    {"name": "mesh", "kind": "duckdb", "location": "data/mesh/build2026/mesh.duckdb",
-     "available": true, "error": null,
-     "info": {"schema_version": 1, "mesh_year": 2026, "...": "..."}}
+    {"name": "pubmed", "available": true},
+    {"name": "mesh", "available": true}
   ]
 }
 ```

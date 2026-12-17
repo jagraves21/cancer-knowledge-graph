@@ -13,12 +13,12 @@ def test_status_when_ready(stores, client_for):
 	response = client.get("/api/v1/status")
 
 	assert response.status_code == 200
-	body = response.json()
-	assert body["ready"] is True
-	assert body["version"] == "0.1.0"
-	assert [store["name"] for store in body["stores"]] == ["pubmed", "mesh"]
-	assert body["stores"][0]["info"]["articles"] == 6
-	assert body["stores"][1]["info"]["mesh_year"] == 2027
+	assert response.json() == {
+		"stores": [
+			{"name": "pubmed", "available": True},
+			{"name": "mesh", "available": True},
+		]
+	}
 
 
 def test_status_with_a_missing_store(stores, client_for, tmp_path):
@@ -26,15 +26,18 @@ def test_status_with_a_missing_store(stores, client_for, tmp_path):
 
 	body = client.get("/api/v1/status").json()
 
-	assert body["ready"] is False
-	assert body["stores"][1]["available"] is False
-	assert "No file" in body["stores"][1]["error"]
+	assert body == {
+		"stores": [
+			{"name": "pubmed", "available": True},
+			{"name": "mesh", "available": False},
+		]
+	}
 
 
 def test_status_with_no_stores(client_for):
 	body = client_for(parse_settings({})).get("/api/v1/status").json()
 
-	assert body == {"version": "0.1.0", "ready": True, "stores": []}
+	assert body == {"stores": []}
 
 
 def test_unavailable_store_is_503(tmp_path):

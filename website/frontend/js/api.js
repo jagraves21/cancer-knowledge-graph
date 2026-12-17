@@ -34,7 +34,7 @@ var api = (function () {
 		return body;
 	}
 
-	// GET /api/v1/status: which stores are loaded.
+	// GET /api/v1/status: which stores are up.
 	function getStatus() {
 		return get("/status");
 	}

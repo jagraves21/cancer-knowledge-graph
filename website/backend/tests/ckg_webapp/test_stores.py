@@ -30,19 +30,6 @@ def test_stores_are_read_only(stores):
 		database.close()
 
 
-def test_info_is_plain_json(stores):
-	database = Database(settings_for(**stores))
-
-	try:
-		info = database.statuses()["pubmed"].info
-	finally:
-		database.close()
-
-	assert info["schema_version"] == 1
-	assert info["articles"] == 6
-	assert isinstance(info["created_utc"], str)
-
-
 def test_missing_file_is_unavailable(stores, tmp_path):
 	database = Database(settings_for(pubmed=stores["pubmed"], mesh=tmp_path / "nowhere.duckdb"))
 
@@ -75,19 +62,3 @@ def test_unreadable_file_is_unavailable(tmp_path):
 
 	assert not status.available
 	assert status.error
-
-
-def test_store_without_info(tmp_path):
-	import duckdb
-
-	path = tmp_path / "plain.duckdb"
-	duckdb.connect(str(path)).close()
-	database = Database(settings_for(pubmed=path))
-
-	try:
-		status = database.statuses()["pubmed"]
-	finally:
-		database.close()
-
-	assert status.available
-	assert status.info is None

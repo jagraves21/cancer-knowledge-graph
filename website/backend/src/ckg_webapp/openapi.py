@@ -25,7 +25,7 @@ Counts come from the PubMed build the server was given.
 OPENAPI_TAGS = [
 	{
 		"name": "Status",
-		"description": "Which data stores are loaded and what they were built from.",
+		"description": "Which data stores are up.",
 	},
 	{
 		"name": "PubMed",

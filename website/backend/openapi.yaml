@@ -30,9 +30,8 @@ paths:
     get:
       tags:
       - Status
-      summary: Show which data stores are loaded
-      description: Returns every store named in the config file, whether it could be opened, and the database_info
-        its source wrote. ready is true only when every store is available.
+      summary: Show which data stores are up
+      description: Returns every store named in the config file and whether it could be opened.
       operationId: get_status
       responses:
         '200':
@@ -181,18 +180,6 @@ components:
   schemas:
     GetStatusResponse:
       properties:
-        version:
-          type: string
-          title: Version
-          description: The API version.
-          examples:
-          - 0.1.0
-        ready:
-          type: boolean
-          title: Ready
-          description: Whether every configured store is available.
-          examples:
-          - true
         stores:
           items:
             $ref: '#/components/schemas/StoreStatusModel'
@@ -201,8 +188,6 @@ components:
           description: Every configured store, in config file order.
       type: object
       required:
-      - version
-      - ready
       - stores
       title: GetStatusResponse
     HTTPValidationError:
@@ -278,48 +263,15 @@ components:
           description: The store's name in the config file, such as pubmed or mesh.
           examples:
           - pubmed
-        kind:
-          type: string
-          title: Kind
-          description: The kind of store. Only duckdb for now.
-          examples:
-          - duckdb
-        location:
-          type: string
-          title: Location
-          description: 'Where the store lives: a file path for duckdb.'
-          examples:
-          - data/pubmed/build2026-quick/pubmed.duckdb
         available:
           type: boolean
           title: Available
           description: Whether the store could be opened.
           examples:
           - true
-        error:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Error
-          description: Why the store is unavailable; null when it is available.
-          examples:
-          - null
-        info:
-          anyOf:
-          - additionalProperties: true
-            type: object
-          - type: 'null'
-          title: Info
-          description: 'The store''s database_info row: schema version, when it was made, counts, and
-            source-specific details such as the MeSH year.'
-          examples:
-          - articles: 3712345
-            schema_version: 1
       type: object
       required:
       - name
-      - kind
-      - location
       - available
       title: StoreStatusModel
     TermModel:
@@ -442,6 +394,6 @@ components:
       title: YearCountModel
 tags:
 - name: Status
-  description: Which data stores are loaded and what they were built from.
+  description: Which data stores are up.
 - name: PubMed
   description: Find cancer terms and count papers per year.

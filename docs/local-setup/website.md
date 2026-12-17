@@ -45,7 +45,7 @@ path = "data/mesh/build2026/mesh.duckdb"
 
 If you built the 10% sample, change the PubMed `path` to `data/pubmed/build2026-10/pubmed.duckdb`. Paths are relative to the directory the server starts in, which is the repository root here. `webapp.toml` is ignored by git, so your paths stay on your machine.
 
-The API opens each database read-only. A file that is missing or cannot be opened does not stop the server: [`/api/v1/status`](#checking-it-works) says which store is unavailable and why.
+The API opens each database read-only. A file that is missing or cannot be opened does not stop the server: [`/api/v1/status`](#checking-it-works) says which store is down, and the server's log says why.
 
 ## Configuring the Frontend
 
@@ -115,13 +115,19 @@ Ask the API which databases it opened:
 curl http://127.0.0.1:8080/api/v1/status
 ```
 
-`"ready": true` means every store opened. Each store has `"available": true` and its `info`, such as the number of articles and the MeSH year. On Windows, open the same address in a browser if `curl` is not installed.
+Both stores should say `"available": true`:
+
+```json
+{"stores":[{"name":"pubmed","available":true},{"name":"mesh","available":true}]}
+```
+
+On Windows, open the same address in a browser if `curl` is not installed.
 
 Then, on the page, type `lung` in the search box, pick **Lung Neoplasms**, and a chart of papers per year appears with a table under it. With the quick build the numbers are small and the chart is sparse, which is expected.
 
 ## Troubleshooting
 
-- **The page says the server is missing data.** A store is unavailable. The message and `/api/v1/status` give the reason, usually `No file at ...`: check the `path` in `webapp.toml` and that you started the server from the repository root.
+- **The page says the server is missing data.** A store is down. The API's terminal logs why when it starts, usually `no file at ...`: check the `path` in `webapp.toml` and that you started the server from the repository root.
 - **The page loads but shows no data, and the browser console mentions CORS (Example 2).** The page's address must match `--cors-origins` exactly. `http://localhost:8000` and `http://127.0.0.1:8000` are different addresses to a browser, so open the one you listed, or list both: `--cors-origins http://127.0.0.1:8000 http://localhost:8000`.
 - **The page shows a network error (Example 2).** The API is not running, or `apiBase` in `config.js` has the wrong port. Opening `apiBase` plus `/status` in the browser should show the status JSON.
 - **The page still calls the old address after editing `config.js`.** The browser cached the old file. Reload with Shift held down.
