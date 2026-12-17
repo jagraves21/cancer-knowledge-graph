@@ -33,12 +33,6 @@ Open a new terminal so `uv` is on your `PATH`. You do not have to install Python
 
 Jena and Fuseki 4.10.0 run on Java 11 or later. Any JDK works; [Eclipse Temurin](https://adoptium.net/temurin/releases/) from Adoptium has installers for macOS, Linux, and Windows. Pick version 17 or later if you might move to Jena 5, which needs Java 17.
 
-On Linux, your package manager has one too, for example on Debian or Ubuntu:
-
-```bash
-sudo apt install openjdk-17-jre-headless
-```
-
 Check it with `java -version`.
 
 ## Apache Jena
