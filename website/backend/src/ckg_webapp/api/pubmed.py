@@ -10,6 +10,12 @@ from fastapi import (
 
 from ..exceptions import InvalidRequestError, NotFoundError
 from ..models import (
+	BreakdownYearModel,
+	NamedTermModel,
+	OverlapModel,
+	SubtermCountsResponse,
+	SubtermSeriesModel,
+	TermYearModel,
 	PapersPerYearResponse,
 	PublicationsPerYearResponse,
 	SearchTermsResponse,
@@ -22,8 +28,10 @@ from ..services import (
 	papers_per_year,
 	publications_per_year,
 	search_terms,
+	subterm_counts,
 	yearly_totals,
 )
+from ..services.breakdown import DEFAULT_SUBTERMS, MAX_SUBTERMS
 from ..services.pubmed import MAX_TERMS, STORES
 from ..stores import Database
 from .dependencies import get_database
@@ -262,4 +270,114 @@ def papers_per_year_endpoint(
 			)
 			for item in result.counts
 		],
+	)
+
+
+def _subterm_series(series):
+	return SubtermSeriesModel(
+		ui=series.ui,
+		name=series.name,
+		has_subterms=series.has_subterms,
+		total=series.total,
+		fractional_total=round(series.fractional_total, 4),
+		counts=[
+			BreakdownYearModel(year=item.year, papers=item.papers, fractional=round(item.fractional, 4))
+			for item in series.counts
+		],
+	)
+
+
+@router.get(
+	"/subterm-counts",
+	response_model=SubtermCountsResponse,
+	summary="Break a term's papers per year down by its subterms",
+	description=(
+		"Returns the term's papers per year and, for each of its direct "
+		"subterms in the MeSH tree, papers per year counted two ways: in full "
+		"(a paper counts once in every subterm it falls in, so subterms add "
+		"up to more than the term) and fractionally (a paper in k subterms "
+		"counts 1/k toward each, so the subterms and the unspecified papers "
+		"add up to the term). The breakdown covers the term's branch: a "
+		"subterm counts its papers at or below it within that branch. The "
+		"subterms with the most papers are listed one by one, up to limit, "
+		"and the rest grouped as one series."
+	),
+	operation_id="get_pubmed_subterm_counts",
+	response_description="The term's papers per year, broken down by subterm.",
+	responses={
+		404: {
+			"description": "The term is not a MeSH descriptor.",
+			"content": {"application/json": {"example": {"detail": "Not a MeSH descriptor: D999999"}}},
+		},
+		422: {
+			"description": "A malformed UI, start_year after end_year, or a limit out of range.",
+			"content": {"application/json": {"example": {"detail": "start_year (2020) is after end_year (2010)"}}},
+		},
+		**_UNAVAILABLE,
+	},
+)
+def subterm_counts_endpoint(
+	database: Annotated[Database, Depends(get_database)],
+	term: Annotated[
+		str,
+		Query(
+			description="MeSH descriptor UI of the term to break down.",
+			examples=["D009371"],
+		),
+	],
+	major_only: Annotated[
+		bool,
+		Query(description="Count papers only through headings that are major topics."),
+	] = False,
+	start_year: Annotated[
+		int | None,
+		Query(ge=1000, le=9999, description="First year to count."),
+	] = None,
+	end_year: Annotated[
+		int | None,
+		Query(ge=1000, le=9999, description="Last year to count."),
+	] = None,
+	limit: Annotated[
+		int,
+		Query(
+			ge=1,
+			le=MAX_SUBTERMS,
+			description="Most subterms listed one by one; the rest are grouped.",
+		),
+	] = DEFAULT_SUBTERMS,
+) -> SubtermCountsResponse:
+	if not term.startswith("D") or not term[1:].isdigit():
+		raise HTTPException(status_code=422, detail=f"Not a MeSH descriptor UI: {term!r}")
+
+	database.require(*STORES)
+
+	try:
+		result = subterm_counts(
+			database.cursor(),
+			term,
+			major_only=major_only,
+			start_year=start_year,
+			end_year=end_year,
+			limit=limit,
+		)
+	except NotFoundError as exc:
+		logger.warning("Unknown term: term=%s, error=%s", term, exc)
+		raise HTTPException(status_code=404, detail=str(exc)) from exc
+	except InvalidRequestError as exc:
+		logger.warning("Invalid request: term=%s, start_year=%s, end_year=%s, error=%s", term, start_year, end_year, exc)
+		raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+	return SubtermCountsResponse(
+		term=NamedTermModel(ui=result.term.ui, name=result.term.name),
+		ancestors=[NamedTermModel(ui=item.ui, name=item.name) for item in result.ancestors],
+		start_year=result.start_year,
+		end_year=result.end_year,
+		major_only=result.major_only,
+		subterm_count=result.subterm_count,
+		total=result.total,
+		counts=[TermYearModel(year=year, papers=papers) for year, papers in result.counts],
+		unspecified=_subterm_series(result.unspecified),
+		subterms=[_subterm_series(series) for series in result.subterms],
+		other=_subterm_series(result.other) if result.other else None,
+		overlap=OverlapModel(in_subterms=result.overlap.in_subterms, in_several=result.overlap.in_several),
 	)

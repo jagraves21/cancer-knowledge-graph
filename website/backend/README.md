@@ -159,6 +159,47 @@ curl 'http://127.0.0.1:8080/api/v1/pubmed/papers-per-year?start_year=2024&end_ye
 - **With `major_only`**, `indexed_papers` counts papers with at least one major topic and `cancer_papers` those with a major cancer topic, so a term counted by major topics still never outnumbers them. `papers` is the same either way.
 - **Computed once.** The totals depend only on the stores, which are read-only, so the server computes them on the first request for each `major_only` value and keeps them (`Database.memo`).
 
+### `GET /api/v1/pubmed/subterm-counts`
+
+A term's papers per year, broken down by its direct subterms in the MeSH tree, for the Breakdown page.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `term` | required | MeSH descriptor UI of the term to break down. |
+| `major_only` | `false` | Count papers only through headings that are major topics. |
+| `start_year`, `end_year` | first and last year the term has a paper | Years to count. |
+| `limit` | `7` | Most subterms listed one by one, 1 to 20; the rest are grouped into `other`. |
+
+```bash
+curl 'http://127.0.0.1:8080/api/v1/pubmed/subterm-counts?term=D013899&start_year=2020&end_year=2020'
+```
+
+```json
+{
+  "term": {"ui": "D013899", "name": "Thoracic Neoplasms"},
+  "ancestors": [{"ui": "D009369", "name": "Neoplasms"}, {"ui": "D009371", "name": "Neoplasms by Site"}],
+  "start_year": 2020, "end_year": 2020, "major_only": false,
+  "subterm_count": 2, "total": 2,
+  "counts": [{"year": 2020, "papers": 2}],
+  "unspecified": {"ui": null, "name": "Unspecified", "has_subterms": false, "total": 0, "fractional_total": 0.0,
+                  "counts": [{"year": 2020, "papers": 0, "fractional": 0.0}]},
+  "subterms": [
+    {"ui": "D012142", "name": "Respiratory Tract Neoplasms", "has_subterms": true, "total": 2, "fractional_total": 1.5,
+     "counts": [{"year": 2020, "papers": 2, "fractional": 1.5}]},
+    {"ui": "D006338", "name": "Heart Neoplasms", "has_subterms": false, "total": 1, "fractional_total": 0.5,
+     "counts": [{"year": 2020, "papers": 1, "fractional": 0.5}]}
+  ],
+  "other": null,
+  "overlap": {"in_subterms": 2, "in_several": 1}
+}
+```
+
+- **The branch.** The term counts every paper indexed with it or with anything below one of its tree numbers, as elsewhere. Each subterm counts its papers at or below it **within that branch**, so a subterm that also sits elsewhere in MeSH can count fewer papers here than on its own.
+- **Two counts per year.** `papers` is full counting: a paper counts once in every subterm it falls in, so subterms add up to more than the term. `fractional` splits a paper in k subterms 1/k to each, so the subterms, `other`, and `unspecified` add up exactly to `counts`.
+- **`unspecified`** is the papers in the branch but in none of its subterms: indexed with the term itself only. **`overlap`** says how many papers in the subterms fall in more than one.
+- **`ancestors`** is the path from the top of the tree, following the term's first tree number under C04, for the breadcrumb. **`has_subterms`** says whether a subterm can be broken down in turn.
+- **Subterms** are listed with the most papers first (full counting), up to `limit`; `other` groups the rest, counting a paper in several of them once.
+
 ### Errors
 
 | Status | When |
@@ -184,6 +225,7 @@ A test fails when the committed file no longer matches the code.
 | Path | Purpose |
 | --- | --- |
 | `index.html` | The Trends page: term search, chosen terms, options, chart, notes, and table. |
+| `breakdown.html` | The Breakdown page: one term, its breadcrumb, counting and measure options, the chart with a legend, notes, and a table of subterms. |
 | `examples/` | Settings to copy to `config.js`: `apiBase`, where the API is, for one server or two. |
 | `css/style.css` | Layout and colors. Light and dark colors are CSS variables; `--series-1` to `--series-8` are the line colors, in a fixed color-blind-safe order. |
 | `js/api.js` | `api.getStatus`, `api.searchTerms`, `api.publicationsPerYear`, `api.papersPerYear`: calls to the API at `config.js`'s `apiBase` (`/api/v1` if unset). |
@@ -191,11 +233,14 @@ A test fails when the committed file no longer matches the code.
 | `js/nav.js` | `nav`: the list of pages and the navigation bar, whose links carry the chosen terms to the next page. |
 | `js/term-picker.js` | `termPicker.create`: the search box with suggestions and the chosen terms as chips, for up to eight terms or exactly one. |
 | `js/charts/shared.js` | `chartParts`: the pieces every chart uses, such as the frame, year and value axes, the provisional band, labels at the right, and the tooltip. |
+| `js/charts/stacked.js` | `stackedChart.draw`: the stacked area chart of parts that add up to a whole, with a hover line and a tooltip that lists every part and the total. |
 | `js/charts/line.js` | `lineChart.draw`: the line chart of any yearly measure, with a hover line and tooltip, names at the line ends for up to four lines, dashed provisional years, and an optional gray reference line. |
 | `js/pages/trends.js` | The Trends page's behavior: up to eight terms, options, the measures, the notes, the table, and the address bar. |
+| `js/pages/breakdown.js` | The Breakdown page's behavior: one term, drilling down and back up, full or fractional counting, papers or shares, the notes, the table, and the address bar. |
 
 - **One HTML file per page**, listed in `js/nav.js`. Every page loads `d3`, `config.js`, `api.js`, `util.js`, and `nav.js` first, then the modules it uses, and its own `js/pages/<page>.js` last. A page is added to the navigation only once it exists; a test checks both.
 - **The navigation** sits beside the site name. Its links carry the chosen terms (`term=...`), so a term stays chosen when you switch pages; a page that shows one term uses the first.
+- **The Breakdown page** (`breakdown.html?term=D009371&counting=full&measure=share&major=1&from=2000&to=2020`) starts at Neoplasms when no term is given. Fractional counting is drawn as a stacked area that adds up to the term, with Unspecified in gray; full counting as lines, never stacked, with the term as a gray line. Show switches between papers and the share of the term's papers. A subterm with subterms of its own can be clicked, in the legend or the table, to break it down; the breadcrumb goes back up. Notes under the chart explain the counting, the overlap, Unspecified, and why a subterm can count fewer papers here than on Trends.
 - **Up to eight terms**, one color each. A term keeps its color until it is removed, so removing one never repaints the others.
 - **Four measures**, chosen with Show. **Papers** is the raw count. **% of all papers** divides by `indexed_papers` that year and **% of cancer papers** by `cancer_papers` (both from `papers-per-year`), so a term that only keeps pace with PubMed's growth shows a flat share. **Growth index** sets a base year to 100, with all indexed papers as a gray line on the same scale; the base year is the first year in the range when every term has papers, unless one is given. A note under the chart says how to read the measure.
 - **Major topic only** counts a paper only when the term is one of its main subjects, for the terms and for the totals behind the shares and the index alike. A note under the chart says so while it is on.

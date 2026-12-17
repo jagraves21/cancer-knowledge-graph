@@ -87,6 +87,12 @@ def test_api_paths_used_by_the_page_exist(client_for):
 
 	assert 'var DEFAULT_BASE = "/api/v1";' in script
 
-	for route in ("/status", "/pubmed/terms", "/pubmed/publications-per-year", "/pubmed/papers-per-year"):
+	for route in (
+		"/status",
+		"/pubmed/terms",
+		"/pubmed/publications-per-year",
+		"/pubmed/papers-per-year",
+		"/pubmed/subterm-counts",
+	):
 		assert f'"{route}"' in script
 		assert "/api/v1" + route in paths
