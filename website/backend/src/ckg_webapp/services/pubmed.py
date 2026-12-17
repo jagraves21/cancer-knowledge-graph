@@ -7,6 +7,11 @@ Both stores are attached to one DuckDB connection (``ckg_webapp.stores``):
 "Narrower terms" follows PubMed's own MeSH explosion: a term counts every
 paper indexed with it or with any descriptor below any of its tree
 numbers (Lung Neoplasms sits in C04 and C08, and both branches count).
+
+"Major topic only" counts a paper only when the heading that matches is
+marked as a major topic of the paper (``article_mesh.major``), as
+PubMed's ``[majr]`` search does, so a paper that mentions a cancer only
+in passing is left out.
 """
 
 from dataclasses import dataclass
@@ -47,6 +52,7 @@ class YearCounts:
 	start_year: int | None
 	end_year: int | None
 	include_narrower: bool
+	major_only: bool
 	series: list[TermSeries]
 
 
@@ -101,8 +107,11 @@ def search_terms(cursor, query, limit):
 	return [Term(ui=ui, name=name, tree_numbers=list(trees or []), papers=papers) for ui, name, trees, papers in rows]
 
 
-def publications_per_year(cursor, uis, *, include_narrower=True, start_year=None, end_year=None):
+def publications_per_year(cursor, uis, *, include_narrower=True, major_only=False, start_year=None, end_year=None):
 	"""Papers per year for each MeSH descriptor in ``uis``.
+
+	With ``major_only`` a paper counts only when the matching heading is
+	one of its major topics.
 
 	Every year from ``start_year`` to ``end_year`` gets a count, zeros
 	included. Without them the range is the first to the last year any
@@ -152,11 +161,12 @@ def publications_per_year(cursor, uis, *, include_narrower=True, start_year=None
 		JOIN pubmed.article_mesh AS a ON a.ui = e.narrower
 		JOIN pubmed.articles AS p ON p.pmid = a.pmid
 		WHERE p.year IS NOT NULL
+			AND (NOT $major_only OR a.major)
 			AND ($start::INTEGER IS NULL OR p.year >= $start)
 			AND ($end::INTEGER IS NULL OR p.year <= $end)
 		GROUP BY e.term, p.year
 		""",
-		{"uis": uis, "start": start_year, "end": end_year},
+		{"uis": uis, "major_only": major_only, "start": start_year, "end": end_year},
 	).fetchall()
 
 	by_term = {ui: {} for ui in uis}
@@ -187,6 +197,7 @@ def publications_per_year(cursor, uis, *, include_narrower=True, start_year=None
 		start_year=first,
 		end_year=last,
 		include_narrower=include_narrower,
+		major_only=major_only,
 		series=series,
 	)
 
@@ -203,12 +214,18 @@ class YearTotals:
 class PapersPerYear:
 	start_year: int | None
 	end_year: int | None
+	major_only: bool
 	provisional_from: int | None
 	counts: list[YearTotals]
 
 
-def yearly_totals(cursor):
+def yearly_totals(cursor, *, major_only=False):
 	"""Every year's totals over the whole database, oldest first.
+
+	With ``major_only`` the indexed and cancer papers count only major
+	topics, to match a term counted the same way: ``indexed_papers`` are
+	papers with at least one major topic, and ``cancer_papers`` those with
+	a major cancer topic. ``papers`` is the same either way.
 
 	- ``papers``: every paper with that year.
 	- ``indexed_papers``: those indexed with at least one MeSH descriptor.
@@ -236,11 +253,13 @@ def yearly_totals(cursor):
 		),
 		indexed AS (
 			SELECT DISTINCT pmid FROM pubmed.article_mesh
+			WHERE NOT $major_only OR major
 		),
 		cancer AS (
 			SELECT DISTINCT a.pmid
 			FROM pubmed.article_mesh AS a
 			JOIN cancer_descriptors USING (ui)
+			WHERE NOT $major_only OR a.major
 		)
 		SELECT p.year, count(*) AS papers, count(i.pmid) AS indexed_papers, count(c.pmid) AS cancer_papers
 		FROM pubmed.articles AS p
@@ -250,19 +269,20 @@ def yearly_totals(cursor):
 		GROUP BY p.year
 		ORDER BY p.year
 		""",
-		{"root": CANCER_TREE},
+		{"root": CANCER_TREE, "major_only": major_only},
 	).fetchall()
 
 	return [YearTotals(*row) for row in rows]
 
 
-def papers_per_year(totals, *, start_year=None, end_year=None):
+def papers_per_year(totals, *, major_only=False, start_year=None, end_year=None):
 	"""``totals`` (from ``yearly_totals``) for the years asked for.
 
 	Every year from ``start_year`` to ``end_year`` gets an entry, zeros
 	included. Without them the range is the first to the last year in the
 	database. ``provisional_from`` is the first of the newest
 	``PROVISIONAL_YEARS`` years in the database, whatever range is asked.
+	``major_only`` says how ``totals`` were counted, and is passed through.
 
 	Raises:
 		InvalidRequestError: ``start_year`` is after ``end_year``.
@@ -271,7 +291,9 @@ def papers_per_year(totals, *, start_year=None, end_year=None):
 		raise InvalidRequestError(f"start_year ({start_year}) is after end_year ({end_year})")
 
 	if not totals:
-		return PapersPerYear(start_year=start_year, end_year=end_year, provisional_from=None, counts=[])
+		return PapersPerYear(
+			start_year=start_year, end_year=end_year, major_only=major_only, provisional_from=None, counts=[]
+		)
 
 	by_year = {item.year: item for item in totals}
 	newest = totals[-1].year
@@ -282,11 +304,18 @@ def papers_per_year(totals, *, start_year=None, end_year=None):
 
 	if first > last:
 		# Only one end was given, and it lies beyond the data: nothing to count.
-		return PapersPerYear(start_year=start_year, end_year=end_year, provisional_from=provisional_from, counts=[])
+		return PapersPerYear(
+			start_year=start_year,
+			end_year=end_year,
+			major_only=major_only,
+			provisional_from=provisional_from,
+			counts=[],
+		)
 
 	return PapersPerYear(
 		start_year=first,
 		end_year=last,
+		major_only=major_only,
 		provisional_from=provisional_from,
 		counts=[by_year.get(year, YearTotals(year, 0, 0, 0)) for year in range(first, last + 1)],
 	)

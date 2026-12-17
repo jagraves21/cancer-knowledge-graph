@@ -99,8 +99,9 @@ paths:
       summary: Count papers per year for MeSH terms
       description: Returns one series of yearly paper counts per term, in request order. With include_narrower
         (the default) a term also counts papers indexed with any descriptor below it in the MeSH tree,
-        as PubMed's own MeSH search does. Every year in the range gets a count, zeros included; without
-        start_year and end_year the range is the first to the last year any of the terms has a paper.
+        as PubMed's own MeSH search does. With major_only a paper counts only when the matching term is
+        one of its major topics. Every year in the range gets a count, zeros included; without start_year
+        and end_year the range is the first to the last year any of the terms has a paper.
       operationId: get_pubmed_publications_per_year
       parameters:
       - name: term
@@ -127,6 +128,15 @@ paths:
           default: true
           title: Include Narrower
         description: Also count papers indexed with narrower terms.
+      - name: major_only
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Count a paper only when the term (or a narrower one) is a major topic of it.
+          default: false
+          title: Major Only
+        description: Count a paper only when the term (or a narrower one) is a major topic of it.
       - name: start_year
         in: query
         required: false
@@ -185,9 +195,21 @@ paths:
         indexed with a cancer term (under C04 Neoplasms) or a narrower one. These are the denominators
         for a term's share of all papers and of cancer papers. Every year in the range gets an entry,
         zeros included; without start_year and end_year the range is the first to the last year in the
-        database. provisional_from marks the newest years, which are still being indexed.
+        database. provisional_from marks the newest years, which are still being indexed. With major_only,
+        indexed and cancer papers count major topics only.
       operationId: get_pubmed_papers_per_year
       parameters:
+      - name: major_only
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Count indexed and cancer papers by major topics only, to match terms counted with
+            major_only.
+          default: false
+          title: Major Only
+        description: Count indexed and cancer papers by major topics only, to match terms counted with
+          major_only.
       - name: start_year
         in: query
         required: false
@@ -272,6 +294,12 @@ components:
           description: Last year counted; null when the database has no papers with a year.
           examples:
           - 2026
+        major_only:
+          type: boolean
+          title: Major Only
+          description: Whether indexed_papers and cancer_papers count major topics only.
+          examples:
+          - false
         provisional_from:
           anyOf:
           - type: integer
@@ -291,6 +319,7 @@ components:
       required:
       - start_year
       - end_year
+      - major_only
       - provisional_from
       - counts
       title: PapersPerYearResponse
@@ -318,6 +347,12 @@ components:
           description: Whether papers indexed with narrower terms were counted.
           examples:
           - true
+        major_only:
+          type: boolean
+          title: Major Only
+          description: Whether only papers with the term as a major topic were counted.
+          examples:
+          - false
         series:
           items:
             $ref: '#/components/schemas/TermSeriesModel'
@@ -329,6 +364,7 @@ components:
       - start_year
       - end_year
       - include_narrower
+      - major_only
       - series
       title: PublicationsPerYearResponse
     SearchTermsResponse:
