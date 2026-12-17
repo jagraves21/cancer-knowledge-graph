@@ -47,8 +47,12 @@ class InputFile:
 		return self.location.startswith(("http://", "https://"))
 
 
-def local_inputs(root):
+def local_inputs(root, *, limit=None):
 	"""Return the inputs recorded in ``root/manifest.json``, oldest first.
+
+	``limit`` keeps only the lowest-numbered ``limit`` data files of each
+	of ``baseline/`` and ``updatefiles/``, as ``fetch.py --limit`` does;
+	E-utilities pulls in ``recent/`` are always kept.
 
 	Raises:
 		BuildInputError: If there is no manifest, a recorded file is
@@ -82,21 +86,27 @@ def local_inputs(root):
 			key=record.get("md5") or f"{path.stat().st_size}:{record['modified_utc']}",
 		))
 
-	return _checked(inputs)
+	return _checked(_limited(inputs, limit))
 
 
-def remote_inputs(client):
+def remote_inputs(client, *, limit=None):
 	"""Return the bulk files listed by ``client`` (a ``BulkClient``), oldest first.
 
 	E-utilities pulls only exist locally, so ``recent/`` is not read.
+	``limit`` keeps only the lowest-numbered ``limit`` files of each
+	directory, as ``fetch.py --limit`` does.
 	"""
+	_check_limit(limit)
+
 	if not isinstance(client, BulkClient):
 		raise TypeError("client must be a BulkClient")
 
 	inputs = []
 
 	for directory in DIRECTORIES:
-		for file in client.list_files(directory):
+		files = client.list_files(directory)
+
+		for file in files if limit is None else files[:limit]:
 			if file.modified_utc is None:
 				raise BuildInputError(f"{file.path} has no time on its index page")
 
@@ -108,6 +118,29 @@ def remote_inputs(client):
 			))
 
 	return _checked(inputs)
+
+
+def _check_limit(limit):
+	if limit is not None and limit < 1:
+		raise ValueError(f"limit must be at least 1, got {limit}")
+
+
+def _limited(inputs, limit):
+	"""Keep the lowest-numbered ``limit`` data files of each bulk directory."""
+	_check_limit(limit)
+
+	if limit is None:
+		return inputs
+
+	kept = []
+
+	for directory in DIRECTORIES:
+		files = [item for item in inputs if item.name.startswith(f"{directory}/")]
+		kept.extend(sorted(files, key=lambda item: item.name)[:limit])
+
+	kept.extend(item for item in inputs if item.name.startswith(f"{RECENT}/"))
+
+	return kept
 
 
 def _is_input(name):

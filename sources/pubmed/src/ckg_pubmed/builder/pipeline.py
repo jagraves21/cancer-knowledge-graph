@@ -6,6 +6,9 @@ The output directory holds:
   every record of each input, as read.
 - ``articles.parquet``: one row per PMID from its newest input, with
   deleted PMIDs dropped. ``source_file`` says which input won.
+- ``article_mesh.parquet``: one row per article and MeSH descriptor
+  (``pmid``, ``ui``, ``major``), the ``mesh`` column of
+  ``articles.parquet`` unnested.
 - ``latest.parquet``: the index behind it, PMID to the input and
   record position that won.
 - ``rdf/{stem}.nt.gz``: triples for the articles whose newest record is
@@ -28,6 +31,7 @@ from pathlib import Path
 from ckg_utils.io import write_text_atomic
 from ckg_utils.progress import Progress
 
+from ..sample import keep_pmid
 from .files import write_parts, write_rdf
 
 
@@ -36,6 +40,7 @@ MAPPING_VERSION = 1
 
 STATE_NAME = "build.json"
 ARTICLES_NAME = "articles.parquet"
+ARTICLE_MESH_NAME = "article_mesh.parquet"
 LATEST_NAME = "latest.parquet"
 PARTS = "parts"
 RDF = "rdf"
@@ -54,7 +59,7 @@ class BuildResult:
 	rdf_articles: int
 
 
-def build(inputs, out, *, sample=None, mesh_filter=None, workers=1, progress=None):
+def build(inputs, out, *, sample=None, rate=None, salt="", mesh_filter=None, workers=1, progress=None):
 	"""Build ``out`` from ``inputs`` (``InputFile`` objects, oldest first).
 
 	``build.json`` gets a ``summary`` of the result, so the files can be
@@ -68,6 +73,12 @@ def build(inputs, out, *, sample=None, mesh_filter=None, workers=1, progress=Non
 		sample: The fetch's sample settings, ``{"rate": ..., "salt": ...}``
 			(``Manifest.sample``), or ``None`` for a full copy. Recorded in
 			the summary so readers can label sample counts as such.
+		rate: Keep only the PMIDs that ``fetch.py`` would keep at this
+			rate (0 to 1) and ``salt``, as each file is read. ``None``
+			keeps every record. When given, ``{"rate": rate, "salt": salt}``
+			is recorded as the sample instead of ``sample``. Changing
+			either one makes the next run read every file again.
+		salt: The salt for ``rate``.
 		mesh_filter: MeSH UIs (from ``load_mesh_filter``); only articles
 			with one of them as a descriptor go into the RDF. ``None``
 			puts every article in.
@@ -79,6 +90,11 @@ def build(inputs, out, *, sample=None, mesh_filter=None, workers=1, progress=Non
 	"""
 	out = Path(out)
 	progress = progress or Progress()
+
+	if rate is not None:
+		keep_pmid(0, rate, salt)  # raises ValueError for a rate outside 0 to 1
+		sample = {"rate": rate, "salt": salt}
+
 	state = _load_state(out)
 
 	(out / PARTS).mkdir(parents=True, exist_ok=True)
@@ -88,20 +104,23 @@ def build(inputs, out, *, sample=None, mesh_filter=None, workers=1, progress=Non
 	_remove_stale(out, state, by_stem)
 
 	# Pass 1: read every input that changed into Parquet parts.
+	def part_key(item):
+		return item.key if rate is None else f"{item.key}|rate={rate!r}|salt={salt!r}"
+
 	todo = [
 		item for item in inputs
-		if state["parts"].get(item.stem) != item.key
+		if state["parts"].get(item.stem) != part_key(item)
 		or not _articles_part(out, item).is_file()
 		or not _deleted_part(out, item).is_file()
 	]
 
 	def parsed(item, _result):
-		state["parts"][item.stem] = item.key
+		state["parts"][item.stem] = part_key(item)
 		_save_state(out, state)
 
 	_run(
 		write_parts,
-		[(item, (item, _articles_part(out, item), _deleted_part(out, item))) for item in todo],
+		[(item, (item, _articles_part(out, item), _deleted_part(out, item), rate, salt)) for item in todo],
 		workers,
 		progress,
 		"Reading",
@@ -211,7 +230,7 @@ def _run(function, jobs, workers, progress, name, done):
 
 
 def _consolidate(out, inputs):
-	"""Write ``articles.parquet`` and ``latest.parquet``; return the number of articles."""
+	"""Write ``articles.parquet``, ``article_mesh.parquet``, and ``latest.parquet``; return the number of articles."""
 	import duckdb
 
 	if not inputs:
@@ -253,6 +272,15 @@ def _consolidate(out, inputs):
 			""",
 			out / ARTICLES_NAME,
 			{"articles": articles},
+		)
+		_copy(
+			connection,
+			f"""
+			SELECT pmid, m.ui AS ui, m.major AS major
+			FROM (SELECT pmid, unnest(mesh) AS m FROM read_parquet('{_sql_path(out / ARTICLES_NAME)}'))
+			ORDER BY pmid, ui
+			""",
+			out / ARTICLE_MESH_NAME,
 		)
 		_copy(
 			connection,

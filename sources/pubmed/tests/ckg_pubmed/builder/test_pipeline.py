@@ -12,6 +12,7 @@ from ckg_utils.mirror import MirrorServer
 
 from ckg_pubmed.builder import MAPPING_VERSION, BuildInputError, build, local_inputs, remote_inputs
 from ckg_pubmed.download import BulkClient, Manifest
+from ckg_pubmed.sample import keep_pmid
 
 from ..download.recording_progress import RecordingProgress
 from .conftest import FIXTURES, REVISED_TITLE, revised_modern, write_file
@@ -251,3 +252,82 @@ def test_script_records_the_fetch_sample(pubmed_dir, tmp_path):
 	)
 
 	assert summary(out)["sample"] == {"rate": 0.25, "salt": "salt"}
+
+
+def test_article_mesh_unnests_the_mesh_column(pubmed_dir, tmp_path):
+	out = tmp_path / "out"
+	build(local_inputs(pubmed_dir), out)
+
+	with duckdb.connect() as connection:
+		expected = connection.execute(
+			f"SELECT pmid, m.ui, m.major FROM (SELECT pmid, unnest(mesh) AS m FROM read_parquet('{out / 'articles.parquet'}')) ORDER BY pmid, m.ui"
+		).fetchall()
+		actual = connection.execute(f"SELECT pmid, ui, major FROM read_parquet('{out / 'article_mesh.parquet'}')").fetchall()
+		columns = connection.execute(f"DESCRIBE SELECT * FROM read_parquet('{out / 'article_mesh.parquet'}')").fetchall()
+
+	assert actual == expected
+	assert len(actual) > len({row[0] for row in actual})
+	assert [(name, kind) for name, kind, *_ in columns] == [("pmid", "BIGINT"), ("ui", "VARCHAR"), ("major", "BOOLEAN")]
+
+
+def test_rate_keeps_the_fetch_sample(pubmed_dir, tmp_path):
+	build(local_inputs(pubmed_dir), tmp_path / "full")
+	full = articles(tmp_path / "full")
+	out = tmp_path / "half"
+	result = build(local_inputs(pubmed_dir), out, rate=0.5, salt="s")
+
+	expected = {pmid for pmid in full if keep_pmid(pmid, 0.5, "s")}
+
+	assert 0 < len(expected) < len(full)
+	assert set(articles(out)) == expected
+	assert result.articles == len(expected)
+	assert summary(out)["sample"] == {"rate": 0.5, "salt": "s"}
+	assert sorted(titles(out)) == sorted(str(pmid) for pmid in expected)
+
+
+def test_changing_the_rate_reads_every_file_again(pubmed_dir, tmp_path):
+	out = tmp_path / "out"
+	build(local_inputs(pubmed_dir), out, rate=0.5)
+
+	assert build(local_inputs(pubmed_dir), out, rate=0.5).parsed == 0
+	assert build(local_inputs(pubmed_dir), out, rate=0.5, salt="other").parsed == 3
+	assert build(local_inputs(pubmed_dir), out).parsed == 3
+
+
+def test_rate_out_of_range(pubmed_dir, tmp_path):
+	with pytest.raises(ValueError):
+		build(local_inputs(pubmed_dir), tmp_path / "out", rate=1.5)
+
+
+def test_limit_keeps_the_lowest_numbered_files(pubmed_dir):
+	names = [item.name for item in local_inputs(pubmed_dir, limit=1)]
+
+	assert names == ["baseline/pubmed26n0001.xml.gz", "updatefiles/pubmed26n0003.xml.gz"]
+
+	with MirrorServer(pubmed_dir) as server:
+		remote = remote_inputs(BulkClient(server.url, HTTPTransport(min_request_interval=0, timeout=5)), limit=1)
+
+	assert [item.name for item in remote] == names
+
+	with pytest.raises(ValueError):
+		local_inputs(pubmed_dir, limit=0)
+
+
+def test_script_takes_limit_and_rate(pubmed_dir, tmp_path):
+	out = tmp_path / "out"
+
+	subprocess.run(
+		[
+			sys.executable, str(SCRIPT), "--in", str(pubmed_dir), "--out", str(out),
+			"--limit", "1", "--rate", "0.5", "--salt", "s", "--workers", "1", "--no-progress",
+		],
+		check=True,
+		capture_output=True,
+	)
+
+	assert summary(out)["sample"] == {"rate": 0.5, "salt": "s"}
+	assert sorted(path.name for path in (out / "parts").glob("*.articles.parquet")) == [
+		"pubmed26n0001.articles.parquet",
+		"pubmed26n0003.articles.parquet",
+	]
+
