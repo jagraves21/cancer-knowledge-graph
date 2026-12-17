@@ -29,6 +29,8 @@ Every package in `sources/` provides the same four things for its data source:
 cancer-knowledge-graph/
 ├── README.md
 ├── LICENSE
+├── docs/                 # documentation
+│   └── local-setup/       # guides: build the databases and run the website locally
 ├── pyproject.toml         # uv workspace root: members, dev tools, pytest, and ruff config
 ├── uv.lock
 ├── libs/                  # shared, source-agnostic code
@@ -63,20 +65,13 @@ flowchart LR
 - **The website** gets all its data from the backend API. It knows nothing about the data sources or how the data is stored.
 - **The backend API** reads databases and files. It knows how to query them, but nothing about the packages in `sources/`: it never imports them, and it never downloads or builds data.
 - **The source packages** prepare the data. Their scripts write it out as files, such as Parquet and RDF, which are then loaded into databases the API can reach.
-- **The config** (`website/backend/webapp.toml`) tells the API where each database or file lives. Pointing the API at new data is a config change, not a code change.
+- **The config** (a TOML file, such as `website/backend/examples/build2026-quick.toml`) tells the API where each database or file lives. Pointing the API at new data is a config change, not a code change.
 
 ## Running the Website
 
-TBD.
-
-## Development
-
-### Requirements
-
-- Code written in **Python 3.12** or later.
-- **[uv](https://docs.astral.sh/uv/)** for installing packages and running tests and scripts.
-
 ### Setup
+
+You need **Python 3.12** or later and **[uv](https://docs.astral.sh/uv/)**. Clone the repository and install it:
 
 ```bash
 git clone https://github.com/jagraves21/cancer-knowledge-graph.git
@@ -85,6 +80,22 @@ uv sync --all-packages
 ```
 
 `uv sync --all-packages` creates `.venv/` with every package in this repository, installed in editable mode, plus the development tools (pytest and ruff). Run any script or Python file through it with `uv run`, for example `uv run sources/pubmed/scripts/fetch.py --help`.
+
+### Building the Data and Starting the Website
+
+The guides in [`docs/local-setup/`](docs/local-setup/) build every database on your machine and then start the website. [The overview](docs/local-setup/README.md) explains how the steps depend on each other. In order:
+
+1. [Setting Up MeSH](docs/local-setup/mesh.md): the MeSH database and the cancer filter file.
+2. [Setting Up PubMed](docs/local-setup/pubmed.md): the PubMed database and the RDF in Jena and Fuseki, as a quick build or a 10% sample.
+3. [Running the Website](docs/local-setup/website.md): the API and the website, on one server or two.
+
+## Development
+
+### Requirements
+
+- Code written in **Python 3.12** or later.
+- **[uv](https://docs.astral.sh/uv/)** for installing packages and running tests and scripts.
+- The repository set up as in [Setup](#setup).
 
 ### Tests and Linting
 
