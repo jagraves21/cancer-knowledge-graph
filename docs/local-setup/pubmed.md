@@ -7,7 +7,7 @@ The project uses PubMed for two things:
 - **A DuckDB file** of every paper's year, journal, and MeSH descriptors. The webapp uses it to count papers per term and per year.
 - **A graph database** of the cancer papers as RDF, loaded into [Apache Jena](https://jena.apache.org/) and served by [Fuseki](https://jena.apache.org/documentation/fuseki2/) as a SPARQL endpoint.
 
-Do [Setting Up MeSH](mesh.md) first: the build uses its `data/mesh/build2026/neoplasms.txt` to choose which papers go into the RDF.
+The Jena and Fuseki steps need the [dependencies](README.md#dependencies) installed. Do [Setting Up MeSH](mesh.md) first: the build uses its `data/mesh/build2026/neoplasms.txt` to choose which papers go into the RDF.
 
 There are two ways through this guide:
 
@@ -36,10 +36,6 @@ The build directory holds:
 | `rdf/*.nt.gz` | Input File | The cancer papers as gzipped N-Triples |
 | `parts/` | Input File | Every record as read, so a rerun skips unchanged files |
 | `build.json` | Build | What each part was made from, and a `summary` that becomes `database_info` |
-
-## Installing Jena and Fuseki
-
-The Jena steps need Java 11 or later and [Apache Jena and Fuseki 4.10.0](https://archive.apache.org/dist/jena/binaries/) (`apache-jena-4.10.0` and `apache-jena-fuseki-4.10.0`), with their `bin/` directory and the Fuseki directory on your `PATH`, so that `tdb2.tdbloader` and `fuseki-server` run. Jena 5 needs Java 17.
 
 ## A Quick Build
 
@@ -160,7 +156,7 @@ uv run sources/pubmed/scripts/build.py --in data/pubmed/raw2026-10 --out data/pu
 ## Troubleshooting
 
 - **`build.py` says the inputs mix baseline years.** A directory holds one baseline year. When NLM publishes the next year's baseline (`pubmed27n…`), download it into a new directory, such as `raw2027-10`, and build MeSH for the same year.
-- **`tdb2.tdbloader` or `fuseki-server` is not found.** Put Jena's `bin/` directory and the Fuseki directory on your `PATH`, and check `java -version`.
+- **`tdb2.tdbloader` or `fuseki-server` is not found.** Install the [dependencies](README.md#dependencies), put Jena's `bin/` directory and the Fuseki directory on your `PATH`, and check `java -version`.
 - **Every request to Fuseki gets `Error 404: Not Found`, and its log has no `Config` lines.** Fuseki looks for its web pages in a `webapp/` directory under the one it starts from before its own; a `webapp/` directory there, such as this repository's before it was renamed to `website/`, replaces them. Start Fuseki from a directory without one.
 - **Fuseki says the address is in use.** Another Fuseki is already running on port 3030; stop it, or add `--port 3031`.
 - **Fuseki has papers the build no longer has.** `tdb2/` was loaded on top of an older load; delete it and load it again.

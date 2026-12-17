@@ -16,8 +16,6 @@ Install everything here before starting the guides. Python packages come from `u
 | Apache Jena | 4.10.0 | Loading the RDF (`tdb2.tdbloader`), Step 2 | [archive.apache.org](https://archive.apache.org/dist/jena/binaries/) (`apache-jena-4.10.0`) |
 | Apache Jena Fuseki | 4.10.0 | Serving the RDF (`fuseki-server`), Step 2 | [archive.apache.org](https://archive.apache.org/dist/jena/binaries/) (`apache-jena-fuseki-4.10.0`) |
 
-Put Jena's `bin/` directory and the Fuseki directory on your `PATH`, so that `tdb2.tdbloader` and `fuseki-server` run; [Installing Jena and Fuseki](pubmed.md#installing-jena-and-fuseki) in the PubMed guide has the details. The website alone does not need Jena or Fuseki yet (see [below](#how-the-steps-depend-on-each-other)).
-
 ## The Steps
 
 | Step | Guide | What It Does | What It Makes |
