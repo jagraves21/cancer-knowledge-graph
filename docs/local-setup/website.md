@@ -25,55 +25,45 @@ The website does not use Fuseki yet, so it does not need to be running.
 
 ## Configuring the API
 
-Copy the example config:
+The API's config file says where each database is. [`website/backend/examples/`](../../website/backend/examples/) has one for each PubMed build in [Setting Up PubMed](pubmed.md), so there is nothing to edit:
 
-```bash
-cp website/backend/webapp.example.toml website/backend/webapp.toml
-```
+| Config | PubMed | MeSH |
+|---|---|---|
+| `build2026-quick.toml` | `data/pubmed/build2026-quick/pubmed.duckdb` | `data/mesh/build2026/mesh.duckdb` |
+| `build2026-10.toml` | `data/pubmed/build2026-10/pubmed.duckdb` | `data/mesh/build2026/mesh.duckdb` |
 
-`webapp.toml` has one `[stores.<name>]` table per database. The example points at the quick PubMed build:
+The commands below use `build2026-quick.toml`. If you built the 10% sample, use `build2026-10.toml` instead. Paths in them are relative to the directory the server starts in, which is the repository root here.
 
-```toml
-[stores.pubmed]
-kind = "duckdb"
-path = "data/pubmed/build2026-quick/pubmed.duckdb"
-
-[stores.mesh]
-kind = "duckdb"
-path = "data/mesh/build2026/mesh.duckdb"
-```
-
-If you built the 10% sample, change the PubMed `path` to `data/pubmed/build2026-10/pubmed.duckdb`. Paths are relative to the directory the server starts in, which is the repository root here. `webapp.toml` is ignored by git, so your paths stay on your machine.
+If you put your files somewhere else, copy one to `website/backend/webapp.toml`, edit the paths there, and pass `--config website/backend/webapp.toml`. `webapp.toml` is ignored by git, so your paths stay on your machine.
 
 The API opens each database read-only. A file that is missing or cannot be opened does not stop the server: [`/api/v1/status`](#checking-it-works) says which store is down, and the server's log says why.
 
 ## Configuring the Frontend
 
-Copy the example config:
+The frontend reads `website/frontend/config.js`, which sets one value, `apiBase`, the address of the API. [`website/frontend/examples/`](../../website/frontend/examples/) has one for each way of running the website, so you copy one and never edit it:
 
-```bash
-cp website/frontend/config.example.js website/frontend/config.js
-```
+| Config | `apiBase` | For |
+|---|---|---|
+| `one-server.js` | `/api/v1` | [Example 1](#example-1-one-server): the API on the same server that served the page |
+| `two-servers.js` | `http://127.0.0.1:8080/api/v1` | [Example 2](#example-2-two-servers): the API on its own server, on port 8080 |
 
-`config.js` sets one value, `apiBase`, the address of the API:
-
-```js
-window.CKG_CONFIG = {
-	apiBase: "/api/v1",
-};
-```
-
-`/api/v1` means the API on the same server that served the page, which is what Example 1 needs. Example 2 changes it. `config.js` is ignored by git too.
+`config.js` is ignored by git.
 
 ## Example 1: One Server
+
+Use the one-server frontend config:
+
+```bash
+cp website/frontend/examples/one-server.js website/frontend/config.js
+```
 
 Start the API and the frontend together:
 
 ```bash
-uv run website/backend/scripts/serve.py --config website/backend/webapp.toml --frontend website/frontend
+uv run website/backend/scripts/serve.py --config website/backend/examples/build2026-quick.toml --frontend website/frontend
 ```
 
-Open <http://127.0.0.1:8080/>. Uvicorn answers `/api/v1/...` from the API and every other path from `website/frontend/`, so the page and the API share one address and `apiBase` stays `/api/v1`. The API documentation is at <http://127.0.0.1:8080/docs>.
+Open <http://127.0.0.1:8080/>. Uvicorn answers `/api/v1/...` from the API and every other path from `website/frontend/`, so the page and the API share one address. The API documentation is at <http://127.0.0.1:8080/docs>.
 
 Press Ctrl+C to stop the server. `--port` picks another port, and `--host 0.0.0.0` lets other machines on your network connect.
 
@@ -81,20 +71,19 @@ Press Ctrl+C to stop the server. `--port` picks another port, and `--host 0.0.0.
 
 Here the API runs on port 8080 and the frontend on port 8000. The browser loads the page from one and calls the other, which changes two things:
 
-- **The frontend** needs the API's full address. Edit `website/frontend/config.js`:
-
-  ```js
-  window.CKG_CONFIG = {
-  	apiBase: "http://127.0.0.1:8080/api/v1",
-  };
-  ```
-
+- **The frontend** needs the API's full address, which is what `two-servers.js` gives it.
 - **The API** has to allow calls from a page on another address. Browsers block them otherwise (this is [CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS)). `--cors-origins` lists the addresses that may call it, which is the frontend's address with no trailing slash.
+
+Use the two-server frontend config:
+
+```bash
+cp website/frontend/examples/two-servers.js website/frontend/config.js
+```
 
 In one terminal, start the API without `--frontend`:
 
 ```bash
-uv run website/backend/scripts/serve.py --config website/backend/webapp.toml --port 8080 --cors-origins http://127.0.0.1:8000
+uv run website/backend/scripts/serve.py --config website/backend/examples/build2026-quick.toml --port 8080 --cors-origins http://127.0.0.1:8000
 ```
 
 In a second terminal, serve the frontend:
@@ -105,7 +94,7 @@ uv run python -m http.server 8000 --bind 127.0.0.1 --directory website/frontend
 
 Open <http://127.0.0.1:8000/>. The page comes from Python's server, and its data comes from Uvicorn on port 8080. The page's API documentation link follows `apiBase`, so it goes to <http://127.0.0.1:8080/docs>.
 
-Press Ctrl+C in each terminal to stop the servers. To go back to Example 1, set `apiBase` to `/api/v1` again.
+Press Ctrl+C in each terminal to stop the servers. To go back to Example 1, copy `one-server.js` to `config.js` again.
 
 ## Checking It Works
 
@@ -127,32 +116,29 @@ Then, on the page, type `lung` in the search box, pick **Lung Neoplasms**, and a
 
 ## Troubleshooting
 
-- **The page says the server is missing data.** A store is down. The API's terminal logs why when it starts, usually `no file at ...`: check the `path` in `webapp.toml` and that you started the server from the repository root.
+- **The page says the server is missing data.** A store is down. The API's terminal logs why when it starts, usually `no file at ...`: check that the build you named in `--config` exists, and that you started the server from the repository root.
 - **The page loads but shows no data, and the browser console mentions CORS (Example 2).** The page's address must match `--cors-origins` exactly. `http://localhost:8000` and `http://127.0.0.1:8000` are different addresses to a browser, so open the one you listed, or list both: `--cors-origins http://127.0.0.1:8000 http://localhost:8000`.
 - **The page shows a network error (Example 2).** The API is not running, or `apiBase` in `config.js` has the wrong port. Opening `apiBase` plus `/status` in the browser should show the status JSON.
-- **The page still calls the old address after editing `config.js`.** The browser cached the old file. Reload with Shift held down.
-- **The browser console shows a 404 for `config.js`.** It was not copied from `config.example.js`. The page still works on one server, because `apiBase` defaults to `/api/v1`, but Example 2 needs the file.
-- **`address already in use`.** Another program has the port. Stop it, or pick another port: `--port` for the API, the number after `http.server` for the frontend. Change `apiBase` and `--cors-origins` to match.
+- **The page still calls the old address after changing `config.js`.** The browser cached the old file. Reload with Shift held down.
+- **The browser console shows a 404 for `config.js`.** It was not copied from `examples/`. The page still works on one server, because `apiBase` defaults to `/api/v1`, but Example 2 needs the file.
+- **`address already in use`.** Another program has the port. Stop it, or pick another port: `--port` for the API, the number after `http.server` for the frontend. Change `--cors-origins` to match, and since `two-servers.js` names port 8080, copy it to `config.js` and edit the copy if the API moves.
 
 ## Summary
 
-Every step above, from the repository root. Copy the configs once:
+Every step above, from the repository root. For the 10% sample, use `build2026-10.toml` in place of `build2026-quick.toml`.
+
+Example 1, one server, then open <http://127.0.0.1:8080/>:
 
 ```bash
-cp website/backend/webapp.example.toml website/backend/webapp.toml
-cp website/frontend/config.example.js website/frontend/config.js
+cp website/frontend/examples/one-server.js website/frontend/config.js
+uv run website/backend/scripts/serve.py --config website/backend/examples/build2026-quick.toml --frontend website/frontend
 ```
 
-Example 1, one server, with `apiBase: "/api/v1"` in `config.js`, then open <http://127.0.0.1:8080/>:
+Example 2, two servers, with the last two commands each in its own terminal, then open <http://127.0.0.1:8000/>:
 
 ```bash
-uv run website/backend/scripts/serve.py --config website/backend/webapp.toml --frontend website/frontend
-```
-
-Example 2, two servers, with `apiBase: "http://127.0.0.1:8080/api/v1"` in `config.js`, each command in its own terminal, then open <http://127.0.0.1:8000/>:
-
-```bash
-uv run website/backend/scripts/serve.py --config website/backend/webapp.toml --port 8080 --cors-origins http://127.0.0.1:8000
+cp website/frontend/examples/two-servers.js website/frontend/config.js
+uv run website/backend/scripts/serve.py --config website/backend/examples/build2026-quick.toml --port 8080 --cors-origins http://127.0.0.1:8000
 uv run python -m http.server 8000 --bind 127.0.0.1 --directory website/frontend
 ```
 

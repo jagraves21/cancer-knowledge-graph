@@ -40,8 +40,9 @@ cancer-knowledge-graph/
 │   └── mesh/              # MeSH: descriptor downloads, tree expansion, builds
 ├── website/               # the API and the website
 │   ├── backend/           # ckg_webapp: the FastAPI app (API routes, services, data stores)
-│   │   └── webapp.example.toml
+│   │   └── examples/      # webapp configs for the builds in docs/local-setup/
 │   └── frontend/          # the website: plain HTML, CSS, and JavaScript
+│       └── examples/      # website configs for one server or two
 └── data/                  # git-ignored; downloads and prepared data
 ```
 

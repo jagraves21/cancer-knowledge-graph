@@ -20,7 +20,7 @@ This guide takes you from nothing to both files. Do it before [Setting Up PubMed
 | `data/mesh/build2026/neoplasms.txt` | Descriptor UIs Under C04 Neoplasms | PubMed's `build.py --mesh-filter` |
 | `data/mesh/build2026/mesh.duckdb` | The `descriptors`, `tree_numbers`, and `database_info` Tables | The webapp's `[stores.mesh]` |
 
-Every command runs from the repository root. `data/` is git-ignored, and every script takes its paths as arguments, so you can put the files anywhere; these are the paths the other guides and `webapp.example.toml` expect.
+Every command runs from the repository root. `data/` is git-ignored, and every script takes its paths as arguments, so you can put the files anywhere; these are the paths the other guides and the webapp's example configs expect.
 
 ## 1. Download the Descriptor File
 

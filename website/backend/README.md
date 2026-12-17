@@ -16,9 +16,8 @@ flowchart LR
 [`docs/local-setup/`](../../docs/local-setup/) covers building the databases and running the website, on one server or on two. In short, from the repository root:
 
 ```bash
-cp website/backend/webapp.example.toml website/backend/webapp.toml
-cp website/frontend/config.example.js website/frontend/config.js
-uv run website/backend/scripts/serve.py --config website/backend/webapp.toml --frontend website/frontend
+cp website/frontend/examples/one-server.js website/frontend/config.js
+uv run website/backend/scripts/serve.py --config website/backend/examples/build2026-quick.toml --frontend website/frontend
 ```
 
 Then open <http://127.0.0.1:8080/>. The interactive API documentation is at `/docs`, and the machine-readable schema at `/openapi.json`.
@@ -33,7 +32,7 @@ Then open <http://127.0.0.1:8080/>. The interactive API documentation is at `/do
 
 ## Config
 
-`webapp.toml` (git-ignored; start from `webapp.example.toml`) has one `[stores.<name>]` table per data store:
+A config file has one `[stores.<name>]` table per data store. `examples/` has one for each build in [`docs/local-setup/`](../../docs/local-setup/), ready to use as they are: `build2026-quick.toml` and `build2026-10.toml`. For other paths, copy one to `webapp.toml` (git-ignored) and edit it there.
 
 ```toml
 [stores.pubmed]
@@ -146,12 +145,12 @@ A test fails when the committed file no longer matches the code.
 
 ## Website
 
-`website/frontend/` is plain HTML, CSS and JavaScript with no build step, served at `/` by `--frontend` or by any static file server. `config.js` (git-ignored; start from `config.example.js`) says where the API is: `/api/v1` on the same server, or a full address such as `http://127.0.0.1:8080/api/v1` when the API runs elsewhere. Charts use [D3](https://d3js.org) 7.9.2, committed under `website/frontend/vendor/d3/` (see the README there), so the site works offline.
+`website/frontend/` is plain HTML, CSS and JavaScript with no build step, served at `/` by `--frontend` or by any static file server. `config.js` (git-ignored) says where the API is. Copy it from `examples/`: `one-server.js` for `/api/v1` on the same server, or `two-servers.js` for `http://127.0.0.1:8080/api/v1` when the API runs on its own server. Charts use [D3](https://d3js.org) 7.9.2, committed under `website/frontend/vendor/d3/` (see the README there), so the site works offline.
 
 | Path | Purpose |
 | --- | --- |
 | `index.html` | The PubMed page: term search, chosen terms, options, chart and table. |
-| `config.example.js` | The settings to copy to `config.js`: `apiBase`, where the API is. |
+| `examples/` | Settings to copy to `config.js`: `apiBase`, where the API is, for one server or two. |
 | `css/style.css` | Layout and colors. Light and dark colors are CSS variables; `--series-1` to `--series-8` are the line colors, in a fixed color-blind-safe order. |
 | `js/api.js` | `api.getStatus`, `api.searchTerms`, `api.publicationsPerYear`: calls to the API at `config.js`'s `apiBase` (`/api/v1` if unset). |
 | `js/chart.js` | `chart.draw`: the D3 line chart, with a hover line and tooltip, and names at the line ends for up to four terms. |
@@ -167,6 +166,7 @@ A test fails when the committed file no longer matches the code.
 | --- | --- |
 | `scripts/serve.py` | Command line options; loads the config and calls `main.run`. |
 | `scripts/export_openapi.py` | Writes `openapi.yaml` from the code. |
+| `examples/` | Config files for the builds in `docs/local-setup/`, ready to pass to `--config`. |
 | `openapi.yaml` | The API's OpenAPI document, generated; do not edit by hand. |
 | `src/ckg_webapp/main.py` | `create_app` (routers under `/api/v1`, the website at `/`, CORS, the `503` handler) and `run`. |
 | `src/ckg_webapp/config.py` | `load_settings`: the config file into `Settings`. |

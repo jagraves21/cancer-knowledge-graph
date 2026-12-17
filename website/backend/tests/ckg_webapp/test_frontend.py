@@ -35,10 +35,12 @@ def test_page_loads_its_config_before_the_api_script():
 	assert page.index('src="config.js"') < page.index('src="js/api.js"')
 
 
-def test_example_config_uses_the_api_on_the_same_server():
-	example = (FRONTEND / "config.example.js").read_text(encoding="utf-8")
+def test_example_configs_point_at_the_api():
+	one_server = (FRONTEND / "examples" / "one-server.js").read_text(encoding="utf-8")
+	two_servers = (FRONTEND / "examples" / "two-servers.js").read_text(encoding="utf-8")
 
-	assert 'apiBase: "/api/v1",' in example
+	assert 'apiBase: "/api/v1",' in one_server
+	assert 'apiBase: "http://127.0.0.1:8080/api/v1",' in two_servers
 
 
 def test_vendored_d3_is_7_9_2():
