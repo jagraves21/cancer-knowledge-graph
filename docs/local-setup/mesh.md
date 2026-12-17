@@ -34,7 +34,7 @@ This writes `data/mesh/raw/xmlmesh/desc2026.gz`. Running it again does nothing i
 - **File size.** `desc2026.gz` is about 17 MB. NLM sometimes lists a year's `.gz` before serving it, as with 2027 in December 2026; `fetch.py` then downloads the plain `.xml` (about 315 MB) and gzips it on the way to disk, so the local file is `desc{year}.gz` either way.
 - **Offline.** `uv run sources/mesh/scripts/serve.py --root data/mesh/raw` serves a downloaded copy at NLM's URL paths, and `fetch.py --base-url` can copy from it, for example onto another machine.
 
-If you use another year, replace `2026` in every path in this guide and in `webapp/webapp.toml`.
+If you use another year, replace `2026` in every path in this guide and in `website/backend/webapp.toml`.
 
 ## 2. Build the Parquet Files
 

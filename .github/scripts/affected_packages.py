@@ -10,6 +10,14 @@ affect none.
 Packages are discovered from the workspace members in the root
 pyproject.toml, so new packages are picked up without editing CI.
 
+A package can also claim files outside its directory whose changes
+should run its tests, such as a website it serves and tests:
+
+	[tool.ckg.ci]
+	also-tests = ["../frontend"]
+
+Paths are relative to the package's directory.
+
 Usage:
 	affected_packages.py --base <git-ref> [--head <git-ref>]
 	affected_packages.py --all
@@ -46,6 +54,11 @@ class Package:
 	name: str
 	path: str
 	dependencies: frozenset[str]
+	also_tests: tuple[str, ...] = ()
+
+	def owns(self, file):
+		"""Whether a change to ``file`` (a ``PurePosixPath``) runs this package's tests."""
+		return any(file.is_relative_to(path) for path in (self.path, *self.also_tests))
 
 
 def normalize(name):
@@ -90,12 +103,16 @@ def discover_packages(root):
 			requirements.extend(item for item in group if isinstance(item, str))
 
 		name = normalize(project["name"])
+		extra = project_config.get("tool", {}).get("ckg", {}).get("ci", {}).get("also-tests", [])
 
 		packages[name] = Package(
 			name=name,
 			path=path.relative_to(root).as_posix(),
 			dependencies=frozenset(
 				filter(None, (requirement_name(item) for item in requirements))
+			),
+			also_tests=tuple(
+				(path / item).resolve().relative_to(root.resolve()).as_posix() for item in extra
 			),
 		)
 
@@ -109,17 +126,10 @@ def affected_packages(packages, changed_files):
 
 	for file in changed_files:
 		file = PurePosixPath(file)
-		owner = next(
-			(
-				package.name
-				for package in packages.values()
-				if file.is_relative_to(package.path)
-			),
-			None,
-		)
+		owners = {package.name for package in packages.values() if package.owns(file)}
 
-		if owner is not None:
-			directly.add(owner)
+		if owners:
+			directly |= owners
 		elif not any(fnmatch.fnmatch(str(file), pattern) for pattern in IGNORED_PATTERNS):
 			return set(packages)
 

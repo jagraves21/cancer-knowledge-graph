@@ -19,8 +19,8 @@ flowchart LR
 # below have to be made from them.
 
 # Say where they are, then serve the API and the website.
-cp webapp/webapp.example.toml webapp/webapp.toml
-uv run webapp/scripts/serve.py --config webapp/webapp.toml --frontend webapp/frontend
+cp website/backend/webapp.example.toml website/backend/webapp.toml
+uv run website/backend/scripts/serve.py --config website/backend/webapp.toml --frontend website/frontend
 ```
 
 Then open <http://127.0.0.1:8080/>. The interactive API documentation is at `/docs`, and the machine-readable schema at `/openapi.json`.
@@ -148,14 +148,14 @@ curl 'http://127.0.0.1:8080/api/v1/pubmed/publications-per-year?term=D008175&ter
 The code is the source of truth for the API: routes and models make the OpenAPI document FastAPI serves at `/openapi.json`. `openapi.yaml` is the same document, committed so it can be read and reviewed without running the server. After changing a route or a model, write it again:
 
 ```bash
-uv run webapp/scripts/export_openapi.py --out webapp/openapi.yaml
+uv run website/backend/scripts/export_openapi.py --out website/backend/openapi.yaml
 ```
 
 A test fails when the committed file no longer matches the code.
 
 ## Website
 
-`frontend/` is plain HTML, CSS and JavaScript with no build step, served at `/` by `--frontend`. Charts use [D3](https://d3js.org) 7.9.2, committed under `frontend/vendor/d3/` (see the README there), so the site works offline.
+`website/frontend/` is plain HTML, CSS and JavaScript with no build step, served at `/` by `--frontend`. Charts use [D3](https://d3js.org) 7.9.2, committed under `website/frontend/vendor/d3/` (see the README there), so the site works offline.
 
 | Path | Purpose |
 | --- | --- |
@@ -186,12 +186,12 @@ A test fails when the committed file no longer matches the code.
 | `src/ckg_webapp/exceptions.py` | `StoreUnavailableError`, answered with `503`. |
 | `src/ckg_webapp/openapi.py` | Version, description and tags for the API documentation. |
 | `src/ckg_webapp/spec.py` | The OpenAPI document as YAML, for `export_openapi.py` and the drift test. |
-| `frontend/` | The website, served at `/` (see Website above). |
+| `../frontend/` | The website, served at `/` (see Website above). It sits beside this package, in `website/frontend/`. |
 
 ## Tests
 
 ```bash
-uv run pytest webapp
+uv run pytest website/backend
 ```
 
 Tests build small DuckDB stores in a temporary directory and call the app through FastAPI's `TestClient`.

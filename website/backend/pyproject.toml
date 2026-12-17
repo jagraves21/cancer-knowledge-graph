@@ -25,3 +25,7 @@ build-backend = "uv_build"
 dev = [
 	"httpx2>=2.18",
 ]
+
+# CI runs this package's tests when the website changes too: tests/ serves and checks it.
+[tool.ckg.ci]
+also-tests = ["../frontend"]

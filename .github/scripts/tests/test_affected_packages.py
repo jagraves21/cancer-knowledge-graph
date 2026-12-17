@@ -124,3 +124,16 @@ def test_cli_with_git(workspace):
 
 	assert [package["name"] for package in selected] == ["ckg-dtd", "ckg-nih-reporter"]
 	assert output.read_text() == f"packages={result.stdout.strip()}\nany=true\n"
+
+
+def test_a_package_can_claim_paths_outside_it(tmp_path):
+	(tmp_path / "pyproject.toml").write_text('[tool.uv.workspace]\nmembers = ["website/backend"]\n')
+	write_package(tmp_path, "website/backend", "ckg-webapp")
+
+	with (tmp_path / "website/backend/pyproject.toml").open("a") as file:
+		file.write('\n[tool.ckg.ci]\nalso-tests = ["../frontend"]\n')
+
+	packages = affected.discover_packages(tmp_path)
+
+	assert packages["ckg-webapp"].also_tests == ("website/frontend",)
+	assert affected.affected_packages(packages, ["website/frontend/js/app.js"]) == {"ckg-webapp"}

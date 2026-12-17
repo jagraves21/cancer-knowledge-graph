@@ -7,7 +7,7 @@ interactive documentation at /docs.
 
 Example:
 
-	uv run webapp/scripts/serve.py --config webapp/webapp.toml --frontend webapp/frontend
+	uv run website/backend/scripts/serve.py --config website/backend/webapp.toml --frontend website/frontend
 """
 
 import argparse

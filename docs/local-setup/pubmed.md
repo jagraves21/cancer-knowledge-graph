@@ -22,6 +22,7 @@ There are two ways through this guide:
 | `data/pubmed/build2026-10/` | Parquet Files, RDF Files, and `build.json` | The DuckDB and Jena steps |
 | `data/pubmed/build2026-10/pubmed.duckdb` | The `articles`, `article_mesh`, `latest`, and `database_info` Tables | The webapp's `[stores.pubmed]` |
 | `data/pubmed/build2026-10/tdb2/` | The RDF in a Jena TDB2 Database | Fuseki |
+| `data/pubmed/build2026-10/run/` | Fuseki's Settings and Logs | Fuseki |
 
 The quick build has the same files in `data/pubmed/build2026-quick/` and has no `raw` directory. Folder names are up to you; these say the baseline year and the share of PubMed, and are the paths the other guides use. Every command runs from the repository root.
 
@@ -70,10 +71,10 @@ tdb2.tdbloader --loc data/pubmed/build2026-quick/tdb2 data/pubmed/build2026-quic
 ### 4. Start Fuseki
 
 ```bash
-fuseki-server --tdb2 --loc data/pubmed/build2026-quick/tdb2 /pubmed
+FUSEKI_BASE=data/pubmed/build2026-quick/run fuseki-server --tdb2 --loc data/pubmed/build2026-quick/tdb2 /pubmed
 ```
 
-Fuseki runs in the foreground until you press Ctrl+C. It serves the database, read-only, as the dataset `/pubmed`: the SPARQL endpoint is <http://localhost:3030/pubmed/sparql>, and <http://localhost:3030/> has a page for trying queries.
+Fuseki runs in the foreground until you press Ctrl+C. `FUSEKI_BASE` is where it keeps its settings and logs (`run/`), here next to the database; without it, Fuseki makes `run/` in the directory it starts from. It serves the database, read-only, as the dataset `/pubmed`: the SPARQL endpoint is <http://localhost:3030/pubmed/sparql>, and <http://localhost:3030/> has a page for trying queries.
 
 ### 5. Check the Result
 
@@ -138,7 +139,7 @@ tdb2.tdbloader --loc data/pubmed/build2026-10/tdb2 data/pubmed/build2026-10/rdf/
 ### 6. Start Fuseki
 
 ```bash
-fuseki-server --tdb2 --loc data/pubmed/build2026-10/tdb2 /pubmed
+FUSEKI_BASE=data/pubmed/build2026-10/run fuseki-server --tdb2 --loc data/pubmed/build2026-10/tdb2 /pubmed
 ```
 
 ### 7. Check the Result
@@ -160,6 +161,7 @@ uv run sources/pubmed/scripts/build.py --in data/pubmed/raw2026-10 --out data/pu
 
 - **`build.py` says the inputs mix baseline years.** A directory holds one baseline year. When NLM publishes the next year's baseline (`pubmed27n…`), download it into a new directory, such as `raw2027-10`, and build MeSH for the same year.
 - **`tdb2.tdbloader` or `fuseki-server` is not found.** Put Jena's `bin/` directory and the Fuseki directory on your `PATH`, and check `java -version`.
+- **Every request to Fuseki gets `Error 404: Not Found`, and its log has no `Config` lines.** Fuseki looks for its web pages in a `webapp/` directory under the one it starts from before its own; a `webapp/` directory there, such as this repository's before it was renamed to `website/`, replaces them. Start Fuseki from a directory without one.
 - **Fuseki says the address is in use.** Another Fuseki is already running on port 3030; stop it, or add `--port 3031`.
 - **Fuseki has papers the build no longer has.** `tdb2/` was loaded on top of an older load; delete it and load it again.
 
@@ -174,7 +176,7 @@ uv run sources/pubmed/scripts/build.py --in https://ftp.ncbi.nlm.nih.gov/pubmed/
 uv run libs/ckg_duckdb/scripts/load.py data/pubmed/build2026-quick --out data/pubmed/build2026-quick/pubmed.duckdb --overwrite
 rm -rf data/pubmed/build2026-quick/tdb2
 tdb2.tdbloader --loc data/pubmed/build2026-quick/tdb2 data/pubmed/build2026-quick/rdf/*.nt.gz
-fuseki-server --tdb2 --loc data/pubmed/build2026-quick/tdb2 /pubmed
+FUSEKI_BASE=data/pubmed/build2026-quick/run fuseki-server --tdb2 --loc data/pubmed/build2026-quick/tdb2 /pubmed
 ```
 
 The 10% sample, building from the download directly instead of through the mirror:
@@ -185,7 +187,7 @@ uv run sources/pubmed/scripts/build.py --in data/pubmed/raw2026-10 --out data/pu
 uv run libs/ckg_duckdb/scripts/load.py data/pubmed/build2026-10 --out data/pubmed/build2026-10/pubmed.duckdb --overwrite
 rm -rf data/pubmed/build2026-10/tdb2
 tdb2.tdbloader --loc data/pubmed/build2026-10/tdb2 data/pubmed/build2026-10/rdf/*.nt.gz
-fuseki-server --tdb2 --loc data/pubmed/build2026-10/tdb2 /pubmed
+FUSEKI_BASE=data/pubmed/build2026-10/run fuseki-server --tdb2 --loc data/pubmed/build2026-10/tdb2 /pubmed
 ```
 
 The checks, in another terminal (for the 10% sample, change `build2026-quick` to `build2026-10`):

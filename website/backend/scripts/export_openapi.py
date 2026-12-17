@@ -2,11 +2,11 @@
 """Write the API's OpenAPI document as YAML.
 
 Run it after changing a route or a model, and commit the result; a test
-fails when webapp/openapi.yaml no longer matches the code.
+fails when website/backend/openapi.yaml no longer matches the code.
 
 Example:
 
-	uv run webapp/scripts/export_openapi.py --out webapp/openapi.yaml
+	uv run website/backend/scripts/export_openapi.py --out website/backend/openapi.yaml
 """
 
 import argparse

@@ -3,7 +3,7 @@ from pathlib import Path
 from .conftest import settings_for
 
 
-FRONTEND = Path(__file__).parents[2] / "frontend"
+FRONTEND = Path(__file__).parents[3] / "frontend"
 
 
 def test_serves_the_pubmed_page_and_its_files(stores, client_for):

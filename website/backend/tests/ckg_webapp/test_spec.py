@@ -10,7 +10,7 @@ COMMITTED = Path(__file__).parents[2] / "openapi.yaml"
 
 def test_committed_openapi_matches_the_code():
 	assert COMMITTED.read_text(encoding="utf-8") == render_openapi(), (
-		"webapp/openapi.yaml is out of date; run: uv run webapp/scripts/export_openapi.py --out webapp/openapi.yaml"
+		"website/backend/openapi.yaml is out of date; run: uv run website/backend/scripts/export_openapi.py --out website/backend/openapi.yaml"
 	)
 
 
