@@ -79,8 +79,26 @@ var api = (function () {
 		return get("/pubmed/papers-per-year", params);
 	}
 
+	// GET /api/v1/pubmed/subterm-counts: a term's papers per year, by subterm.
+	function subtermCounts(ui, options) {
+		var params = new URLSearchParams();
+		params.set("term", ui);
+		params.set("major_only", options.majorOnly ? "true" : "false");
+
+		if (options.startYear) {
+			params.set("start_year", String(options.startYear));
+		}
+
+		if (options.endYear) {
+			params.set("end_year", String(options.endYear));
+		}
+
+		return get("/pubmed/subterm-counts", params);
+	}
+
 	return {
 		docsUrl: DOCS_URL,
+		subtermCounts: subtermCounts,
 		papersPerYear: papersPerYear,
 		getStatus: getStatus,
 		searchTerms: searchTerms,

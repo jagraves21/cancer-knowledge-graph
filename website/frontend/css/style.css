@@ -51,6 +51,11 @@
 	box-sizing: border-box;
 }
 
+/* Hidden stays hidden, even on elements whose class sets a display. */
+[hidden] {
+	display: none !important;
+}
+
 body {
 	margin: 0 auto;
 	max-width: 1100px;
@@ -412,6 +417,99 @@ select {
 	margin-left: auto;
 	padding-left: 12px;
 	font-variant-numeric: tabular-nums;
+}
+
+/* Stacked areas: a thin edge in the page color keeps neighbouring parts apart. */
+
+.chart .area {
+	stroke: var(--surface-1);
+	stroke-width: 0.5px;
+}
+
+.chart .area.reference {
+	fill: var(--border);
+}
+
+/* Over a stacked area the provisional band is a light veil instead of a background. */
+
+.chart .provisional-band.over rect {
+	fill: var(--surface-1);
+	opacity: 0.45;
+}
+
+/* A button that looks like a link, such as a term to break down. */
+
+button.link {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--accent);
+	font: inherit;
+	text-decoration: underline;
+	text-underline-offset: 2px;
+	cursor: pointer;
+}
+
+/* Breadcrumb: where the term sits in the MeSH tree. */
+
+.breadcrumb ol {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 0;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: 15px;
+}
+
+.breadcrumb li + li::before {
+	content: "›";
+	margin: 0 8px;
+	color: var(--text-secondary);
+}
+
+.breadcrumb li[aria-current="page"] {
+	font-weight: 600;
+}
+
+/* Legend above a chart whose parts are not named on the chart. */
+
+.legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 16px;
+	margin: 16px 0 8px;
+	padding: 0;
+	list-style: none;
+	font-size: 14px;
+}
+
+.legend li {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.legend .swatch,
+td .swatch {
+	width: 12px;
+	height: 12px;
+	border-radius: 2px;
+}
+
+.swatch.reference {
+	background: var(--border);
+}
+
+td .swatch {
+	display: inline-block;
+	vertical-align: -1px;
+}
+
+td.actions {
+	display: flex;
+	gap: 12px;
+	justify-content: flex-end;
 }
 
 /* Notes under the chart: what the measure means, and the provisional years. */

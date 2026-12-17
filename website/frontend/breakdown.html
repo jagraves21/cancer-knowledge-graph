@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Breakdown · Cancer Knowledge Graph</title>
+	<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+	<header class="page-header">
+		<div class="site-bar">
+			<p class="site-name">Cancer Knowledge Graph</p>
+			<nav id="site-nav" class="site-nav" aria-label="Pages"></nav>
+		</div>
+		<h1>Which subterms drive a term's trend</h1>
+		<p class="lead">Pick a cancer term to see its papers per year split by its subterms in the MeSH tree. Click a subterm to break it down in turn.</p>
+	</header>
+
+	<main>
+		<section class="controls" aria-label="Choose a term">
+			<div class="search">
+				<label for="term-search">Find a cancer term</label>
+				<input id="term-search" type="search" autocomplete="off"
+					placeholder="e.g. lung, breast, leukemia" aria-controls="search-results">
+				<ul id="search-results" class="search-results" hidden></ul>
+			</div>
+
+			<nav id="breadcrumb" class="breadcrumb" aria-label="Where the term sits in the tree"></nav>
+
+			<div class="options">
+				<label>
+					Counting
+					<select id="counting">
+						<option value="fractional">Fractional: adds up to the term</option>
+						<option value="full">Full: every subterm a paper is in</option>
+					</select>
+				</label>
+				<label>
+					Show
+					<select id="measure">
+						<option value="papers">Papers</option>
+						<option value="share">% of the term's papers</option>
+					</select>
+				</label>
+				<label class="checkbox" title="Count a paper only when the term is one of its main subjects, not a passing mention.">
+					<input id="major-only" type="checkbox">
+					Major topic only
+				</label>
+				<label>
+					From
+					<input id="start-year" type="number" min="1000" max="9999" step="1" placeholder="first">
+				</label>
+				<label>
+					To
+					<input id="end-year" type="number" min="1000" max="9999" step="1" placeholder="last">
+				</label>
+			</div>
+
+			<ul id="selected-terms" class="selected-terms" hidden aria-label="Chosen term"></ul>
+		</section>
+
+		<p id="message" class="message" role="status"></p>
+
+		<section class="chart-section" aria-label="Chart">
+			<ul id="legend" class="legend" aria-label="Subterms"></ul>
+			<div id="chart" class="chart"></div>
+			<ul id="notes" class="notes"></ul>
+		</section>
+
+		<section class="table-section" aria-label="Table">
+			<h2 id="table-title">Subterms</h2>
+			<div id="table" class="table-wrap"></div>
+		</section>
+	</main>
+
+	<footer class="page-footer">
+		Counts are papers indexed in PubMed with each MeSH term.
+		<a id="api-docs" href="/docs">API documentation</a>
+	</footer>
+
+	<script src="vendor/d3/d3.min.js"></script>
+	<script src="config.js"></script>
+	<script src="js/api.js"></script>
+	<script src="js/util.js"></script>
+	<script src="js/nav.js"></script>
+	<script src="js/term-picker.js"></script>
+	<script src="js/charts/shared.js"></script>
+	<script src="js/charts/line.js"></script>
+	<script src="js/charts/stacked.js"></script>
+	<script src="js/pages/breakdown.js"></script>
+</body>
+</html>
