@@ -92,6 +92,11 @@ class PublicationsPerYearResponse(BaseModel):
 		examples=[True],
 	)
 
+	major_only: bool = Field(
+		description="Whether only papers with the term as a major topic were counted.",
+		examples=[False],
+	)
+
 	series: list[TermSeriesModel] = Field(
 		description="One series per requested term, in request order.",
 	)
@@ -137,6 +142,11 @@ class PapersPerYearResponse(BaseModel):
 	end_year: int | None = Field(
 		description="Last year counted; null when the database has no papers with a year.",
 		examples=[2026],
+	)
+
+	major_only: bool = Field(
+		description="Whether indexed_papers and cancer_papers count major topics only.",
+		examples=[False],
 	)
 
 	provisional_from: int | None = Field(

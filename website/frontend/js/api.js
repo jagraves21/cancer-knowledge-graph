@@ -57,6 +57,7 @@ var api = (function () {
 		});
 
 		params.set("include_narrower", options.includeNarrower ? "true" : "false");
+		params.set("major_only", options.majorOnly ? "true" : "false");
 
 		if (options.startYear) {
 			params.set("start_year", String(options.startYear));
@@ -69,9 +70,13 @@ var api = (function () {
 		return get("/pubmed/publications-per-year", params);
 	}
 
-	// GET /api/v1/pubmed/papers-per-year: all, indexed, and cancer papers per year.
-	function papersPerYear() {
-		return get("/pubmed/papers-per-year");
+	// GET /api/v1/pubmed/papers-per-year: all, indexed, and cancer papers per year,
+	// counting major topics only when majorOnly is true.
+	function papersPerYear(majorOnly) {
+		var params = new URLSearchParams();
+		params.set("major_only", majorOnly ? "true" : "false");
+
+		return get("/pubmed/papers-per-year", params);
 	}
 
 	return {

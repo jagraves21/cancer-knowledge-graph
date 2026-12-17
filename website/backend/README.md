@@ -101,6 +101,7 @@ Papers per year for one or more MeSH descriptors, one series per term in request
 | --- | --- | --- |
 | `term` | required | MeSH descriptor UI; repeat for several (at most 10). |
 | `include_narrower` | `true` | Also count papers indexed with any descriptor below the term in the MeSH tree. |
+| `major_only` | `false` | Count a paper only when the matching term is one of its major topics. |
 | `start_year`, `end_year` | first and last year any term has a paper | Years to count. |
 
 ```bash
@@ -112,6 +113,7 @@ curl 'http://127.0.0.1:8080/api/v1/pubmed/publications-per-year?term=D008175&ter
   "start_year": 2020,
   "end_year": 2022,
   "include_narrower": true,
+  "major_only": false,
   "series": [
     {"ui": "D008175", "name": "Lung Neoplasms", "total": 4821,
      "counts": [{"year": 2020, "papers": 1534}, {"year": 2021, "papers": 1660}, {"year": 2022, "papers": 1627}]},
@@ -121,6 +123,7 @@ curl 'http://127.0.0.1:8080/api/v1/pubmed/publications-per-year?term=D008175&ter
 }
 ```
 
+- **Major topics** are the headings NLM's indexers mark as a paper's main subjects (`article_mesh.major`), as PubMed's `[majr]` search uses. With `major_only`, a paper that mentions a cancer only in passing is left out. With `include_narrower` as well, a major narrower term counts.
 - **Narrower terms** follow PubMed's own MeSH explosion: every tree number of the term counts, so Lung Neoplasms includes what sits under it in C08 as well as C04. A paper with several matching terms counts once.
 - **Every year in the range** gets a count, zeros included, so series line up for a chart. Papers without a year are left out.
 - **Counts are what the PubMed database holds.** The API does not know whether that database was built from all of PubMed or a sample of it.
@@ -131,6 +134,7 @@ Totals per year, for every term at once: the denominators for a term's share of 
 
 | Parameter | Default | Meaning |
 | --- | --- | --- |
+| `major_only` | `false` | Count `indexed_papers` and `cancer_papers` by major topics only, to match terms counted with `major_only`. |
 | `start_year`, `end_year` | first and last year in the database | Years to return. |
 
 ```bash
@@ -141,6 +145,7 @@ curl 'http://127.0.0.1:8080/api/v1/pubmed/papers-per-year?start_year=2024&end_ye
 {
   "start_year": 2024,
   "end_year": 2025,
+  "major_only": false,
   "provisional_from": 2025,
   "counts": [
     {"year": 2024, "papers": 1712004, "indexed_papers": 1520331, "cancer_papers": 183400},
@@ -151,7 +156,8 @@ curl 'http://127.0.0.1:8080/api/v1/pubmed/papers-per-year?start_year=2024&end_ye
 
 - **`papers`** counts every paper with that year. **`indexed_papers`** counts those indexed with at least one MeSH descriptor: a paper with no MeSH terms yet cannot count for any term, so shares are taken of these. **`cancer_papers`** counts papers indexed with a term under C04 Neoplasms or anything below one of its tree numbers, the same explosion a term's own count uses, so a cancer term never outnumbers it.
 - **`provisional_from`** is the first of the newest two years in the database, whatever range is asked for. Many of their papers are not indexed yet, so their counts will still rise.
-- **Computed once.** The totals depend only on the stores, which are read-only, so the server computes them on the first request and keeps them (`Database.memo`).
+- **With `major_only`**, `indexed_papers` counts papers with at least one major topic and `cancer_papers` those with a major cancer topic, so a term counted by major topics still never outnumbers them. `papers` is the same either way.
+- **Computed once.** The totals depend only on the stores, which are read-only, so the server computes them on the first request for each `major_only` value and keeps them (`Database.memo`).
 
 ### Errors
 
@@ -186,8 +192,9 @@ A test fails when the committed file no longer matches the code.
 
 - **Up to eight terms**, one color each. A term keeps its color until it is removed, so removing one never repaints the others.
 - **Four measures**, chosen with Show. **Papers** is the raw count. **% of all papers** divides by `indexed_papers` that year and **% of cancer papers** by `cancer_papers` (both from `papers-per-year`), so a term that only keeps pace with PubMed's growth shows a flat share. **Growth index** sets a base year to 100, with all indexed papers as a gray line on the same scale; the base year is the first year in the range when every term has papers, unless one is given. A note under the chart says how to read the measure.
+- **Major topic only** counts a paper only when the term is one of its main subjects, for the terms and for the totals behind the shares and the index alike. A note under the chart says so while it is on.
 - **Provisional years.** From `provisional_from` on, lines are dashed over a shaded band, the table marks those years, and a note explains why their counts will still rise.
-- **The address bar** holds the view (`/?term=D008175&term=D001943&narrower=0&from=2000&to=2020&measure=index&base=2000`), so it can be bookmarked or shared.
+- **The address bar** holds the view (`/?term=D008175&term=D001943&narrower=0&major=1&from=2000&to=2020&measure=index&base=2000`), so it can be bookmarked or shared.
 - **The table** under the chart has the same numbers in the chosen measure, newest year first, with totals for papers and the share over the whole range for the two shares.
 
 ## Code layout

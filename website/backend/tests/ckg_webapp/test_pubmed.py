@@ -79,6 +79,28 @@ def test_per_year_without_narrower_terms(client):
 	assert series["total"] == 2
 
 
+def test_per_year_defaults_to_every_topic(client):
+	assert client.get(PER_YEAR, params={"term": "D008175"}).json()["major_only"] is False
+
+
+def test_per_year_major_topic_only_with_narrower_terms(client):
+	body = client.get(PER_YEAR, params={"term": "D008175", "major_only": "true"}).json()
+
+	assert body["major_only"] is True
+	[series] = body["series"]
+	# PMID 1 and Lung Neoplasms on PMID 2 are minor; Small Cell (PMID 2) and the C08 adenocarcinoma (PMID 3) are major.
+	assert counts(series) == [(2020, 2)]
+	assert series["total"] == 2
+
+
+def test_per_year_major_topic_only_without_narrower_terms(client):
+	body = client.get(PER_YEAR, params={"term": "D008175", "major_only": "true", "include_narrower": "false"}).json()
+
+	# Lung Neoplasms itself is major only on PMID 5, which has no year.
+	assert body["start_year"] is None
+	assert body["series"][0]["total"] == 0
+
+
 def test_several_terms_share_a_range_with_zeros(client):
 	body = client.get(PER_YEAR, params={"term": ["D008175", "D001943"]}).json()
 
@@ -147,6 +169,31 @@ def test_papers_per_year_over_the_whole_database(client):
 		(2021, 2, 1, 0),
 		(2022, 1, 1, 1),
 	]
+
+
+def test_papers_per_year_major_topic_only(client):
+	everything = client.get(TOTALS).json()
+	major = client.get(TOTALS, params={"major_only": "true"}).json()
+
+	assert everything["major_only"] is False
+	assert major["major_only"] is True
+	# 2019: PMID 1's only heading is minor. 2021: PMID 6's only heading is minor.
+	assert totals(major) == [
+		(2019, 1, 0, 0),
+		(2020, 2, 2, 2),
+		(2021, 2, 0, 0),
+		(2022, 1, 1, 1),
+	]
+
+
+def test_a_major_topic_term_never_outnumbers_its_denominators(client):
+	cancer = {item["year"]: item["cancer_papers"] for item in client.get(TOTALS, params={"major_only": "true"}).json()["counts"]}
+
+	for ui in ("D009369", "D008175", "D055752", "D001943"):
+		params = {"term": ui, "major_only": "true", "start_year": 2019, "end_year": 2022}
+
+		for item in client.get(PER_YEAR, params=params).json()["series"][0]["counts"]:
+			assert item["papers"] <= cancer[item["year"]], (ui, item)
 
 
 def test_papers_per_year_marks_the_newest_two_years_provisional(client):

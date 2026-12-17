@@ -103,7 +103,8 @@ def search_terms_endpoint(
 		"Returns one series of yearly paper counts per term, in request "
 		"order. With include_narrower (the default) a term also counts "
 		"papers indexed with any descriptor below it in the MeSH tree, as "
-		"PubMed's own MeSH search does. Every year in the range gets a "
+		"PubMed's own MeSH search does. With major_only a paper counts only "
+		"when the matching term is one of its major topics. Every year in the range gets a "
 		"count, zeros included; without start_year and end_year the range "
 		"is the first to the last year any of the terms has a paper."
 	),
@@ -136,6 +137,10 @@ def publications_per_year_endpoint(
 		bool,
 		Query(description="Also count papers indexed with narrower terms."),
 	] = True,
+	major_only: Annotated[
+		bool,
+		Query(description="Count a paper only when the term (or a narrower one) is a major topic of it."),
+	] = False,
 	start_year: Annotated[
 		int | None,
 		Query(ge=1000, le=9999, description="First year to count."),
@@ -156,6 +161,7 @@ def publications_per_year_endpoint(
 			database.cursor(),
 			term,
 			include_narrower=include_narrower,
+			major_only=major_only,
 			start_year=start_year,
 			end_year=end_year,
 		)
@@ -176,6 +182,7 @@ def publications_per_year_endpoint(
 		start_year=result.start_year,
 		end_year=result.end_year,
 		include_narrower=result.include_narrower,
+		major_only=result.major_only,
 		series=[
 			TermSeriesModel(
 				ui=series.ui,
@@ -199,7 +206,8 @@ def publications_per_year_endpoint(
 		"term's share of all papers and of cancer papers. Every year in "
 		"the range gets an entry, zeros included; without start_year and "
 		"end_year the range is the first to the last year in the database. "
-		"provisional_from marks the newest years, which are still being indexed."
+		"provisional_from marks the newest years, which are still being indexed. "
+		"With major_only, indexed and cancer papers count major topics only."
 	),
 	operation_id="get_pubmed_papers_per_year",
 	response_description="Yearly totals.",
@@ -213,6 +221,10 @@ def publications_per_year_endpoint(
 )
 def papers_per_year_endpoint(
 	database: Annotated[Database, Depends(get_database)],
+	major_only: Annotated[
+		bool,
+		Query(description="Count indexed and cancer papers by major topics only, to match terms counted with major_only."),
+	] = False,
 	start_year: Annotated[
 		int | None,
 		Query(ge=1000, le=9999, description="First year to count."),
@@ -225,10 +237,13 @@ def papers_per_year_endpoint(
 	database.require(*STORES)
 
 	# The same for every request, and slow on all of PubMed: computed once.
-	totals = database.memo("pubmed.yearly_totals", lambda: yearly_totals(database.cursor()))
+	totals = database.memo(
+		("pubmed.yearly_totals", major_only),
+		lambda: yearly_totals(database.cursor(), major_only=major_only),
+	)
 
 	try:
-		result = papers_per_year(totals, start_year=start_year, end_year=end_year)
+		result = papers_per_year(totals, major_only=major_only, start_year=start_year, end_year=end_year)
 	except InvalidRequestError as exc:
 		logger.warning("Invalid request: start_year=%s, end_year=%s, error=%s", start_year, end_year, exc)
 		raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -236,6 +251,7 @@ def papers_per_year_endpoint(
 	return PapersPerYearResponse(
 		start_year=result.start_year,
 		end_year=result.end_year,
+		major_only=result.major_only,
 		provisional_from=result.provisional_from,
 		counts=[
 			YearTotalsModel(
