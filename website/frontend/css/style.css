@@ -112,7 +112,8 @@ h2 {
 }
 
 input[type="search"],
-input[type="number"] {
+input[type="number"],
+select {
 	padding: 8px 10px;
 	border: 1px solid var(--border);
 	border-radius: 6px;
@@ -128,6 +129,11 @@ input[type="search"] {
 input[type="number"] {
 	width: 6.5em;
 	margin-left: 4px;
+}
+
+select {
+	margin-left: 4px;
+	padding: 7px 8px;
 }
 
 .options {
@@ -289,6 +295,38 @@ input[type="number"] {
 	stroke-linecap: round;
 }
 
+/* Provisional years: dashed lines over a shaded band. */
+
+.chart .line.provisional {
+	stroke-dasharray: 4 4;
+}
+
+.chart .provisional-band rect {
+	fill: var(--surface-2);
+}
+
+.chart .provisional-band text {
+	fill: var(--text-secondary);
+	font-size: 12px;
+}
+
+/* The gray reference line, such as all papers in the growth index. */
+
+.chart .line.reference {
+	stroke: var(--text-secondary);
+	stroke-width: 1.5px;
+}
+
+.chart .reference-swatch,
+.tooltip .reference .swatch {
+	fill: var(--text-secondary);
+	background: var(--text-secondary);
+}
+
+.tooltip .reference {
+	color: var(--text-secondary);
+}
+
 .chart .end-label {
 	fill: var(--text-primary);
 	font-size: 12px;
@@ -332,6 +370,20 @@ input[type="number"] {
 	margin-left: auto;
 	padding-left: 12px;
 	font-variant-numeric: tabular-nums;
+}
+
+/* Notes under the chart: what the measure means, and the provisional years. */
+
+.notes {
+	margin: 8px 0 0;
+	padding: 0;
+	list-style: none;
+	color: var(--text-secondary);
+	font-size: 13px;
+}
+
+.notes li + li {
+	margin-top: 4px;
 }
 
 /* Table */
