@@ -45,6 +45,8 @@ class Database:
 		self._lock = threading.Lock()
 		self._connection = duckdb.connect()
 		self._statuses = {}
+		self._memo = {}
+		self._memo_lock = threading.Lock()
 
 		for store in settings.stores.values():
 			if store.kind == "duckdb":
@@ -86,6 +88,19 @@ class Database:
 		"""A new cursor on the shared connection, for one request."""
 		with self._lock:
 			return self._connection.cursor()
+
+	def memo(self, key, compute):
+		"""The value of ``compute()`` for ``key``, computed once and then kept.
+
+		The stores are read-only, so a result that depends only on them,
+		such as papers per year over the whole database, never changes
+		while the app runs. ``compute`` runs at most once per key.
+		"""
+		with self._memo_lock:
+			if key not in self._memo:
+				self._memo[key] = compute()
+
+			return self._memo[key]
 
 	def close(self):
 		self._connection.close()

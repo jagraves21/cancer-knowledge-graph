@@ -95,3 +95,59 @@ class PublicationsPerYearResponse(BaseModel):
 	series: list[TermSeriesModel] = Field(
 		description="One series per requested term, in request order.",
 	)
+
+
+class YearTotalsModel(BaseModel):
+	year: int = Field(
+		description="Publication year.",
+		examples=[2020],
+	)
+
+	papers: int = Field(
+		ge=0,
+		description="Every paper published that year.",
+		examples=[1712004],
+	)
+
+	indexed_papers: int = Field(
+		ge=0,
+		description=(
+			"Papers that year indexed with at least one MeSH descriptor. "
+			"A term's share of all papers is taken of these."
+		),
+		examples=[1520331],
+	)
+
+	cancer_papers: int = Field(
+		ge=0,
+		description=(
+			"Papers that year indexed with a cancer term (under C04 Neoplasms) "
+			"or a narrower one. A term's share of cancer papers is taken of these."
+		),
+		examples=[183400],
+	)
+
+
+class PapersPerYearResponse(BaseModel):
+	start_year: int | None = Field(
+		description="First year counted; null when the database has no papers with a year.",
+		examples=[1990],
+	)
+
+	end_year: int | None = Field(
+		description="Last year counted; null when the database has no papers with a year.",
+		examples=[2026],
+	)
+
+	provisional_from: int | None = Field(
+		description=(
+			"First of the newest years in the database, which are still being "
+			"indexed with MeSH terms, so their counts are provisional. Null "
+			"when the database has no papers with a year."
+		),
+		examples=[2025],
+	)
+
+	counts: list[YearTotalsModel] = Field(
+		description="One entry per year from start_year to end_year, zeros included.",
+	)

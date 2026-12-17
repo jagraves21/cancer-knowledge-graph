@@ -30,6 +30,22 @@ def test_stores_are_read_only(stores):
 		database.close()
 
 
+def test_memo_computes_once_per_key(stores):
+	database = Database(settings_for(**stores))
+	calls = []
+
+	def compute():
+		calls.append(1)
+		return len(calls)
+
+	try:
+		assert database.memo("a", compute) == 1
+		assert database.memo("a", compute) == 1
+		assert database.memo("b", compute) == 2
+	finally:
+		database.close()
+
+
 def test_missing_file_is_unavailable(stores, tmp_path):
 	database = Database(settings_for(pubmed=stores["pubmed"], mesh=tmp_path / "nowhere.duckdb"))
 

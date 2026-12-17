@@ -10,7 +10,7 @@
 	<header class="page-header">
 		<p class="site-name">Cancer Knowledge Graph</p>
 		<h1>PubMed publications over time</h1>
-		<p class="lead">Pick one or more cancer terms to see how many papers are published about each one per year.</p>
+		<p class="lead">Pick one or more cancer terms to see how many papers are published about each one per year, and whether that grows faster or slower than research as a whole.</p>
 	</header>
 
 	<main>
@@ -23,6 +23,19 @@
 			</div>
 
 			<div class="options">
+				<label>
+					Show
+					<select id="measure">
+						<option value="papers">Papers</option>
+						<option value="share-all">% of all papers</option>
+						<option value="share-cancer">% of cancer papers</option>
+						<option value="index">Growth index</option>
+					</select>
+				</label>
+				<label id="base-year-label" hidden>
+					Base year
+					<input id="base-year" type="number" min="1000" max="9999" step="1" placeholder="auto">
+				</label>
 				<label class="checkbox">
 					<input id="include-narrower" type="checkbox" checked>
 					Include narrower terms
@@ -44,10 +57,11 @@
 
 		<section class="chart-section" aria-label="Chart">
 			<div id="chart" class="chart"></div>
+			<ul id="notes" class="notes"></ul>
 		</section>
 
 		<section class="table-section" aria-label="Table">
-			<h2>Papers per year</h2>
+			<h2 id="table-title">Papers per year</h2>
 			<div id="table" class="table-wrap"></div>
 		</section>
 	</main>

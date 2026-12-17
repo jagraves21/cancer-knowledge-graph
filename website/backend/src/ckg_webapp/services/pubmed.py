@@ -21,6 +21,10 @@ CANCER_TREE = "C04"
 
 MAX_TERMS = 10
 
+# The newest years are still being indexed: many of their papers have no
+# MeSH terms yet, so their counts are provisional.
+PROVISIONAL_YEARS = 2
+
 
 @dataclass(frozen=True)
 class Term:
@@ -184,6 +188,107 @@ def publications_per_year(cursor, uis, *, include_narrower=True, start_year=None
 		end_year=last,
 		include_narrower=include_narrower,
 		series=series,
+	)
+
+
+@dataclass(frozen=True)
+class YearTotals:
+	year: int
+	papers: int
+	indexed_papers: int
+	cancer_papers: int
+
+
+@dataclass(frozen=True)
+class PapersPerYear:
+	start_year: int | None
+	end_year: int | None
+	provisional_from: int | None
+	counts: list[YearTotals]
+
+
+def yearly_totals(cursor):
+	"""Every year's totals over the whole database, oldest first.
+
+	- ``papers``: every paper with that year.
+	- ``indexed_papers``: those indexed with at least one MeSH descriptor.
+	  Shares of a term are taken of these, since a paper without MeSH
+	  terms (often a recent one, not yet indexed) cannot count for any term.
+	- ``cancer_papers``: those indexed with a cancer term (under C04) or
+	  with anything below one of its tree numbers, the same explosion a
+	  term's own count uses, so every cancer term's papers are a subset.
+
+	The result depends only on the stores, so callers keep it
+	(``Database.memo``) instead of running it per request.
+	"""
+	rows = cursor.execute(
+		"""
+		WITH cancer_terms AS (
+			SELECT DISTINCT ui FROM mesh.tree_numbers
+			WHERE tree_number = $root OR starts_with(tree_number, $root || '.')
+		),
+		cancer_descriptors AS (
+			SELECT DISTINCT n.ui
+			FROM mesh.tree_numbers AS t
+			JOIN cancer_terms USING (ui)
+			JOIN mesh.tree_numbers AS n
+				ON n.tree_number = t.tree_number OR starts_with(n.tree_number, t.tree_number || '.')
+		),
+		indexed AS (
+			SELECT DISTINCT pmid FROM pubmed.article_mesh
+		),
+		cancer AS (
+			SELECT DISTINCT a.pmid
+			FROM pubmed.article_mesh AS a
+			JOIN cancer_descriptors USING (ui)
+		)
+		SELECT p.year, count(*) AS papers, count(i.pmid) AS indexed_papers, count(c.pmid) AS cancer_papers
+		FROM pubmed.articles AS p
+		LEFT JOIN indexed AS i ON i.pmid = p.pmid
+		LEFT JOIN cancer AS c ON c.pmid = p.pmid
+		WHERE p.year IS NOT NULL
+		GROUP BY p.year
+		ORDER BY p.year
+		""",
+		{"root": CANCER_TREE},
+	).fetchall()
+
+	return [YearTotals(*row) for row in rows]
+
+
+def papers_per_year(totals, *, start_year=None, end_year=None):
+	"""``totals`` (from ``yearly_totals``) for the years asked for.
+
+	Every year from ``start_year`` to ``end_year`` gets an entry, zeros
+	included. Without them the range is the first to the last year in the
+	database. ``provisional_from`` is the first of the newest
+	``PROVISIONAL_YEARS`` years in the database, whatever range is asked.
+
+	Raises:
+		InvalidRequestError: ``start_year`` is after ``end_year``.
+	"""
+	if start_year is not None and end_year is not None and start_year > end_year:
+		raise InvalidRequestError(f"start_year ({start_year}) is after end_year ({end_year})")
+
+	if not totals:
+		return PapersPerYear(start_year=start_year, end_year=end_year, provisional_from=None, counts=[])
+
+	by_year = {item.year: item for item in totals}
+	newest = totals[-1].year
+	first = start_year if start_year is not None else totals[0].year
+	last = end_year if end_year is not None else newest
+
+	provisional_from = newest - PROVISIONAL_YEARS + 1
+
+	if first > last:
+		# Only one end was given, and it lies beyond the data: nothing to count.
+		return PapersPerYear(start_year=start_year, end_year=end_year, provisional_from=provisional_from, counts=[])
+
+	return PapersPerYear(
+		start_year=first,
+		end_year=last,
+		provisional_from=provisional_from,
+		counts=[by_year.get(year, YearTotals(year, 0, 0, 0)) for year in range(first, last + 1)],
 	)
 
 

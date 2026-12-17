@@ -69,8 +69,14 @@ var api = (function () {
 		return get("/pubmed/publications-per-year", params);
 	}
 
+	// GET /api/v1/pubmed/papers-per-year: all, indexed, and cancer papers per year.
+	function papersPerYear() {
+		return get("/pubmed/papers-per-year");
+	}
+
 	return {
 		docsUrl: DOCS_URL,
+		papersPerYear: papersPerYear,
 		getStatus: getStatus,
 		searchTerms: searchTerms,
 		publicationsPerYear: publicationsPerYear,
