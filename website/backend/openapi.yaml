@@ -253,8 +253,128 @@ paths:
             application/json:
               example:
                 detail: 'Store ''mesh'' is unavailable: No file at data/mesh/build2026/mesh.duckdb'
+  /api/v1/pubmed/subterm-counts:
+    get:
+      tags:
+      - PubMed
+      summary: Break a term's papers per year down by its subterms
+      description: 'Returns the term''s papers per year and, for each of its direct subterms in the MeSH
+        tree, papers per year counted two ways: in full (a paper counts once in every subterm it falls
+        in, so subterms add up to more than the term) and fractionally (a paper in k subterms counts 1/k
+        toward each, so the subterms and the unspecified papers add up to the term). The breakdown covers
+        the term''s branch: a subterm counts its papers at or below it within that branch. The subterms
+        with the most papers are listed one by one, up to limit, and the rest grouped as one series.'
+      operationId: get_pubmed_subterm_counts
+      parameters:
+      - name: term
+        in: query
+        required: true
+        schema:
+          type: string
+          description: MeSH descriptor UI of the term to break down.
+          examples:
+          - D009371
+          title: Term
+        description: MeSH descriptor UI of the term to break down.
+      - name: major_only
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Count papers only through headings that are major topics.
+          default: false
+          title: Major Only
+        description: Count papers only through headings that are major topics.
+      - name: start_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: First year to count.
+          title: Start Year
+        description: First year to count.
+      - name: end_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: Last year to count.
+          title: End Year
+        description: Last year to count.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 20
+          minimum: 1
+          description: Most subterms listed one by one; the rest are grouped.
+          default: 7
+          title: Limit
+        description: Most subterms listed one by one; the rest are grouped.
+      responses:
+        '200':
+          description: The term's papers per year, broken down by subterm.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubtermCountsResponse'
+        '404':
+          description: The term is not a MeSH descriptor.
+          content:
+            application/json:
+              example:
+                detail: 'Not a MeSH descriptor: D999999'
+        '422':
+          description: A malformed UI, start_year after end_year, or a limit out of range.
+          content:
+            application/json:
+              example:
+                detail: start_year (2020) is after end_year (2010)
+        '503':
+          description: The pubmed or mesh store is not configured or could not be opened.
+          content:
+            application/json:
+              example:
+                detail: 'Store ''mesh'' is unavailable: No file at data/mesh/build2026/mesh.duckdb'
 components:
   schemas:
+    BreakdownYearModel:
+      properties:
+        year:
+          type: integer
+          title: Year
+          description: Publication year.
+          examples:
+          - 2020
+        papers:
+          type: integer
+          minimum: 0.0
+          title: Papers
+          description: 'Papers that year, counted in full: once in every subterm a paper falls in.'
+          examples:
+          - 1534
+        fractional:
+          type: number
+          minimum: 0.0
+          title: Fractional
+          description: 'Papers that year, counted fractionally: a paper in k subterms counts 1/k here.'
+          examples:
+          - 1288.5
+      type: object
+      required:
+      - year
+      - papers
+      - fractional
+      title: BreakdownYearModel
     GetStatusResponse:
       properties:
         stores:
@@ -276,6 +396,46 @@ components:
           title: Detail
       type: object
       title: HTTPValidationError
+    NamedTermModel:
+      properties:
+        ui:
+          type: string
+          title: Ui
+          description: MeSH descriptor UI.
+          examples:
+          - D009371
+        name:
+          type: string
+          title: Name
+          description: MeSH preferred name.
+          examples:
+          - Neoplasms by Site
+      type: object
+      required:
+      - ui
+      - name
+      title: NamedTermModel
+    OverlapModel:
+      properties:
+        in_subterms:
+          type: integer
+          minimum: 0.0
+          title: In Subterms
+          description: Papers in the range that fall in at least one subterm.
+          examples:
+          - 48210
+        in_several:
+          type: integer
+          minimum: 0.0
+          title: In Several
+          description: Of those, the papers that fall in more than one subterm.
+          examples:
+          - 8612
+      type: object
+      required:
+      - in_subterms
+      - in_several
+      title: OverlapModel
     PapersPerYearResponse:
       properties:
         start_year:
@@ -405,6 +565,145 @@ components:
       - name
       - available
       title: StoreStatusModel
+    SubtermCountsResponse:
+      properties:
+        term:
+          $ref: '#/components/schemas/NamedTermModel'
+          description: The term being broken down.
+        ancestors:
+          items:
+            $ref: '#/components/schemas/NamedTermModel'
+          type: array
+          title: Ancestors
+          description: The descriptors above the term, from the top of the tree down, following its first
+            tree number under C04 Neoplasms.
+        start_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Start Year
+          description: First year counted; null when the term has no papers.
+          examples:
+          - 1990
+        end_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: End Year
+          description: Last year counted; null when the term has no papers.
+          examples:
+          - 2026
+        major_only:
+          type: boolean
+          title: Major Only
+          description: Whether papers were counted only through major topics.
+          examples:
+          - false
+        subterm_count:
+          type: integer
+          minimum: 0.0
+          title: Subterm Count
+          description: How many direct subterms the term has.
+          examples:
+          - 12
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          description: Papers in the term's branch over the whole year range.
+          examples:
+          - 52100
+        counts:
+          items:
+            $ref: '#/components/schemas/TermYearModel'
+          type: array
+          title: Counts
+          description: The term's own papers per year, one entry per year in the range.
+        unspecified:
+          $ref: '#/components/schemas/SubtermSeriesModel'
+          description: 'Papers in the branch but in none of its subterms: indexed with the term itself
+            only. Their fractional count equals their full count.'
+        subterms:
+          items:
+            $ref: '#/components/schemas/SubtermSeriesModel'
+          type: array
+          title: Subterms
+          description: The subterms with the most papers in the range, most first, up to limit.
+        other:
+          anyOf:
+          - $ref: '#/components/schemas/SubtermSeriesModel'
+          - type: 'null'
+          description: The remaining subterms as one series, or null when every subterm is listed. In
+            full counting a paper in several of them counts once.
+        overlap:
+          $ref: '#/components/schemas/OverlapModel'
+          description: How many papers fall in more than one subterm.
+      type: object
+      required:
+      - term
+      - ancestors
+      - start_year
+      - end_year
+      - major_only
+      - subterm_count
+      - total
+      - counts
+      - unspecified
+      - subterms
+      - other
+      - overlap
+      title: SubtermCountsResponse
+    SubtermSeriesModel:
+      properties:
+        ui:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ui
+          description: MeSH descriptor UI; null for the grouped other subterms and for unspecified papers.
+          examples:
+          - D008175
+        name:
+          type: string
+          title: Name
+          description: MeSH preferred name, or a label such as Other subterms (12) or Unspecified.
+          examples:
+          - Lung Neoplasms
+        has_subterms:
+          type: boolean
+          title: Has Subterms
+          description: Whether this subterm has subterms of its own, so it can be broken down in turn.
+          examples:
+          - true
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          description: Papers over the whole year range, counted in full.
+          examples:
+          - 23817
+        fractional_total:
+          type: number
+          minimum: 0.0
+          title: Fractional Total
+          description: Papers over the whole year range, counted fractionally.
+          examples:
+          - 19420.25
+        counts:
+          items:
+            $ref: '#/components/schemas/BreakdownYearModel'
+          type: array
+          title: Counts
+          description: One entry per year from start_year to end_year, zeros included.
+      type: object
+      required:
+      - ui
+      - name
+      - has_subterms
+      - total
+      - fractional_total
+      - counts
+      title: SubtermSeriesModel
     TermModel:
       properties:
         ui:
@@ -477,6 +776,26 @@ components:
       - total
       - counts
       title: TermSeriesModel
+    TermYearModel:
+      properties:
+        year:
+          type: integer
+          title: Year
+          description: Publication year.
+          examples:
+          - 2020
+        papers:
+          type: integer
+          minimum: 0.0
+          title: Papers
+          description: Papers that year in the term's branch.
+          examples:
+          - 4210
+      type: object
+      required:
+      - year
+      - papers
+      title: TermYearModel
     ValidationError:
       properties:
         loc:

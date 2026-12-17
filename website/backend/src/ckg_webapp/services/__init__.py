@@ -1,3 +1,4 @@
+from .breakdown import subterm_counts
 from .pubmed import (
 	papers_per_year,
 	publications_per_year,
@@ -12,5 +13,6 @@ __all__ = [
 	"papers_per_year",
 	"publications_per_year",
 	"search_terms",
+	"subterm_counts",
 	"yearly_totals",
 ]

@@ -1,3 +1,11 @@
+from .breakdown import (
+	BreakdownYearModel,
+	NamedTermModel,
+	OverlapModel,
+	SubtermCountsResponse,
+	SubtermSeriesModel,
+	TermYearModel,
+)
 from .pubmed import (
 	PapersPerYearResponse,
 	PublicationsPerYearResponse,
@@ -14,6 +22,12 @@ from .status import (
 
 
 __all__ = [
+	"BreakdownYearModel",
+	"NamedTermModel",
+	"OverlapModel",
+	"SubtermCountsResponse",
+	"SubtermSeriesModel",
+	"TermYearModel",
 	"GetStatusResponse",
 	"PapersPerYearResponse",
 	"PublicationsPerYearResponse",
