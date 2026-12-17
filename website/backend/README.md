@@ -125,6 +125,34 @@ curl 'http://127.0.0.1:8080/api/v1/pubmed/publications-per-year?term=D008175&ter
 - **Every year in the range** gets a count, zeros included, so series line up for a chart. Papers without a year are left out.
 - **Counts are what the PubMed database holds.** The API does not know whether that database was built from all of PubMed or a sample of it.
 
+### `GET /api/v1/pubmed/papers-per-year`
+
+Totals per year, for every term at once: the denominators for a term's share of all papers and of cancer papers. The website loads them once and divides on its side.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `start_year`, `end_year` | first and last year in the database | Years to return. |
+
+```bash
+curl 'http://127.0.0.1:8080/api/v1/pubmed/papers-per-year?start_year=2024&end_year=2025'
+```
+
+```json
+{
+  "start_year": 2024,
+  "end_year": 2025,
+  "provisional_from": 2025,
+  "counts": [
+    {"year": 2024, "papers": 1712004, "indexed_papers": 1520331, "cancer_papers": 183400},
+    {"year": 2025, "papers": 1698220, "indexed_papers": 1104870, "cancer_papers": 131205}
+  ]
+}
+```
+
+- **`papers`** counts every paper with that year. **`indexed_papers`** counts those indexed with at least one MeSH descriptor: a paper with no MeSH terms yet cannot count for any term, so shares are taken of these. **`cancer_papers`** counts papers indexed with a term under C04 Neoplasms or anything below one of its tree numbers, the same explosion a term's own count uses, so a cancer term never outnumbers it.
+- **`provisional_from`** is the first of the newest two years in the database, whatever range is asked for. Many of their papers are not indexed yet, so their counts will still rise.
+- **Computed once.** The totals depend only on the stores, which are read-only, so the server computes them on the first request and keeps them (`Database.memo`).
+
 ### Errors
 
 | Status | When |
@@ -149,16 +177,18 @@ A test fails when the committed file no longer matches the code.
 
 | Path | Purpose |
 | --- | --- |
-| `index.html` | The PubMed page: term search, chosen terms, options, chart and table. |
+| `index.html` | The PubMed page: term search, chosen terms, options, chart, notes, and table. |
 | `examples/` | Settings to copy to `config.js`: `apiBase`, where the API is, for one server or two. |
 | `css/style.css` | Layout and colors. Light and dark colors are CSS variables; `--series-1` to `--series-8` are the line colors, in a fixed color-blind-safe order. |
-| `js/api.js` | `api.getStatus`, `api.searchTerms`, `api.publicationsPerYear`: calls to the API at `config.js`'s `apiBase` (`/api/v1` if unset). |
-| `js/chart.js` | `chart.draw`: the D3 line chart, with a hover line and tooltip, and names at the line ends for up to four terms. |
-| `js/app.js` | The page's behavior: search as you type, up to eight chosen terms, options, the table, and the address bar. |
+| `js/api.js` | `api.getStatus`, `api.searchTerms`, `api.publicationsPerYear`, `api.papersPerYear`: calls to the API at `config.js`'s `apiBase` (`/api/v1` if unset). |
+| `js/chart.js` | `chart.draw`: the D3 line chart of any yearly measure, with a hover line and tooltip, names at the line ends for up to four lines, dashed provisional years over a shaded band, and an optional gray reference line. |
+| `js/app.js` | The page's behavior: search as you type, up to eight chosen terms, options, the measures, the notes, the table, and the address bar. |
 
 - **Up to eight terms**, one color each. A term keeps its color until it is removed, so removing one never repaints the others.
-- **The address bar** holds the view (`/?term=D008175&term=D001943&narrower=0&from=2000&to=2020`), so it can be bookmarked or shared.
-- **The table** under the chart has the same numbers, newest year first, with totals.
+- **Four measures**, chosen with Show. **Papers** is the raw count. **% of all papers** divides by `indexed_papers` that year and **% of cancer papers** by `cancer_papers` (both from `papers-per-year`), so a term that only keeps pace with PubMed's growth shows a flat share. **Growth index** sets a base year to 100, with all indexed papers as a gray line on the same scale; the base year is the first year in the range when every term has papers, unless one is given. A note under the chart says how to read the measure.
+- **Provisional years.** From `provisional_from` on, lines are dashed over a shaded band, the table marks those years, and a note explains why their counts will still rise.
+- **The address bar** holds the view (`/?term=D008175&term=D001943&narrower=0&from=2000&to=2020&measure=index&base=2000`), so it can be bookmarked or shared.
+- **The table** under the chart has the same numbers in the chosen measure, newest year first, with totals for papers and the share over the whole range for the two shares.
 
 ## Code layout
 
@@ -170,7 +200,7 @@ A test fails when the committed file no longer matches the code.
 | `openapi.yaml` | The API's OpenAPI document, generated; do not edit by hand. |
 | `src/ckg_webapp/main.py` | `create_app` (routers under `/api/v1`, the website at `/`, CORS, the `503` handler) and `run`. |
 | `src/ckg_webapp/config.py` | `load_settings`: the config file into `Settings`. |
-| `src/ckg_webapp/stores/` | `Database`: the DuckDB stores attached read-only to one connection, with a status per store. |
+| `src/ckg_webapp/stores/` | `Database`: the DuckDB stores attached read-only to one connection, with a status per store, and `memo` for results computed once, such as the yearly totals. |
 | `src/ckg_webapp/api/` | One router per area. Routes are thin: they call a service and turn its errors into status codes. `dependencies.py` hands routes the `Database`. |
 | `src/ckg_webapp/models/` | Request and response models (pydantic), with descriptions and examples for the documentation. |
 | `src/ckg_webapp/services/` | The work behind the routes, with no HTTP in it. |

@@ -89,11 +89,11 @@ h2 {
 
 /* Controls */
 
+/* Search, then the options on their own row, then the chosen terms. */
 .controls {
 	display: grid;
-	grid-template-columns: minmax(260px, 1fr) auto;
-	gap: 12px 24px;
-	align-items: end;
+	grid-template-columns: 1fr;
+	gap: 12px;
 	margin-top: 24px;
 }
 
@@ -104,6 +104,7 @@ h2 {
 
 .search {
 	position: relative;
+	max-width: 520px;
 }
 
 .search label {
@@ -432,10 +433,4 @@ tfoot td {
 	margin-top: 40px;
 	color: var(--text-secondary);
 	font-size: 13px;
-}
-
-@media (max-width: 700px) {
-	.controls {
-		grid-template-columns: 1fr;
-	}
 }

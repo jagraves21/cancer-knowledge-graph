@@ -433,7 +433,9 @@
 		elements.tableSection.hidden = empty;
 
 		if (state.result) {
-			if (state.result.start_year === null) {
+			var noCounts = !state.result.series.length || !state.result.series[0].counts.length;
+
+			if (noCounts) {
 				showMessage("No papers for these terms in this range.");
 			} else {
 				showMessage(view.message || "", view.isError);
@@ -739,7 +741,7 @@
 
 	// Shares can be small (a rare cancer is a tiny part of PubMed): three significant digits.
 	function formatPercent(value) {
-		return (value === 0 ? "0" : d3.format(".3~r")(value)) + "%";
+		return (value === 0 ? "0" : d3.format(".3r")(value)) + "%";
 	}
 
 	function formatNumber(value) {
