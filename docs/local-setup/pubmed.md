@@ -1,0 +1,202 @@
+# Setting Up PubMed
+
+[PubMed](https://pubmed.ncbi.nlm.nih.gov/) is the National Library of Medicine's database of biomedical papers: more than 40 million citations, each with a **PMID** (PubMed ID), such as [40779149](https://pubmed.ncbi.nlm.nih.gov/40779149/), a 2026 paper indexed with *Lung Neoplasms*. NLM publishes all of it for download as XML in two parts: once a year a [baseline](https://ftp.ncbi.nlm.nih.gov/pubmed/baseline/) of every record (the 2026 baseline is files `pubmed26n0001` to `pubmed26n1334`), and every day [update files](https://ftp.ncbi.nlm.nih.gov/pubmed/updatefiles/) with new, revised, and deleted records (`pubmed26n1335` onward). The PubMed build reads both and keeps the newest version of each paper.
+
+The project uses PubMed for two things:
+
+- **A DuckDB file** of every paper's year, journal, and MeSH descriptors. The webapp uses it to count papers per term and per year.
+- **A graph database** of the cancer papers as RDF, loaded into [Apache Jena](https://jena.apache.org/) and served by [Fuseki](https://jena.apache.org/documentation/fuseki2/) as a SPARQL endpoint.
+
+Do [Setting Up MeSH](mesh.md) first: the build uses its `data/mesh/build2026/neoplasms.txt` to choose which papers go into the RDF.
+
+There are two ways through this guide:
+
+- **[A Quick Build](#a-quick-build)** takes a few minutes and keeps no copy of PubMed's files: 10% of the papers in one baseline file and one update file, about 4,400 papers. It is enough for a working website, though the charts will be sparse.
+- **[A 10% Sample](#a-10-sample)** downloads all of PubMed, keeps 10% of the papers (about 4 million), and takes hours. Its charts are close to what the full data would show.
+
+## What You End Up With
+
+| Path | What It Holds | Used By |
+|---|---|---|
+| `data/pubmed/raw2026-10/` | The 10% Sample of PubMed's Files (10% only) | The build |
+| `data/pubmed/build2026-10/` | Parquet Files, RDF Files, and `build.json` | The DuckDB and Jena steps |
+| `data/pubmed/build2026-10/pubmed.duckdb` | The `articles`, `article_mesh`, `latest`, and `database_info` Tables | The webapp's `[stores.pubmed]` |
+| `data/pubmed/build2026-10/tdb2/` | The RDF in a Jena TDB2 Database | Fuseki |
+
+The quick build has the same files in `data/pubmed/build2026-quick/` and has no `raw` directory. Folder names are up to you; these say the baseline year and the share of PubMed, and are the paths the other guides use. Every command runs from the repository root.
+
+The build directory holds:
+
+| File | One Row Per | What It Holds |
+|---|---|---|
+| `articles.parquet` | Paper | PMID, year, journal, languages, publication types, MeSH descriptors, chemicals, and grants |
+| `article_mesh.parquet` | Paper and MeSH Descriptor | `pmid`, `ui`, and `major`: the MeSH descriptors of `articles.parquet`, one per row |
+| `latest.parquet` | Paper | Which input file and record each paper's newest version came from |
+| `rdf/*.nt.gz` | Input File | The cancer papers as gzipped N-Triples |
+| `parts/` | Input File | Every record as read, so a rerun skips unchanged files |
+| `build.json` | Build | What each part was made from, and a `summary` that becomes `database_info` |
+
+## Installing Jena and Fuseki
+
+The Jena steps need Java 11 or later and [Apache Jena and Fuseki 4.10.0](https://archive.apache.org/dist/jena/binaries/) (`apache-jena-4.10.0` and `apache-jena-fuseki-4.10.0`), with their `bin/` directory and the Fuseki directory on your `PATH`, so that `tdb2.tdbloader` and `fuseki-server` run. Jena 5 needs Java 17.
+
+## A Quick Build
+
+### 1. Build the Parquet and RDF Files
+
+```bash
+uv run sources/pubmed/scripts/build.py --in https://ftp.ncbi.nlm.nih.gov/pubmed/ \
+	--out data/pubmed/build2026-quick --limit 1 --rate 0.1 \
+	--mesh-filter data/mesh/build2026/neoplasms.txt
+```
+
+This streams the first baseline file and the first update file from NCBI (about 60 MB, read twice: once for the table and once for the RDF) and keeps 10% of their papers. Nothing from NCBI is saved, only the build. The first baseline file holds the oldest PMIDs, so most of these papers are from the 1970s; the update file adds papers from early 2026.
+
+### 2. Build the DuckDB File
+
+```bash
+uv run libs/ckg_duckdb/scripts/load.py data/pubmed/build2026-quick --out data/pubmed/build2026-quick/pubmed.duckdb --overwrite
+```
+
+### 3. Load the RDF into Jena
+
+```bash
+rm -rf data/pubmed/build2026-quick/tdb2
+tdb2.tdbloader --loc data/pubmed/build2026-quick/tdb2 data/pubmed/build2026-quick/rdf/*.nt.gz
+```
+
+`tdb2.tdbloader` adds to whatever the database already holds, so a paper dropped from the build would stay in it; delete the database first when loading again. It takes a few seconds.
+
+### 4. Start Fuseki
+
+```bash
+fuseki-server --tdb2 --loc data/pubmed/build2026-quick/tdb2 /pubmed
+```
+
+Fuseki runs in the foreground until you press Ctrl+C. It serves the database, read-only, as the dataset `/pubmed`: the SPARQL endpoint is <http://localhost:3030/pubmed/sparql>, and <http://localhost:3030/> has a page for trying queries.
+
+### 5. Check the Result
+
+In another terminal:
+
+```bash
+uv run python -c "
+import duckdb
+db = duckdb.connect('data/pubmed/build2026-quick/pubmed.duckdb', read_only=True)
+print(db.sql('SELECT articles, min_year, max_year, sample FROM database_info'))
+print(db.sql('SELECT count(*) AS article_mesh FROM article_mesh'))
+"
+curl -s http://localhost:3030/pubmed/sparql -H 'Accept: text/csv' \
+	--data-urlencode 'query=SELECT (COUNT(*) AS ?articles) WHERE { ?a a <http://purl.org/spar/fabio/JournalArticle> }'
+```
+
+The first table shows about 4,400 articles and the sample settings; the `curl` prints how many of them are cancer papers in the graph.
+
+## A 10% Sample
+
+### 1. Download a 10% Sample
+
+```bash
+uv run sources/pubmed/scripts/fetch.py --out data/pubmed/raw2026-10 --rate 0.1
+```
+
+This streams every baseline and update file from NCBI and writes only the sampled papers, so it downloads all of PubMed (about 75 GB) but keeps about a tenth of it on disk. It takes hours. It can be stopped and run again: it picks up where it stopped, and later runs add the newest update files. A directory remembers its rate and salt, so a different `--rate` there is an error.
+
+### 2. Serve the Sample as a Mirror
+
+In its own terminal:
+
+```bash
+uv run sources/pubmed/scripts/serve.py --root data/pubmed/raw2026-10
+```
+
+This serves the sample at `http://127.0.0.1:8000/pubmed/`, with the same paths as NCBI, until you press Ctrl+C. Anything that reads PubMed from a URL can then read the sample instead, for example `fetch.py --base-url` on another machine. The build can also read `data/pubmed/raw2026-10` directly, as the [Summary](#summary) does.
+
+### 3. Build the Parquet and RDF Files
+
+```bash
+uv run sources/pubmed/scripts/build.py --in http://127.0.0.1:8000/pubmed/ \
+	--out data/pubmed/build2026-10 \
+	--mesh-filter data/mesh/build2026/neoplasms.txt
+```
+
+Every paper goes into `articles.parquet`; only the cancer papers, those with a descriptor in `neoplasms.txt`, go into the RDF. After fetching new update files, run it again: only the files that changed are read.
+
+### 4. Build the DuckDB File
+
+```bash
+uv run libs/ckg_duckdb/scripts/load.py data/pubmed/build2026-10 --out data/pubmed/build2026-10/pubmed.duckdb --overwrite
+```
+
+### 5. Load the RDF into Jena
+
+```bash
+rm -rf data/pubmed/build2026-10/tdb2
+tdb2.tdbloader --loc data/pubmed/build2026-10/tdb2 data/pubmed/build2026-10/rdf/*.nt.gz
+```
+
+### 6. Start Fuseki
+
+```bash
+fuseki-server --tdb2 --loc data/pubmed/build2026-10/tdb2 /pubmed
+```
+
+### 7. Check the Result
+
+Run the check from the quick build with `build2026-quick` changed to `build2026-10`.
+
+## Sampling Again from a Sample
+
+Sampling keeps a PMID when a hash of it, with the salt, falls below the rate, and the rate is always a share of all of PubMed. Samples with the same salt therefore nest: taking `--rate 0.1` again from `raw2026-10` with the same salt keeps all of it, not 10% of it. For 1% of PubMed from the 10% sample, either use the same salt with the smaller rate (exactly the 1% inside the 10%), or a different salt with the same rate (an independent 10% of the 10%):
+
+```bash
+uv run sources/pubmed/scripts/build.py --in data/pubmed/raw2026-10 --out data/pubmed/build2026-1 --rate 0.01
+uv run sources/pubmed/scripts/build.py --in data/pubmed/raw2026-10 --out data/pubmed/build2026-1b --rate 0.1 --salt b
+```
+
+`build.py` does not work out what share of PubMed a build holds; it records the `--rate` and `--salt` it was given. Name build folders with that in mind.
+
+## Troubleshooting
+
+- **`build.py` says the inputs mix baseline years.** A directory holds one baseline year. When NLM publishes the next year's baseline (`pubmed27n…`), download it into a new directory, such as `raw2027-10`, and build MeSH for the same year.
+- **`tdb2.tdbloader` or `fuseki-server` is not found.** Put Jena's `bin/` directory and the Fuseki directory on your `PATH`, and check `java -version`.
+- **Fuseki says the address is in use.** Another Fuseki is already running on port 3030; stop it, or add `--port 3031`.
+- **Fuseki has papers the build no longer has.** `tdb2/` was loaded on top of an older load; delete it and load it again.
+
+## Summary
+
+Every step above, in order, from the repository root. Each command can be run again: `build.py` redoes only what changed, `load.py` has `--overwrite`, and the old `tdb2/` is deleted before loading. Fuseki runs in the foreground, so it comes last; the checks go in another terminal.
+
+The quick build:
+
+```bash
+uv run sources/pubmed/scripts/build.py --in https://ftp.ncbi.nlm.nih.gov/pubmed/ --out data/pubmed/build2026-quick --limit 1 --rate 0.1 --mesh-filter data/mesh/build2026/neoplasms.txt
+uv run libs/ckg_duckdb/scripts/load.py data/pubmed/build2026-quick --out data/pubmed/build2026-quick/pubmed.duckdb --overwrite
+rm -rf data/pubmed/build2026-quick/tdb2
+tdb2.tdbloader --loc data/pubmed/build2026-quick/tdb2 data/pubmed/build2026-quick/rdf/*.nt.gz
+fuseki-server --tdb2 --loc data/pubmed/build2026-quick/tdb2 /pubmed
+```
+
+The 10% sample, building from the download directly instead of through the mirror:
+
+```bash
+uv run sources/pubmed/scripts/fetch.py --out data/pubmed/raw2026-10 --rate 0.1
+uv run sources/pubmed/scripts/build.py --in data/pubmed/raw2026-10 --out data/pubmed/build2026-10 --mesh-filter data/mesh/build2026/neoplasms.txt
+uv run libs/ckg_duckdb/scripts/load.py data/pubmed/build2026-10 --out data/pubmed/build2026-10/pubmed.duckdb --overwrite
+rm -rf data/pubmed/build2026-10/tdb2
+tdb2.tdbloader --loc data/pubmed/build2026-10/tdb2 data/pubmed/build2026-10/rdf/*.nt.gz
+fuseki-server --tdb2 --loc data/pubmed/build2026-10/tdb2 /pubmed
+```
+
+The checks, in another terminal (for the 10% sample, change `build2026-quick` to `build2026-10`):
+
+```bash
+uv run python -c "
+import duckdb
+db = duckdb.connect('data/pubmed/build2026-quick/pubmed.duckdb', read_only=True)
+print(db.sql('SELECT articles, min_year, max_year, sample FROM database_info'))
+print(db.sql('SELECT count(*) AS article_mesh FROM article_mesh'))
+"
+curl -s http://localhost:3030/pubmed/sparql -H 'Accept: text/csv' \
+	--data-urlencode 'query=SELECT (COUNT(*) AS ?articles) WHERE { ?a a <http://purl.org/spar/fabio/JournalArticle> }'
+```

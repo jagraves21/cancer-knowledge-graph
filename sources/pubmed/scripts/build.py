@@ -7,14 +7,23 @@ read once into Parquet parts; the newest record of each PMID wins and
 deleted PMIDs are dropped. The output directory gets articles.parquet
 (every article), rdf/*.nt.gz (only articles with a MeSH descriptor
 from --mesh-filter, or all of them without it), and build.json, which
-records the article count, year range, and the fetch's sample settings.
+records the article count, year range, and the sample settings.
+
+--limit reads only the lowest-numbered files of baseline/ and
+updatefiles/, and --rate and --salt keep only the PMIDs fetch.py would
+keep, as each file is read. Together they make a small build straight
+from NCBI with no local copy. The sample recorded in build.json is
+--rate and --salt when given, otherwise the local directory's.
 
 Run it again after fetching new update files: only what changed is redone.
 
 Examples:
 
-	uv run sources/pubmed/scripts/build.py --in data/pubmed/sample10 --out data/pubmed/build10 \
-		--mesh-filter data/mesh/neoplasms.txt --workers 4
+	uv run sources/pubmed/scripts/build.py --in data/pubmed/raw2026-10 --out data/pubmed/build2026-10 \
+		--mesh-filter data/mesh/build2026/neoplasms.txt --workers 4
+
+	uv run sources/pubmed/scripts/build.py --in https://ftp.ncbi.nlm.nih.gov/pubmed/ \
+		--out data/pubmed/build2026-quick --limit 1 --rate 0.1
 
 	uv run sources/pubmed/scripts/build.py --in http://127.0.0.1:8000/pubmed/ --out data/pubmed/build
 """
@@ -37,6 +46,9 @@ def parse_args():
 
 	parser.add_argument("--in", dest="source", required=True, help="Local PubMed directory, or a PubMed root URL.")
 	parser.add_argument("--out", type=Path, required=True, help="Output directory.")
+	parser.add_argument("--limit", type=int, help="Read at most this many data files per directory (the lowest-numbered ones).")
+	parser.add_argument("--rate", type=float, help="Keep this fraction of PMIDs, from 0 to 1, as fetch.py --rate does.")
+	parser.add_argument("--salt", default="", help="Salt for the PMID hash with --rate (default \"\").")
 	parser.add_argument("--mesh-filter", type=Path, help="File of MeSH UIs, one per line; only matching articles go into the RDF.")
 	parser.add_argument(
 		"--workers",
@@ -54,10 +66,10 @@ def main():
 
 	try:
 		if args.source.startswith(("http://", "https://")):
-			inputs = remote_inputs(BulkClient(args.source, HTTPTransport(timeout=120)))
+			inputs = remote_inputs(BulkClient(args.source, HTTPTransport(timeout=120)), limit=args.limit)
 			sample = None
 		else:
-			inputs = local_inputs(args.source)
+			inputs = local_inputs(args.source, limit=args.limit)
 			sample = Manifest.load(args.source).sample
 
 		mesh_filter = load_mesh_filter(args.mesh_filter) if args.mesh_filter else None
@@ -66,6 +78,8 @@ def main():
 			inputs,
 			args.out,
 			sample=sample,
+			rate=args.rate,
+			salt=args.salt,
 			mesh_filter=mesh_filter,
 			workers=args.workers,
 			progress=TqdmProgress(disable=args.no_progress),

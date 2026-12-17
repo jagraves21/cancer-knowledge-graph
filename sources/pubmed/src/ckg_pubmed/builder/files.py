@@ -14,6 +14,7 @@ from ckg_utils.rdf import NTriplesWriter
 
 from ..models import PubmedArticle
 from ..parse import iter_records
+from ..sample import keep_pmid
 from .rows import DELETED_COLUMNS, PART_COLUMNS, article_row
 from .triples import article_triples
 
@@ -34,8 +35,12 @@ def open_source(item):
 		response.close()
 
 
-def write_parts(item, articles_path, deleted_path):
+def write_parts(item, articles_path, deleted_path, rate=None, salt=""):
 	"""Write an input's article rows and deleted PMIDs to two Parquet files.
+
+	With ``rate``, only articles whose PMID ``keep_pmid(pmid, rate, salt)``
+	keeps are written; every record still counts for ``position``.
+	Deleted PMIDs are all written.
 
 	Returns:
 		``(articles, deleted)``, the numbers of rows written.
@@ -48,6 +53,10 @@ def write_parts(item, articles_path, deleted_path):
 		for position, record in enumerate(iter_records(source)):
 			if isinstance(record, PubmedArticle):
 				row = article_row(record)
+
+				if rate is not None and not keep_pmid(row["pmid"], rate, salt):
+					continue
+
 				row["source_file"] = item.name
 				row["source_modified"] = item.modified_utc
 				row["position"] = position
