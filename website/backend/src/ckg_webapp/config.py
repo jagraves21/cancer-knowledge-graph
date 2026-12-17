@@ -6,11 +6,11 @@ also the schema it is attached as, so ``pubmed.articles``):
 
 	[stores.pubmed]
 	kind = "duckdb"
-	path = "data/pubmed/pubmed10.duckdb"
+	path = "data/pubmed/build2026-quick/pubmed.duckdb"
 
 	[stores.mesh]
 	kind = "duckdb"
-	path = "data/mesh/mesh2027.duckdb"
+	path = "data/mesh/build2026/mesh.duckdb"
 
 Relative paths are relative to the directory the server is started
 from, like every path given to the repo's scripts.

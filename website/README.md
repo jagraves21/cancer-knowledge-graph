@@ -11,6 +11,7 @@ The backend can serve both, from the repository root:
 
 ```bash
 cp website/backend/webapp.example.toml website/backend/webapp.toml
+cp website/frontend/config.example.js website/frontend/config.js
 uv run website/backend/scripts/serve.py --config website/backend/webapp.toml --frontend website/frontend
 ```
 

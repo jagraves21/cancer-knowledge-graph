@@ -23,18 +23,15 @@ info:
     `GET /api/v1/pubmed/publications-per-year?term=D008175&term=D001943`
     for papers per year for each term.
 
-    Counts come from the PubMed build the server was given. When that build
-    is a sample of PubMed, `sample_rate` says so and counts are sample
-    counts.
+    Counts come from the PubMed build the server was given.
   version: 0.1.0
 paths:
   /api/v1/status:
     get:
       tags:
       - Status
-      summary: Show which data stores are loaded
-      description: Returns every store named in the config file, whether it could be opened, and the database_info
-        its source wrote. ready is true only when every store is available.
+      summary: Show which data stores are up
+      description: Returns every store named in the config file and whether it could be opened.
       operationId: get_status
       responses:
         '200':
@@ -88,7 +85,7 @@ paths:
           content:
             application/json:
               example:
-                detail: 'Store ''mesh'' is unavailable: No file at data/mesh/mesh2027.duckdb'
+                detail: 'Store ''mesh'' is unavailable: No file at data/mesh/build2026/mesh.duckdb'
         '422':
           description: Validation Error
           content:
@@ -178,23 +175,11 @@ paths:
           content:
             application/json:
               example:
-                detail: 'Store ''mesh'' is unavailable: No file at data/mesh/mesh2027.duckdb'
+                detail: 'Store ''mesh'' is unavailable: No file at data/mesh/build2026/mesh.duckdb'
 components:
   schemas:
     GetStatusResponse:
       properties:
-        version:
-          type: string
-          title: Version
-          description: The API version.
-          examples:
-          - 0.1.0
-        ready:
-          type: boolean
-          title: Ready
-          description: Whether every configured store is available.
-          examples:
-          - true
         stores:
           items:
             $ref: '#/components/schemas/StoreStatusModel'
@@ -203,8 +188,6 @@ components:
           description: Every configured store, in config file order.
       type: object
       required:
-      - version
-      - ready
       - stores
       title: GetStatusResponse
     HTTPValidationError:
@@ -240,15 +223,6 @@ components:
           description: Whether papers indexed with narrower terms were counted.
           examples:
           - true
-        sample_rate:
-          anyOf:
-          - type: number
-          - type: 'null'
-          title: Sample Rate
-          description: Fraction of PubMed the data is a sample of, such as 0.1; null for all of PubMed
-            or when unknown. Counts are sample counts.
-          examples:
-          - 0.1
         series:
           items:
             $ref: '#/components/schemas/TermSeriesModel'
@@ -260,7 +234,6 @@ components:
       - start_year
       - end_year
       - include_narrower
-      - sample_rate
       - series
       title: PublicationsPerYearResponse
     SearchTermsResponse:
@@ -290,49 +263,15 @@ components:
           description: The store's name in the config file, such as pubmed or mesh.
           examples:
           - pubmed
-        kind:
-          type: string
-          title: Kind
-          description: The kind of store. Only duckdb for now.
-          examples:
-          - duckdb
-        location:
-          type: string
-          title: Location
-          description: 'Where the store lives: a file path for duckdb.'
-          examples:
-          - data/pubmed/pubmed10.duckdb
         available:
           type: boolean
           title: Available
           description: Whether the store could be opened.
           examples:
           - true
-        error:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Error
-          description: Why the store is unavailable; null when it is available.
-          examples:
-          - null
-        info:
-          anyOf:
-          - additionalProperties: true
-            type: object
-          - type: 'null'
-          title: Info
-          description: 'The store''s database_info row: schema version, when it was made, counts, and
-            source-specific details such as the PubMed sample rate or the MeSH year.'
-          examples:
-          - articles: 3712345
-            sample_rate: 0.1
-            schema_version: 1
       type: object
       required:
       - name
-      - kind
-      - location
       - available
       title: StoreStatusModel
     TermModel:
@@ -455,6 +394,6 @@ components:
       title: YearCountModel
 tags:
 - name: Status
-  description: Which data stores are loaded and what they were built from.
+  description: Which data stores are up.
 - name: PubMed
   description: Find cancer terms and count papers per year.

@@ -23,32 +23,14 @@ router = APIRouter(
 @router.get(
 	"",
 	response_model=GetStatusResponse,
-	summary="Show which data stores are loaded",
-	description=(
-		"Returns every store named in the config file, whether it could be "
-		"opened, and the database_info its source wrote. ready is true only "
-		"when every store is available."
-	),
+	summary="Show which data stores are up",
+	description="Returns every store named in the config file and whether it could be opened.",
 	operation_id="get_status",
 	response_description="The configured stores and their state.",
 )
 def get_status_endpoint(
 	database: Annotated[Database, Depends(get_database)],
 ) -> GetStatusResponse:
-	version, ready, statuses = get_status(database)
-
 	return GetStatusResponse(
-		version=version,
-		ready=ready,
-		stores=[
-			StoreStatusModel(
-				name=status.name,
-				kind=status.kind,
-				location=status.location,
-				available=status.available,
-				error=status.error,
-				info=status.info,
-			)
-			for status in statuses
-		],
+		stores=[StoreStatusModel(name=status.name, available=status.available) for status in get_status(database)],
 	)

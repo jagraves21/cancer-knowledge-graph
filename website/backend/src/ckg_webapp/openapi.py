@@ -19,15 +19,13 @@ descriptors under C04 Neoplasms), then
 `GET /api/v1/pubmed/publications-per-year?term=D008175&term=D001943`
 for papers per year for each term.
 
-Counts come from the PubMed build the server was given. When that build
-is a sample of PubMed, `sample_rate` says so and counts are sample
-counts.
+Counts come from the PubMed build the server was given.
 """
 
 OPENAPI_TAGS = [
 	{
 		"name": "Status",
-		"description": "Which data stores are loaded and what they were built from.",
+		"description": "Which data stores are up.",
 	},
 	{
 		"name": "PubMed",

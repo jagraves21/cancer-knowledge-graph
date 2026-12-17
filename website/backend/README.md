@@ -13,13 +13,11 @@ flowchart LR
 
 ## Running it
 
-```bash
-# Build the stores. There is no loader yet: the sources deliver Parquet and
-# RDF files only (see sources/pubmed and sources/mesh), and the DuckDB files
-# below have to be made from them.
+[`docs/local-setup/`](../../docs/local-setup/) covers building the databases and running the website, on one server or on two. In short, from the repository root:
 
-# Say where they are, then serve the API and the website.
+```bash
 cp website/backend/webapp.example.toml website/backend/webapp.toml
+cp website/frontend/config.example.js website/frontend/config.js
 uv run website/backend/scripts/serve.py --config website/backend/webapp.toml --frontend website/frontend
 ```
 
@@ -40,13 +38,13 @@ Then open <http://127.0.0.1:8080/>. The interactive API documentation is at `/do
 ```toml
 [stores.pubmed]
 kind = "duckdb"
-path = "data/pubmed/pubmed10.duckdb"
+path = "data/pubmed/build2026-quick/pubmed.duckdb"
 ```
 
 - **`kind`** is `duckdb` for now. A SPARQL store such as Fuseki will be another kind with an `endpoint` instead of a `path`.
 - **`path`** is relative to the directory the server is started from.
 - **The name** is how services refer to the store. DuckDB stores are attached read-only to one connection under their names, so a query can join them: `pubmed.article_mesh` to `mesh.tree_numbers`.
-- **A missing or unreadable store** does not stop the server. It shows as unavailable in `/api/v1/status`, and routes that need it answer `503`.
+- **A missing or unreadable store** does not stop the server. It shows as unavailable in `/api/v1/status`, the server logs why, and routes that need it answer `503` with the reason.
 
 ## API
 
@@ -54,7 +52,7 @@ All routes live under `/api/v1`.
 
 ### `GET /api/v1/status`
 
-Which stores are configured, whether each could be opened, and its `database_info` row.
+Which stores are configured and whether each could be opened. Nothing else: not the file paths and not what the data was built from. Why a store is down is in the server's log, and in the `503` a route that needs it answers.
 
 ```bash
 curl http://127.0.0.1:8080/api/v1/status
@@ -62,15 +60,9 @@ curl http://127.0.0.1:8080/api/v1/status
 
 ```json
 {
-  "version": "0.1.0",
-  "ready": true,
   "stores": [
-    {"name": "pubmed", "kind": "duckdb", "location": "data/pubmed/pubmed10.duckdb",
-     "available": true, "error": null,
-     "info": {"schema_version": 1, "articles": 3712345, "sample_rate": 0.1, "...": "..."}},
-    {"name": "mesh", "kind": "duckdb", "location": "data/mesh/mesh2027.duckdb",
-     "available": true, "error": null,
-     "info": {"schema_version": 1, "mesh_year": 2027, "...": "..."}}
+    {"name": "pubmed", "available": true},
+    {"name": "mesh", "available": true}
   ]
 }
 ```
@@ -121,7 +113,6 @@ curl 'http://127.0.0.1:8080/api/v1/pubmed/publications-per-year?term=D008175&ter
   "start_year": 2020,
   "end_year": 2022,
   "include_narrower": true,
-  "sample_rate": 0.1,
   "series": [
     {"ui": "D008175", "name": "Lung Neoplasms", "total": 4821,
      "counts": [{"year": 2020, "papers": 1534}, {"year": 2021, "papers": 1660}, {"year": 2022, "papers": 1627}]},
@@ -133,7 +124,7 @@ curl 'http://127.0.0.1:8080/api/v1/pubmed/publications-per-year?term=D008175&ter
 
 - **Narrower terms** follow PubMed's own MeSH explosion: every tree number of the term counts, so Lung Neoplasms includes what sits under it in C08 as well as C04. A paper with several matching terms counts once.
 - **Every year in the range** gets a count, zeros included, so series line up for a chart. Papers without a year are left out.
-- **`sample_rate`** comes from the PubMed store's `database_info`. When it is set, the data is a sample of PubMed and the counts are sample counts; it is `null` for all of PubMed or when unknown.
+- **Counts are what the PubMed database holds.** The API does not know whether that database was built from all of PubMed or a sample of it.
 
 ### Errors
 
@@ -155,19 +146,19 @@ A test fails when the committed file no longer matches the code.
 
 ## Website
 
-`website/frontend/` is plain HTML, CSS and JavaScript with no build step, served at `/` by `--frontend`. Charts use [D3](https://d3js.org) 7.9.2, committed under `website/frontend/vendor/d3/` (see the README there), so the site works offline.
+`website/frontend/` is plain HTML, CSS and JavaScript with no build step, served at `/` by `--frontend` or by any static file server. `config.js` (git-ignored; start from `config.example.js`) says where the API is: `/api/v1` on the same server, or a full address such as `http://127.0.0.1:8080/api/v1` when the API runs elsewhere. Charts use [D3](https://d3js.org) 7.9.2, committed under `website/frontend/vendor/d3/` (see the README there), so the site works offline.
 
 | Path | Purpose |
 | --- | --- |
 | `index.html` | The PubMed page: term search, chosen terms, options, chart and table. |
+| `config.example.js` | The settings to copy to `config.js`: `apiBase`, where the API is. |
 | `css/style.css` | Layout and colors. Light and dark colors are CSS variables; `--series-1` to `--series-8` are the line colors, in a fixed color-blind-safe order. |
-| `js/api.js` | `api.getStatus`, `api.searchTerms`, `api.publicationsPerYear`: calls to the API. |
+| `js/api.js` | `api.getStatus`, `api.searchTerms`, `api.publicationsPerYear`: calls to the API at `config.js`'s `apiBase` (`/api/v1` if unset). |
 | `js/chart.js` | `chart.draw`: the D3 line chart, with a hover line and tooltip, and names at the line ends for up to four terms. |
 | `js/app.js` | The page's behavior: search as you type, up to eight chosen terms, options, the table, and the address bar. |
 
 - **Up to eight terms**, one color each. A term keeps its color until it is removed, so removing one never repaints the others.
 - **The address bar** holds the view (`/?term=D008175&term=D001943&narrower=0&from=2000&to=2020`), so it can be bookmarked or shared.
-- **Sample data** is labelled: the note under the title and the y axis say when counts come from a sample of PubMed.
 - **The table** under the chart has the same numbers, newest year first, with totals.
 
 ## Code layout
