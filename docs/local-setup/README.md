@@ -4,9 +4,19 @@ These guides take you from a fresh clone to the website running on your machine,
 
 Every command runs from the repository root, and everything the guides download or build goes under `data/`, which git ignores.
 
-## Before You Start
+## Dependencies
 
-You need Python 3.12 or later, [uv](https://docs.astral.sh/uv/), and the repository set up with `uv sync --all-packages`, as in [Setup](../../README.md#setup) in the top-level README.
+Install everything here before starting the guides. Python packages come from `uv sync --all-packages`, as in [Setup](../../README.md#setup) in the top-level README, so only software outside Python is listed.
+
+| Software | Version | Needed For | Get It |
+|---|---|---|---|
+| Python | 3.12 or Later | Every Step | [python.org](https://www.python.org/downloads/) |
+| uv | Any Recent | Every Step | [docs.astral.sh/uv](https://docs.astral.sh/uv/getting-started/installation/) |
+| Java | 11 or Later (17 for Jena 5) | Jena and Fuseki | Any JDK, such as [Adoptium](https://adoptium.net/) |
+| Apache Jena | 4.10.0 | Loading the RDF (`tdb2.tdbloader`), Step 2 | [archive.apache.org](https://archive.apache.org/dist/jena/binaries/) (`apache-jena-4.10.0`) |
+| Apache Jena Fuseki | 4.10.0 | Serving the RDF (`fuseki-server`), Step 2 | [archive.apache.org](https://archive.apache.org/dist/jena/binaries/) (`apache-jena-fuseki-4.10.0`) |
+
+Put Jena's `bin/` directory and the Fuseki directory on your `PATH`, so that `tdb2.tdbloader` and `fuseki-server` run; [Installing Jena and Fuseki](pubmed.md#installing-jena-and-fuseki) in the PubMed guide has the details. The website alone does not need Jena or Fuseki yet (see [below](#how-the-steps-depend-on-each-other)).
 
 ## The Steps
 
