@@ -225,7 +225,7 @@ A test fails when the committed file no longer matches the code.
 | Path | Purpose |
 | --- | --- |
 | `index.html` | The Trends page: term search, chosen terms, options, chart, notes, and table. |
-| `breakdown.html` | The Breakdown page: one term, its breadcrumb, counting and measure options, the chart with a legend, notes, and a table of subterms. |
+| `breakdown.html` | The Breakdown page: one term, its breadcrumb, counting and measure options, the chart with a legend, notes, What Drove the Change, and a table of subterms. |
 | `examples/` | Settings to copy to `config.js`: `apiBase`, where the API is, for one server or two. |
 | `css/style.css` | Layout and colors. Light and dark colors are CSS variables; `--series-1` to `--series-8` are the line colors, in a fixed color-blind-safe order. |
 | `js/api.js` | `api.getStatus`, `api.searchTerms`, `api.publicationsPerYear`, `api.papersPerYear`: calls to the API at `config.js`'s `apiBase` (`/api/v1` if unset). |
@@ -234,6 +234,7 @@ A test fails when the committed file no longer matches the code.
 | `js/term-picker.js` | `termPicker.create`: the search box with suggestions and the chosen terms as chips, for up to eight terms or exactly one. |
 | `js/charts/shared.js` | `chartParts`: the pieces every chart uses, such as the frame, year and value axes, the provisional band, labels at the right, and the tooltip. |
 | `js/charts/stacked.js` | `stackedChart.draw`: the stacked area chart of parts that add up to a whole, with a hover line and a tooltip that lists every part and the total. |
+| `js/charts/bars.js` | `barChart.draw`: horizontal bars of signed values, such as changes, growing left or right from zero, with each value at the end of its bar. |
 | `js/charts/line.js` | `lineChart.draw`: the line chart of any yearly measure, with a hover line and tooltip, names at the line ends for up to four lines, dashed provisional years, and an optional gray reference line. |
 | `js/pages/trends.js` | The Trends page's behavior: up to eight terms, options, the measures, the notes, the table, and the address bar. |
 | `js/pages/breakdown.js` | The Breakdown page's behavior: one term, drilling down and back up, full or fractional counting, papers or shares, the notes, the table, and the address bar. |
@@ -241,6 +242,7 @@ A test fails when the committed file no longer matches the code.
 - **One HTML file per page**, listed in `js/nav.js`. Every page loads `d3`, `config.js`, `api.js`, `util.js`, and `nav.js` first, then the modules it uses, and its own `js/pages/<page>.js` last. A page is added to the navigation only once it exists; a test checks both.
 - **The navigation** sits beside the site name. Its links carry the chosen terms (`term=...`), so a term stays chosen when you switch pages; a page that shows one term uses the first.
 - **The Breakdown page** (`breakdown.html?term=D009371&counting=full&measure=share&major=1&from=2000&to=2020`) starts at Neoplasms when no term is given. Fractional counting is drawn as a stacked area that adds up to the term, with Unspecified in gray; full counting as lines, never stacked, with the term as a gray line. Show switches between papers and the share of the term's papers. A subterm with subterms of its own can be clicked, in the legend or the table, to break it down; the breadcrumb goes back up. Notes under the chart explain the counting, the overlap, Unspecified, and why a subterm can count fewer papers here than on Trends.
+- **What drove the change** on the Breakdown page compares two periods (`earlier=2015-2019&recent=2020-2024`; by default the newest five years that are not provisional and the five before). Each bar is one part's change in average papers a year, or in percentage points of the term's papers when Show is a share. It always uses fractional counts, which the page already has, so the bars add up exactly to the term's change and no extra API call is needed.
 - **Up to eight terms**, one color each. A term keeps its color until it is removed, so removing one never repaints the others.
 - **Four measures**, chosen with Show. **Papers** is the raw count. **% of all papers** divides by `indexed_papers` that year and **% of cancer papers** by `cancer_papers` (both from `papers-per-year`), so a term that only keeps pace with PubMed's growth shows a flat share. **Growth index** sets a base year to 100, with all indexed papers as a gray line on the same scale; the base year is the first year in the range when every term has papers, unless one is given. A note under the chart says how to read the measure.
 - **Major topic only** counts a paper only when the term is one of its main subjects, for the terms and for the totals behind the shares and the index alike. A note under the chart says so while it is on.
