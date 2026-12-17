@@ -157,12 +157,15 @@ ESearch lists at most 10,000 PMIDs per query, so the range is split in half unti
 
 ### `build.py`: The Parquet Table and the RDF Graph
 
-Reads every input once into Parquet parts, keeps the newest record of each PMID, drops deleted PMIDs, and writes `articles.parquet` and `rdf/*.nt.gz` (see [Outputs](#outputs)). Running it again after fetching new files only redoes what changed: unchanged inputs are not read again, and only RDF files whose chosen records changed are rewritten. Records from `fetch_recent.py` count as the newest. When `--in` is a directory, the sample rate and salt from its `manifest.json` are recorded in `build.json`. When NLM publishes a new year's baseline, start a new directory: the build refuses to mix baseline years.
+Reads every input once into Parquet parts, keeps the newest record of each PMID, drops deleted PMIDs, and writes `articles.parquet`, `article_mesh.parquet`, and `rdf/*.nt.gz` (see [Outputs](#outputs)). Running it again after fetching new files only redoes what changed: unchanged inputs are not read again, and only RDF files whose chosen records changed are rewritten. Records from `fetch_recent.py` count as the newest. `--limit` reads only the lowest-numbered files of `baseline/` and `updatefiles/`, and `--rate` and `--salt` keep only the PMIDs `fetch.py` would keep, as each file is read; together they make a small build straight from NCBI with no local copy. `build.json` records `--rate` and `--salt` when they are given, and otherwise, when `--in` is a directory, the sample rate and salt from its `manifest.json`. Changing `--rate` or `--salt` makes the next run read every file again. When NLM publishes a new year's baseline, start a new directory: the build refuses to mix baseline years.
 
 | Option | Default | Meaning |
 |---|---|---|
 | `--in` | required | A directory from `fetch.py`, or a PubMed root URL (NCBI or a mirror) read as a stream. |
 | `--out` | required | Output directory. |
+| `--limit` | none | Read at most this many data files per directory (the lowest-numbered ones). |
+| `--rate` | every record | Keep this fraction of PMIDs, from 0 to 1, as `fetch.py --rate` does. |
+| `--salt` | `""` | Salt for the PMID hash with `--rate`. |
 | `--mesh-filter` | none | File of MeSH UIs; only articles with one of them go into the RDF. `articles.parquet` always has every article. |
 | `--workers` | up to 4 | Processes for reading and writing files. |
 | `--no-progress` | off | Do not draw progress bars. |
@@ -174,7 +177,13 @@ uv run sources/pubmed/scripts/build.py --in data/pubmed/sample1 --out data/pubme
 
 # Straight from a mirror, with no local copy:
 uv run sources/pubmed/scripts/build.py --in http://127.0.0.1:8000/pubmed/ --out data/pubmed/build
+
+# A small build straight from NCBI: 10% of the first baseline file and the first update file:
+uv run sources/pubmed/scripts/build.py --in https://ftp.ncbi.nlm.nih.gov/pubmed/ --out data/pubmed/build2026-quick \
+	--limit 1 --rate 0.1 --mesh-filter data/mesh/build2026/neoplasms.txt
 ```
+
+Sampling with the same salt nests: a 10% sample of a 10% download with the same salt is the whole download again, since every PMID in it already passed at 0.1. The rate is always a fraction of all of PubMed, so for 1% of all PubMed from a 10% download use `--rate 0.01`; a different `--salt` with `--rate 0.1` gives an independent 10% of the download instead.
 
 The inputs must include at least one baseline file. The filter file has one MeSH UI per line and `#` starts a comment; make one with the MeSH source's `expand.py` (see `sources/mesh/README.md`), for example every descriptor under C04 Neoplasms.
 
@@ -207,12 +216,13 @@ data/pubmed/sample1/
 | Path | What It Holds |
 |---|---|
 | `articles.parquet` | One row per article (columns below). Query it with DuckDB. |
+| `article_mesh.parquet` | One row per article and MeSH descriptor: `pmid`, `ui`, `major`. The `mesh` column of `articles.parquet`, unnested, for joins on the descriptor UI. |
 | `latest.parquet` | PMID to the input file and record that won. |
 | `rdf/{input}.nt.gz` | Gzipped N-Triples for the articles whose newest record is in that input and that pass `--mesh-filter`. |
 | `parts/` | Every record of every input, as read. Lets a rerun skip unchanged inputs. |
 | `build.json` | What each part was made from, and a summary of the build (below). |
 
-The `summary` in `build.json` describes the finished files, so a loader never has to read the fetch directory: `built_utc`, `mapping_version`, `articles`, `min_year`, `max_year`, `newest_source_modified`, and `sample` (`{"rate": ..., "salt": ...}`, or `null` for a full copy or a build read from a URL). Times are ISO 8601 in UTC.
+The `summary` in `build.json` describes the finished files, so a loader never has to read the fetch directory: `built_utc`, `mapping_version`, `articles`, `min_year`, `max_year`, `newest_source_modified`, and `sample` (`{"rate": ..., "salt": ...}`, or `null` for a full copy, or a build read from a URL without `--rate`). Times are ISO 8601 in UTC.
 
 `articles.parquet` columns: `pmid`, `pmid_version`, `year`, `journal_nlm_id`, `journal`, `citation_status`, `languages`, `publication_types`, `mesh` (list of `{ui, major}`), `chemicals`, `supplementary_concepts`, `grants` (list of `{id, acronym, agency, country}`), `source_file`, `source_modified`.
 
