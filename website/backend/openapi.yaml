@@ -1,4 +1,4 @@
-# Generated from the code by webapp/scripts/export_openapi.py; do not edit by hand.
+# Generated from the code by website/backend/scripts/export_openapi.py; do not edit by hand.
 # Change the routes or models, then run the script again.
 openapi: 3.1.0
 info:

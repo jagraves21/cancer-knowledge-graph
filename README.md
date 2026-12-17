@@ -38,10 +38,10 @@ cancer-knowledge-graph/
 ├── sources/               # one package per data source
 │   ├── pubmed/            # PubMed: downloads, sampling, parsing, builds
 │   └── mesh/              # MeSH: descriptor downloads, tree expansion, builds
-├── webapp/                # the API and the website
-│   ├── src/ckg_webapp/    # FastAPI app: API routes, services, data stores
-│   ├── frontend/          # the website: plain HTML, CSS, and JavaScript
-│   └── webapp.example.toml
+├── website/               # the API and the website
+│   ├── backend/           # ckg_webapp: the FastAPI app (API routes, services, data stores)
+│   │   └── webapp.example.toml
+│   └── frontend/          # the website: plain HTML, CSS, and JavaScript
 └── data/                  # git-ignored; downloads and prepared data
 ```
 
@@ -49,7 +49,7 @@ This is a [uv](https://docs.astral.sh/uv/) workspace. Every package uses a `src/
 
 ## The Webapp
 
-The data is explored through the website in `webapp/`, which is built in layers that each know as little as possible:
+The data is explored through the website in `website/`, which is built in layers that each know as little as possible:
 
 ```mermaid
 flowchart LR
@@ -62,7 +62,7 @@ flowchart LR
 - **The website** gets all its data from the backend API. It knows nothing about the data sources or how the data is stored.
 - **The backend API** reads databases and files. It knows how to query them, but nothing about the packages in `sources/`: it never imports them, and it never downloads or builds data.
 - **The source packages** prepare the data. Their scripts write it out as files, such as Parquet and RDF, which are then loaded into databases the API can reach.
-- **The config** (`webapp/webapp.toml`) tells the API where each database or file lives. Pointing the API at new data is a config change, not a code change.
+- **The config** (`website/backend/webapp.toml`) tells the API where each database or file lives. Pointing the API at new data is a config change, not a code change.
 
 ## Running the Website
 

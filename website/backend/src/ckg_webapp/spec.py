@@ -1,4 +1,4 @@
-"""The API's OpenAPI document as YAML, for the committed ``webapp/openapi.yaml``.
+"""The API's OpenAPI document as YAML, for the committed ``website/backend/openapi.yaml``.
 
 The code is the source of truth: routes and pydantic models make the
 document, and ``scripts/export_openapi.py`` writes it out so it can be
@@ -13,7 +13,7 @@ from .main import create_app
 
 
 HEADER = (
-	"# Generated from the code by webapp/scripts/export_openapi.py; do not edit by hand.\n"
+	"# Generated from the code by website/backend/scripts/export_openapi.py; do not edit by hand.\n"
 	"# Change the routes or models, then run the script again.\n"
 )
 
