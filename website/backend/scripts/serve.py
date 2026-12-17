@@ -2,12 +2,12 @@
 """Serve the CKG API, and the website with --frontend.
 
 --config is the webapp's TOML config file, which says where each data
-store lives (see webapp.example.toml). The API is under /api/v1, its
+store lives (see the examples/ directory). The API is under /api/v1, its
 interactive documentation at /docs.
 
 Example:
 
-	uv run website/backend/scripts/serve.py --config website/backend/webapp.toml --frontend website/frontend
+	uv run website/backend/scripts/serve.py --config website/backend/examples/build2026-quick.toml --frontend website/frontend
 """
 
 import argparse

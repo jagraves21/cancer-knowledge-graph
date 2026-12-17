@@ -19,10 +19,14 @@ def test_reads_stores(tmp_path):
 	assert settings.stores["pubmed"].path == Path("data/pubmed.duckdb")
 
 
-def test_example_config_is_valid():
-	example = Path(__file__).parents[2] / "webapp.example.toml"
+@pytest.mark.parametrize("name", ["build2026-quick", "build2026-10"])
+def test_example_configs_are_valid(name):
+	example = Path(__file__).parents[2] / "examples" / f"{name}.toml"
+	stores = load_settings(example).stores
 
-	assert set(load_settings(example).stores) == {"pubmed", "mesh"}
+	assert set(stores) == {"pubmed", "mesh"}
+	assert stores["pubmed"].path == Path(f"data/pubmed/{name}/pubmed.duckdb")
+	assert stores["mesh"].path == Path("data/mesh/build2026/mesh.duckdb")
 
 
 def test_no_stores_is_allowed():
