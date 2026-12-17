@@ -6,7 +6,7 @@ Every command runs from the repository root, and everything the guides download 
 
 ## Dependencies
 
-Install everything here before starting the guides. Python packages come from `uv sync --all-packages`, as in [Setup](../../README.md#setup) in the top-level README, so only software outside Python is listed. [Installing the Dependencies](dependencies.md) has the steps for macOS, Linux, and Windows.
+Install everything here before starting the guides. Python packages come from `uv sync --all-packages`, as in [Setup](../../README.md#setup) in the top-level README, so only software outside Python is listed.
 
 | Software | Version | Needed For | Get It |
 |---|---|---|---|
@@ -15,6 +15,8 @@ Install everything here before starting the guides. Python packages come from `u
 | Java | 11 or Later (17 for Jena 5) | Jena and Fuseki | Any JDK, such as [Adoptium](https://adoptium.net/) |
 | Apache Jena | 4.10.0 | Loading the RDF (`tdb2.tdbloader`), Step 2 | [archive.apache.org](https://archive.apache.org/dist/jena/binaries/) (`apache-jena-4.10.0`) |
 | Apache Jena Fuseki | 4.10.0 | Serving the RDF (`fuseki-server`), Step 2 | [archive.apache.org](https://archive.apache.org/dist/jena/binaries/) (`apache-jena-fuseki-4.10.0`) |
+
+See [Installing the Dependencies](dependencies.md) for help with macOS, Linux, and Windows.
 
 ## The Steps
 
