@@ -38,7 +38,7 @@ _UNAVAILABLE = {
 		"description": "The pubmed or mesh store is not configured or could not be opened.",
 		"content": {
 			"application/json": {
-				"example": {"detail": "Store 'mesh' is unavailable: No file at data/mesh/mesh2027.duckdb"},
+				"example": {"detail": "Store 'mesh' is unavailable: No file at data/mesh/build2026/mesh.duckdb"},
 			},
 		},
 	},
@@ -172,7 +172,6 @@ def publications_per_year_endpoint(
 		start_year=result.start_year,
 		end_year=result.end_year,
 		include_narrower=result.include_narrower,
-		sample_rate=result.sample_rate,
 		series=[
 			TermSeriesModel(
 				ui=series.ui,

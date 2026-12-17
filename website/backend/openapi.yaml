@@ -23,9 +23,7 @@ info:
     `GET /api/v1/pubmed/publications-per-year?term=D008175&term=D001943`
     for papers per year for each term.
 
-    Counts come from the PubMed build the server was given. When that build
-    is a sample of PubMed, `sample_rate` says so and counts are sample
-    counts.
+    Counts come from the PubMed build the server was given.
   version: 0.1.0
 paths:
   /api/v1/status:
@@ -88,7 +86,7 @@ paths:
           content:
             application/json:
               example:
-                detail: 'Store ''mesh'' is unavailable: No file at data/mesh/mesh2027.duckdb'
+                detail: 'Store ''mesh'' is unavailable: No file at data/mesh/build2026/mesh.duckdb'
         '422':
           description: Validation Error
           content:
@@ -178,7 +176,7 @@ paths:
           content:
             application/json:
               example:
-                detail: 'Store ''mesh'' is unavailable: No file at data/mesh/mesh2027.duckdb'
+                detail: 'Store ''mesh'' is unavailable: No file at data/mesh/build2026/mesh.duckdb'
 components:
   schemas:
     GetStatusResponse:
@@ -240,15 +238,6 @@ components:
           description: Whether papers indexed with narrower terms were counted.
           examples:
           - true
-        sample_rate:
-          anyOf:
-          - type: number
-          - type: 'null'
-          title: Sample Rate
-          description: Fraction of PubMed the data is a sample of, such as 0.1; null for all of PubMed
-            or when unknown. Counts are sample counts.
-          examples:
-          - 0.1
         series:
           items:
             $ref: '#/components/schemas/TermSeriesModel'
@@ -260,7 +249,6 @@ components:
       - start_year
       - end_year
       - include_narrower
-      - sample_rate
       - series
       title: PublicationsPerYearResponse
     SearchTermsResponse:
@@ -301,7 +289,7 @@ components:
           title: Location
           description: 'Where the store lives: a file path for duckdb.'
           examples:
-          - data/pubmed/pubmed10.duckdb
+          - data/pubmed/build2026-quick/pubmed.duckdb
         available:
           type: boolean
           title: Available
@@ -323,10 +311,9 @@ components:
           - type: 'null'
           title: Info
           description: 'The store''s database_info row: schema version, when it was made, counts, and
-            source-specific details such as the PubMed sample rate or the MeSH year.'
+            source-specific details such as the MeSH year.'
           examples:
           - articles: 3712345
-            sample_rate: 0.1
             schema_version: 1
       type: object
       required:

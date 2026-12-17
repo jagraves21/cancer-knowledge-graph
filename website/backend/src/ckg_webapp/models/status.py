@@ -19,7 +19,7 @@ class StoreStatusModel(BaseModel):
 
 	location: str = Field(
 		description="Where the store lives: a file path for duckdb.",
-		examples=["data/pubmed/pubmed10.duckdb"],
+		examples=["data/pubmed/build2026-quick/pubmed.duckdb"],
 	)
 
 	available: bool = Field(
@@ -38,9 +38,9 @@ class StoreStatusModel(BaseModel):
 		description=(
 			"The store's database_info row: "
 			"schema version, when it was made, counts, and source-specific details "
-			"such as the PubMed sample rate or the MeSH year."
+			"such as the MeSH year."
 		),
-		examples=[{"schema_version": 1, "articles": 3712345, "sample_rate": 0.1}],
+		examples=[{"schema_version": 1, "articles": 3712345}],
 	)
 
 

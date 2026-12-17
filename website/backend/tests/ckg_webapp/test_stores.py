@@ -39,7 +39,7 @@ def test_info_is_plain_json(stores):
 		database.close()
 
 	assert info["schema_version"] == 1
-	assert info["sample_rate"] == 0.1
+	assert info["articles"] == 6
 	assert isinstance(info["created_utc"], str)
 
 

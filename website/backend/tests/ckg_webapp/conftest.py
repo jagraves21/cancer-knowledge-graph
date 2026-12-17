@@ -48,7 +48,7 @@ ARTICLES = [
 ]
 
 
-def make_pubmed(path, *, sample_rate=0.1):
+def make_pubmed(path):
 	with duckdb.connect(str(path)) as connection:
 		connection.execute("CREATE TABLE articles (pmid BIGINT PRIMARY KEY, year SMALLINT, journal VARCHAR)")
 		connection.execute("CREATE TABLE article_mesh (pmid BIGINT, ui VARCHAR, major BOOLEAN)")
@@ -63,9 +63,8 @@ def make_pubmed(path, *, sample_rate=0.1):
 			"""
 			CREATE TABLE database_info AS
 			SELECT 1 AS schema_version, TIMESTAMPTZ '2026-12-16 06:00:00+00' AS created_utc,
-				6 AS articles, $rate::DOUBLE AS sample_rate
-			""",
-			{"rate": sample_rate},
+				6 AS articles
+			"""
 		)
 
 	return path

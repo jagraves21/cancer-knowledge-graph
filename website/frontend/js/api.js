@@ -1,10 +1,18 @@
 /*
  * Calls to the CKG API. Each function returns a Promise of the parsed JSON
  * and throws an Error with the server's message when a request fails.
+ *
+ * The API's address comes from config.js (window.CKG_CONFIG.apiBase); it
+ * defaults to /api/v1 on the server that served the page.
  */
 
 var api = (function () {
-	var BASE = "/api/v1";
+	var DEFAULT_BASE = "/api/v1";
+	var config = window.CKG_CONFIG || {};
+	var BASE = (config.apiBase || DEFAULT_BASE).replace(/\/+$/, "");
+
+	// The API's documentation page, on the server the API runs on.
+	var DOCS_URL = new URL("/docs", new URL(BASE, window.location.href)).href;
 
 	async function get(path, params) {
 		var url = BASE + path;
@@ -62,6 +70,7 @@ var api = (function () {
 	}
 
 	return {
+		docsUrl: DOCS_URL,
 		getStatus: getStatus,
 		searchTerms: searchTerms,
 		publicationsPerYear: publicationsPerYear,

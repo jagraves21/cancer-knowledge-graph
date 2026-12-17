@@ -43,7 +43,6 @@ class YearCounts:
 	start_year: int | None
 	end_year: int | None
 	include_narrower: bool
-	sample_rate: float | None
 	series: list[TermSeries]
 
 
@@ -184,18 +183,8 @@ def publications_per_year(cursor, uis, *, include_narrower=True, start_year=None
 		start_year=first,
 		end_year=last,
 		include_narrower=include_narrower,
-		sample_rate=_sample_rate(cursor),
 		series=series,
 	)
-
-
-def _sample_rate(cursor):
-	try:
-		row = cursor.execute("SELECT sample_rate FROM pubmed.database_info LIMIT 1").fetchone()
-	except Exception:
-		return None
-
-	return row[0] if row else None
 
 
 def _like(text):

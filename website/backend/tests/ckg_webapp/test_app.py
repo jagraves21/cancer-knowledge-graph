@@ -17,7 +17,7 @@ def test_status_when_ready(stores, client_for):
 	assert body["ready"] is True
 	assert body["version"] == "0.1.0"
 	assert [store["name"] for store in body["stores"]] == ["pubmed", "mesh"]
-	assert body["stores"][0]["info"]["sample_rate"] == 0.1
+	assert body["stores"][0]["info"]["articles"] == 6
 	assert body["stores"][1]["info"]["mesh_year"] == 2027
 
 

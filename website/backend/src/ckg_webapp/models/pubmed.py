@@ -92,14 +92,6 @@ class PublicationsPerYearResponse(BaseModel):
 		examples=[True],
 	)
 
-	sample_rate: float | None = Field(
-		description=(
-			"Fraction of PubMed the data is a sample of, such as 0.1; "
-			"null for all of PubMed or when unknown. Counts are sample counts."
-		),
-		examples=[0.1],
-	)
-
 	series: list[TermSeriesModel] = Field(
 		description="One series per requested term, in request order.",
 	)

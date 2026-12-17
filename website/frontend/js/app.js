@@ -14,6 +14,7 @@
 
 	var elements = {
 		dataNote: document.getElementById("data-note"),
+		apiDocs: document.getElementById("api-docs"),
 		search: document.getElementById("term-search"),
 		results: document.getElementById("search-results"),
 		selected: document.getElementById("selected-terms"),
@@ -32,7 +33,6 @@
 	var state = {
 		terms: [], // [{ui, name, slot}]
 		result: null, // the last publications-per-year response
-		sampleRate: null,
 	};
 
 	var searchTimer = null;
@@ -42,6 +42,7 @@
 	// ---- Start up ----
 
 	function start() {
+		elements.apiDocs.href = api.docsUrl;
 		readAddress();
 		bindEvents();
 		showDataNote();
@@ -144,16 +145,6 @@
 		var pubmed = stores.pubmed.info || {};
 		var mesh = stores.mesh.info || {};
 		var parts = [];
-
-		if (pubmed.sample_rate) {
-			state.sampleRate = pubmed.sample_rate;
-			parts.push(
-				"A " + formatPercent(pubmed.sample_rate) + " sample of PubMed: counts are sample counts, " +
-				"so multiply by about " + formatNumber(Math.round(1 / pubmed.sample_rate)) + " for all of PubMed."
-			);
-		} else {
-			parts.push("All of PubMed.");
-		}
 
 		if (pubmed.articles) {
 			parts.push(formatNumber(pubmed.articles) + " papers" +
@@ -407,8 +398,7 @@
 		elements.chartSection.hidden = empty;
 		elements.tableSection.hidden = empty;
 
-		var yLabel = state.sampleRate ? "Papers per year (sample)" : "Papers per year";
-		chart.draw(elements.chart, series, {yLabel: yLabel});
+		chart.draw(elements.chart, series, {yLabel: "Papers per year"});
 		renderTable(series);
 	}
 
@@ -509,10 +499,6 @@
 
 	function formatNumber(value) {
 		return Number(value).toLocaleString("en-US");
-	}
-
-	function formatPercent(rate) {
-		return Number((rate * 100).toPrecision(3)) + "%";
 	}
 
 	start();

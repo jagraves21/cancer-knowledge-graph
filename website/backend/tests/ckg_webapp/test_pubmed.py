@@ -1,4 +1,4 @@
-from .conftest import make_mesh, make_pubmed, settings_for
+from .conftest import settings_for
 
 
 TERMS = "/api/v1/pubmed/terms"
@@ -63,7 +63,7 @@ def test_per_year_with_narrower_terms(client):
 
 	assert (body["start_year"], body["end_year"]) == (2019, 2020)
 	assert body["include_narrower"] is True
-	assert body["sample_rate"] == 0.1
+	assert "sample_rate" not in body
 	[series] = body["series"]
 	assert (series["ui"], series["name"]) == ("D008175", "Lung Neoplasms")
 	# 2020: PMID 2 (both terms, counted once) and PMID 3 (C08 branch). PMID 5 has no year.
@@ -125,17 +125,6 @@ def test_bad_requests_are_422(client):
 
 	assert response.status_code == 422
 	assert response.json()["detail"] == "start_year (2020) is after end_year (2010)"
-
-
-def test_full_pubmed_has_no_sample_rate(tmp_path, client_for):
-	client = client_for(
-		settings_for(
-			pubmed=make_pubmed(tmp_path / "pubmed.duckdb", sample_rate=None),
-			mesh=make_mesh(tmp_path / "mesh.duckdb"),
-		)
-	)
-
-	assert client.get(PER_YEAR, params={"term": "D008175"}).json()["sample_rate"] is None
 
 
 def test_missing_store_is_503(stores, tmp_path, client_for):
