@@ -6,7 +6,7 @@ Every command runs from the repository root, and everything the guides download 
 
 ## Dependencies
 
-Install everything here before starting the guides. Python packages come from `uv sync --all-packages`, as in [Setup](../../README.md#setup) in the top-level README, so only software outside Python is listed.
+Install everything here before starting the guides. Python packages come from `uv sync --all-packages`, as in [Setup](../../README.md#setup) in the top-level README, so only software outside Python is listed. [Installing the Dependencies](dependencies.md) has the steps for macOS, Linux, and Windows.
 
 | Software | Version | Needed For | Get It |
 |---|---|---|---|
