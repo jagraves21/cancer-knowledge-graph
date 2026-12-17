@@ -512,6 +512,57 @@ td.actions {
 	justify-content: flex-end;
 }
 
+/* Horizontal bars of signed changes. */
+
+.bar-chart {
+	width: 100%;
+	margin-top: 8px;
+}
+
+.bar-chart svg {
+	display: block;
+	overflow: visible;
+}
+
+.bar-chart .bar.reference {
+	fill: var(--border);
+}
+
+.bar-chart .bar-name,
+.bar-chart .bar-value {
+	fill: var(--text-primary);
+	font-size: 13px;
+	font-variant-numeric: tabular-nums;
+}
+
+.bar-chart .zero {
+	stroke: var(--text-secondary);
+	stroke-width: 1px;
+}
+
+.bar-chart .axis text {
+	fill: var(--text-secondary);
+	font-size: 12px;
+}
+
+.bar-chart .axis path,
+.bar-chart .axis line {
+	stroke: var(--border);
+}
+
+.bar-chart .grid line {
+	stroke: var(--grid);
+}
+
+.bar-chart .grid path {
+	display: none;
+}
+
+.summary {
+	margin: 12px 0 0;
+	font-size: 15px;
+}
+
 /* Notes under the chart: what the measure means, and the provisional years. */
 
 .notes {

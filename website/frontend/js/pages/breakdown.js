@@ -11,8 +11,12 @@
  *               up to more than the term: drawn as lines, never stacked,
  *               with the term as a gray line.
  *
+ * "What drove the change" compares two periods: how much each part's
+ * yearly papers (or share of the term) changed, in fractional counts, so
+ * the bars add up exactly to the term's own change.
+ *
  * The view is kept in the address bar
- * (breakdown.html?term=D009371&counting=full&measure=share&major=1&from=2000&to=2020).
+ * (breakdown.html?term=D009371&counting=full&measure=share&major=1&from=2000&to=2020&earlier=2010-2014&recent=2020-2024).
  * Without a term, the page starts at the top of the cancer tree.
  */
 
@@ -41,7 +45,18 @@
 		table: document.getElementById("table"),
 		tableTitle: document.getElementById("table-title"),
 		tableSection: document.querySelector(".table-section"),
+		driversSection: document.querySelector(".drivers-section"),
+		earlierStart: document.getElementById("earlier-start"),
+		earlierEnd: document.getElementById("earlier-end"),
+		recentStart: document.getElementById("recent-start"),
+		recentEnd: document.getElementById("recent-end"),
+		driversSummary: document.getElementById("drivers-summary"),
+		driversChart: document.getElementById("drivers-chart"),
+		driversNotes: document.getElementById("drivers-notes"),
 	};
+
+	// Years in each default period.
+	var PERIOD_YEARS = 5;
 
 	var state = {
 		term: TOP_TERM, // {ui, name}
@@ -83,6 +98,10 @@
 		elements.majorOnly.addEventListener("change", refresh);
 		elements.startYear.addEventListener("change", refresh);
 		elements.endYear.addEventListener("change", refresh);
+
+		[elements.earlierStart, elements.earlierEnd, elements.recentStart, elements.recentEnd].forEach(function (input) {
+			input.addEventListener("change", redraw);
+		});
 	}
 
 	async function checkStores() {
@@ -119,6 +138,8 @@
 			majorOnly: elements.majorOnly.checked,
 			startYear: util.parseYear(elements.startYear.value),
 			endYear: util.parseYear(elements.endYear.value),
+			earlier: [util.parseYear(elements.earlierStart.value), util.parseYear(elements.earlierEnd.value)],
+			recent: [util.parseYear(elements.recentStart.value), util.parseYear(elements.recentEnd.value)],
 		};
 	}
 
@@ -221,6 +242,7 @@
 		var empty = !result || !result.counts.length;
 
 		elements.chartSection.hidden = empty;
+		elements.driversSection.hidden = empty;
 		elements.tableSection.hidden = !result;
 
 		if (!result) {
@@ -303,7 +325,162 @@
 
 		renderLegend(list, chosen);
 		renderNotes(result, chosen);
+		renderDrivers(result, chosen);
 		renderTable(result, chosen);
+	}
+
+	// ---- What drove the change: two periods compared ----
+
+	// The default periods: the newest PERIOD_YEARS settled (not provisional)
+	// years, and the PERIOD_YEARS before them, within the years shown.
+	function defaultPeriods(years) {
+		var first = years[0];
+		var last = years[years.length - 1];
+
+		if (state.provisionalFrom !== null && state.provisionalFrom - 1 >= first) {
+			last = Math.min(last, state.provisionalFrom - 1);
+		}
+
+		var span = last - first + 1;
+
+		if (span < 2) {
+			return null;
+		}
+
+		// With fewer than two full periods of years, split what there is in two.
+		var size = Math.min(PERIOD_YEARS, Math.floor(span / 2));
+
+		return {
+			earlier: [last - 2 * size + 1, last - size],
+			recent: [last - size + 1, last],
+		};
+	}
+
+	// The periods to compare: the ones typed in, or else the defaults.
+	function choosePeriods(years, chosen) {
+		var defaults = defaultPeriods(years);
+		var earlier = [chosen.earlier[0], chosen.earlier[1]];
+		var recent = [chosen.recent[0], chosen.recent[1]];
+
+		if (!defaults && (earlier.indexOf(null) !== -1 || recent.indexOf(null) !== -1)) {
+			return {message: "There are too few years shown to compare two periods."};
+		}
+
+		[0, 1].forEach(function (i) {
+			earlier[i] = earlier[i] !== null ? earlier[i] : defaults.earlier[i];
+			recent[i] = recent[i] !== null ? recent[i] : defaults.recent[i];
+		});
+
+		var first = years[0];
+		var last = years[years.length - 1];
+		var all = earlier.concat(recent);
+
+		if (all.some(function (year) { return year < first || year > last; })) {
+			return {message: "Choose periods within the years shown, " + first + " to " + last + "."};
+		}
+
+		if (earlier[0] > earlier[1] || recent[0] > recent[1]) {
+			return {message: "Each period's first year must come before its last year."};
+		}
+
+		return {earlier: earlier, recent: recent};
+	}
+
+	function renderDrivers(result, chosen) {
+		var years = result.counts.map(function (item) { return item.year; });
+		var periods = choosePeriods(years, chosen);
+		var share = chosen.measure === "share";
+
+		elements.driversChart.innerHTML = "";
+		elements.driversNotes.innerHTML = "";
+		elements.driversSummary.classList.toggle("error", Boolean(periods.message));
+
+		[["earlierStart", 0, "earlier"], ["earlierEnd", 1, "earlier"], ["recentStart", 0, "recent"], ["recentEnd", 1, "recent"]].forEach(function (field) {
+			elements[field[0]].placeholder = periods[field[2]] ? String(periods[field[2]][field[1]]) : "auto";
+		});
+
+		if (periods.message) {
+			elements.driversSummary.textContent = periods.message;
+			return;
+		}
+
+		function inPeriod(period) {
+			return function (item) { return item.year >= period[0] && item.year <= period[1]; };
+		}
+
+		function sum(counts, period, field) {
+			return d3.sum(counts.filter(inPeriod(period)), function (item) { return item[field]; });
+		}
+
+		var earlierYears = periods.earlier[1] - periods.earlier[0] + 1;
+		var recentYears = periods.recent[1] - periods.recent[0] + 1;
+		var termEarlier = sum(result.counts, periods.earlier, "papers");
+		var termRecent = sum(result.counts, periods.recent, "papers");
+		var termChange = termRecent / recentYears - termEarlier / earlierYears;
+		var label = function (period) { return period[0] === period[1] ? String(period[0]) : period[0] + "–" + period[1]; };
+		var name = result.term.name;
+
+		if (share && (!termEarlier || !termRecent)) {
+			elements.driversSummary.textContent = name + " has no papers in one of the periods, so there are no shares to compare.";
+			return;
+		}
+
+		var rows = parts(result).map(function (part) {
+			var earlier = sum(part.series.counts, periods.earlier, "fractional");
+			var recent = sum(part.series.counts, periods.recent, "fractional");
+			var value = share
+				? 100 * (recent / termRecent - earlier / termEarlier)
+				: recent / recentYears - earlier / earlierYears;
+			var text = Math.abs(value) < 0.05
+				? "0"
+				: (share ? d3.format("+.2~f")(value) + " pts" : d3.format("+,.1~f")(value));
+
+			// A part's piece of the term's change, when there is a change to share out.
+			if (!share && Math.abs(termChange) >= 0.5 && text !== "0") {
+				text += " (" + d3.format(".0%")(value / termChange) + ")";
+			}
+
+			return {name: part.series.name, color: part.color, value: value, label: text};
+		});
+
+		rows.sort(function (a, b) { return b.value - a.value; });
+
+		if (share) {
+			elements.driversSummary.textContent =
+				"How each part's share of " + name + " papers changed from " + label(periods.earlier) +
+				" to " + label(periods.recent) + ", in percentage points. The changes add up to zero: one part's gain is another's loss.";
+		} else {
+			var averageEarlier = termEarlier / earlierYears;
+			var averageRecent = termRecent / recentYears;
+			var percent = averageEarlier ? " (" + d3.format("+.0%")(termChange / averageEarlier) + ")" : "";
+
+			elements.driversSummary.textContent =
+				name + " averaged " + d3.format(",.0f")(averageEarlier) + " papers a year in " + label(periods.earlier) +
+				" and " + d3.format(",.0f")(averageRecent) + " in " + label(periods.recent) + ", a change of " +
+				d3.format("+,.0f")(termChange) + " a year" + percent + ". Each bar is one part's change; together they add up to it.";
+		}
+
+		barChart.draw(elements.driversChart, rows, {
+			formatAxis: share ? function (v) { return d3.format("+~g")(v) + " pts"; } : d3.format("+,~g"),
+			label: "Change by subterm of " + name + " from " + label(periods.earlier) + " to " + label(periods.recent),
+		});
+
+		var notes = [
+			"The bars use fractional counting whichever counting is chosen above, so a paper in several subterms is split between them and the bars add up exactly to the change in " + name + ".",
+			share
+				? "Shares are of all " + name + " papers in each period."
+				: "Changes are in average papers a year, so periods of different lengths compare fairly. The percentage is each part's piece of the total change; a part that moved against the total has a negative piece.",
+		];
+
+		if (!chosen.earlier.concat(chosen.recent).some(function (year) { return year !== null; })) {
+			notes.push("By default the periods are the newest " + PERIOD_YEARS + " years that are not provisional, and the " + PERIOD_YEARS + " before them. Type years above to compare others.");
+		}
+
+		notes.forEach(function (text) {
+			var item = document.createElement("li");
+			item.textContent = text;
+			elements.driversNotes.appendChild(item);
+		});
 	}
 
 	// One entry per part; a subterm with subterms of its own can be broken down.
@@ -456,6 +633,12 @@
 		elements.majorOnly.checked = params.get("major") === "1";
 		elements.startYear.value = params.get("from") || "";
 		elements.endYear.value = params.get("to") || "";
+
+		[["earlier", elements.earlierStart, elements.earlierEnd], ["recent", elements.recentStart, elements.recentEnd]].forEach(function (period) {
+			var match = /^(\d{4})-(\d{4})$/.exec(params.get(period[0]) || "");
+			period[1].value = match ? match[1] : "";
+			period[2].value = match ? match[2] : "";
+		});
 	}
 
 	function writeAddress() {
@@ -483,6 +666,13 @@
 		if (chosen.endYear) {
 			params.set("to", String(chosen.endYear));
 		}
+
+		// A period goes in the address only when both its years were typed.
+		[["earlier", chosen.earlier], ["recent", chosen.recent]].forEach(function (period) {
+			if (period[1][0] !== null && period[1][1] !== null) {
+				params.set(period[0], period[1][0] + "-" + period[1][1]);
+			}
+		});
 
 		history.replaceState(null, "", window.location.pathname + "?" + params.toString());
 

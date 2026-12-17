@@ -67,6 +67,27 @@
 			<ul id="notes" class="notes"></ul>
 		</section>
 
+		<section class="drivers-section" aria-labelledby="drivers-title">
+			<h2 id="drivers-title">What drove the change</h2>
+			<div class="options">
+				<label>
+					Earlier
+					<input id="earlier-start" type="number" min="1000" max="9999" step="1" placeholder="auto" aria-label="Earlier period, first year">
+					to
+					<input id="earlier-end" type="number" min="1000" max="9999" step="1" placeholder="auto" aria-label="Earlier period, last year">
+				</label>
+				<label>
+					Recent
+					<input id="recent-start" type="number" min="1000" max="9999" step="1" placeholder="auto" aria-label="Recent period, first year">
+					to
+					<input id="recent-end" type="number" min="1000" max="9999" step="1" placeholder="auto" aria-label="Recent period, last year">
+				</label>
+			</div>
+			<p id="drivers-summary" class="summary"></p>
+			<div id="drivers-chart" class="bar-chart"></div>
+			<ul id="drivers-notes" class="notes"></ul>
+		</section>
+
 		<section class="table-section" aria-label="Table">
 			<h2 id="table-title">Subterms</h2>
 			<div id="table" class="table-wrap"></div>
@@ -87,6 +108,7 @@
 	<script src="js/charts/shared.js"></script>
 	<script src="js/charts/line.js"></script>
 	<script src="js/charts/stacked.js"></script>
+	<script src="js/charts/bars.js"></script>
 	<script src="js/pages/breakdown.js"></script>
 </body>
 </html>
