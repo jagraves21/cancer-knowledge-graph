@@ -8,7 +8,7 @@
  * is loaded once, since it does not depend on the terms.
  *
  * The chosen terms and options are kept in the address bar
- * (?term=D008175&term=D001943&narrower=0&from=2000&to=2020&measure=index&base=2000),
+ * (?term=D008175&term=D001943&narrower=0&major=1&from=2000&to=2020&measure=index&base=2000),
  * so a view can be bookmarked or shared and survives a reload.
  */
 
@@ -48,6 +48,7 @@
 		baseYear: document.getElementById("base-year"),
 		baseYearLabel: document.getElementById("base-year-label"),
 		includeNarrower: document.getElementById("include-narrower"),
+		majorOnly: document.getElementById("major-only"),
 		startYear: document.getElementById("start-year"),
 		endYear: document.getElementById("end-year"),
 		message: document.getElementById("message"),
@@ -64,7 +65,8 @@
 	var state = {
 		terms: [], // [{ui, name, slot}]
 		result: null, // the last publications-per-year response
-		totals: null, // year -> {papers, indexed_papers, cancer_papers}, from papers-per-year
+		totals: null, // year -> {papers, indexed_papers, cancer_papers}, from papers-per-year, for the current major-topic setting
+		totalsCache: {}, // "true" / "false" (major topics only) -> totals, so switching back needs no request
 		totalsError: null, // why the totals could not be loaded
 		provisionalFrom: null, // first provisional year in the database
 	};
@@ -80,7 +82,7 @@
 		readAddress();
 		bindEvents();
 		checkStores();
-		loadTotals();
+		loadTotals(options().majorOnly);
 		refresh();
 	}
 
@@ -134,6 +136,16 @@
 		elements.measure.addEventListener("change", redraw);
 		elements.baseYear.addEventListener("change", redraw);
 		elements.includeNarrower.addEventListener("change", refresh);
+		elements.majorOnly.addEventListener("change", function () {
+			// The totals must be counted the same way as the terms.
+			state.totals = state.totalsCache[elements.majorOnly.checked] || null;
+
+			if (!state.totals) {
+				loadTotals(elements.majorOnly.checked);
+			}
+
+			refresh();
+		});
 		elements.startYear.addEventListener("change", refresh);
 		elements.endYear.addEventListener("change", refresh);
 
@@ -184,20 +196,33 @@
 
 	// ---- Totals per year: the denominators for shares and the index ----
 
-	async function loadTotals() {
+	async function loadTotals(majorOnly) {
+		state.totalsError = null;
+
 		try {
-			var body = await api.papersPerYear();
+			var body = await api.papersPerYear(majorOnly);
 		} catch (error) {
-			state.totalsError = error.message;
-			render();
+			if (majorOnly === options().majorOnly) {
+				state.totalsError = error.message;
+				render();
+			}
+
 			return;
 		}
 
-		state.totals = {};
+		var totals = {};
 		body.counts.forEach(function (item) {
-			state.totals[item.year] = item;
+			totals[item.year] = item;
 		});
+
+		state.totalsCache[majorOnly] = totals;
 		state.provisionalFrom = body.provisional_from;
+
+		// The switch may have changed while this was loading.
+		if (majorOnly === options().majorOnly) {
+			state.totals = totals;
+		}
+
 		render();
 	}
 
@@ -349,6 +374,7 @@
 			measure: MEASURES[elements.measure.value] ? elements.measure.value : "papers",
 			baseYear: parseYear(elements.baseYear.value),
 			includeNarrower: elements.includeNarrower.checked,
+			majorOnly: elements.majorOnly.checked,
 			startYear: parseYear(elements.startYear.value),
 			endYear: parseYear(elements.endYear.value),
 		};
@@ -582,6 +608,13 @@
 
 		var notes = [measure.note];
 
+		if (options().majorOnly) {
+			notes.push(
+				"Major topic only: a paper counts only when the term, or a narrower one, is one of its main subjects as marked by NLM's indexers, " +
+				"not when it is only mentioned. The totals behind the shares and the growth index are counted the same way."
+			);
+		}
+
 		if (view.baseYear !== null) {
 			notes[0] = notes[0].replace("the base year", "the base year (" + view.baseYear + ")");
 		}
@@ -690,6 +723,7 @@
 		elements.measure.value = MEASURES[params.get("measure")] ? params.get("measure") : "papers";
 		elements.baseYear.value = params.get("base") || "";
 		elements.includeNarrower.checked = params.get("narrower") !== "0";
+		elements.majorOnly.checked = params.get("major") === "1";
 		elements.startYear.value = params.get("from") || "";
 		elements.endYear.value = params.get("to") || "";
 	}
@@ -705,6 +739,10 @@
 
 		if (!chosen.includeNarrower) {
 			params.set("narrower", "0");
+		}
+
+		if (chosen.majorOnly) {
+			params.set("major", "1");
 		}
 
 		if (chosen.startYear) {
