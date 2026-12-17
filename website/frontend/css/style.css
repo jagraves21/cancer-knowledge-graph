@@ -74,6 +74,47 @@ h2 {
 	margin: 32px 0 8px;
 }
 
+/* The site name and the page links, on one line above the page title. */
+
+.site-bar {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 16px;
+	flex-wrap: wrap;
+	margin-bottom: 12px;
+	padding-bottom: 8px;
+	border-bottom: 1px solid var(--border);
+}
+
+.site-nav ul {
+	display: flex;
+	gap: 4px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.site-nav a {
+	display: block;
+	padding: 4px 12px;
+	border-radius: 999px;
+	color: var(--text-secondary);
+	font-size: 14px;
+	text-decoration: none;
+}
+
+.site-nav a:hover {
+	background: var(--surface-2);
+	color: var(--text-primary);
+}
+
+.site-nav a[aria-current="page"] {
+	background: var(--surface-2);
+	color: var(--text-primary);
+	font-weight: 600;
+}
+
 .site-name {
 	margin: 0;
 	color: var(--text-secondary);
