@@ -176,6 +176,61 @@ paths:
             application/json:
               example:
                 detail: 'Store ''mesh'' is unavailable: No file at data/mesh/build2026/mesh.duckdb'
+  /api/v1/pubmed/papers-per-year:
+    get:
+      tags:
+      - PubMed
+      summary: Count all papers and cancer papers per year
+      description: Returns, for every year, all papers, the papers indexed with MeSH terms, and the papers
+        indexed with a cancer term (under C04 Neoplasms) or a narrower one. These are the denominators
+        for a term's share of all papers and of cancer papers. Every year in the range gets an entry,
+        zeros included; without start_year and end_year the range is the first to the last year in the
+        database. provisional_from marks the newest years, which are still being indexed.
+      operationId: get_pubmed_papers_per_year
+      parameters:
+      - name: start_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: First year to count.
+          title: Start Year
+        description: First year to count.
+      - name: end_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: Last year to count.
+          title: End Year
+        description: Last year to count.
+      responses:
+        '200':
+          description: Yearly totals.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PapersPerYearResponse'
+        '422':
+          description: start_year after end_year.
+          content:
+            application/json:
+              example:
+                detail: start_year (2020) is after end_year (2010)
+        '503':
+          description: The pubmed or mesh store is not configured or could not be opened.
+          content:
+            application/json:
+              example:
+                detail: 'Store ''mesh'' is unavailable: No file at data/mesh/build2026/mesh.duckdb'
 components:
   schemas:
     GetStatusResponse:
@@ -199,6 +254,46 @@ components:
           title: Detail
       type: object
       title: HTTPValidationError
+    PapersPerYearResponse:
+      properties:
+        start_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Start Year
+          description: First year counted; null when the database has no papers with a year.
+          examples:
+          - 1990
+        end_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: End Year
+          description: Last year counted; null when the database has no papers with a year.
+          examples:
+          - 2026
+        provisional_from:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Provisional From
+          description: First of the newest years in the database, which are still being indexed with MeSH
+            terms, so their counts are provisional. Null when the database has no papers with a year.
+          examples:
+          - 2025
+        counts:
+          items:
+            $ref: '#/components/schemas/YearTotalsModel'
+          type: array
+          title: Counts
+          description: One entry per year from start_year to end_year, zeros included.
+      type: object
+      required:
+      - start_year
+      - end_year
+      - provisional_from
+      - counts
+      title: PapersPerYearResponse
     PublicationsPerYearResponse:
       properties:
         start_year:
@@ -392,6 +487,44 @@ components:
       - year
       - papers
       title: YearCountModel
+    YearTotalsModel:
+      properties:
+        year:
+          type: integer
+          title: Year
+          description: Publication year.
+          examples:
+          - 2020
+        papers:
+          type: integer
+          minimum: 0.0
+          title: Papers
+          description: Every paper published that year.
+          examples:
+          - 1712004
+        indexed_papers:
+          type: integer
+          minimum: 0.0
+          title: Indexed Papers
+          description: Papers that year indexed with at least one MeSH descriptor. A term's share of all
+            papers is taken of these.
+          examples:
+          - 1520331
+        cancer_papers:
+          type: integer
+          minimum: 0.0
+          title: Cancer Papers
+          description: Papers that year indexed with a cancer term (under C04 Neoplasms) or a narrower
+            one. A term's share of cancer papers is taken of these.
+          examples:
+          - 183400
+      type: object
+      required:
+      - year
+      - papers
+      - indexed_papers
+      - cancer_papers
+      title: YearTotalsModel
 tags:
 - name: Status
   description: Which data stores are up.

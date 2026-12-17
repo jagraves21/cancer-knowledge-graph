@@ -3,6 +3,7 @@ from .conftest import settings_for
 
 TERMS = "/api/v1/pubmed/terms"
 PER_YEAR = "/api/v1/pubmed/publications-per-year"
+TOTALS = "/api/v1/pubmed/papers-per-year"
 
 
 def counts(series):
@@ -127,9 +128,68 @@ def test_bad_requests_are_422(client):
 	assert response.json()["detail"] == "start_year (2020) is after end_year (2010)"
 
 
+# Papers per year (the denominators)
+
+
+def totals(body):
+	return [(item["year"], item["papers"], item["indexed_papers"], item["cancer_papers"]) for item in body["counts"]]
+
+
+def test_papers_per_year_over_the_whole_database(client):
+	body = client.get(TOTALS).json()
+
+	assert (body["start_year"], body["end_year"]) == (2019, 2022)
+	# 2020: PMID 3 is cancer through Lung Neoplasms' C08 branch, as in its term count.
+	# 2021: PMID 6 is indexed but not cancer; PMID 7 is not indexed. PMID 5 has no year.
+	assert totals(body) == [
+		(2019, 1, 1, 1),
+		(2020, 2, 2, 2),
+		(2021, 2, 1, 0),
+		(2022, 1, 1, 1),
+	]
+
+
+def test_papers_per_year_marks_the_newest_two_years_provisional(client):
+	assert client.get(TOTALS).json()["provisional_from"] == 2021
+	# Whatever range is asked for: it is about the database, not the request.
+	assert client.get(TOTALS, params={"end_year": 2019}).json()["provisional_from"] == 2021
+
+
+def test_papers_per_year_range_fills_zeros(client):
+	body = client.get(TOTALS, params={"start_year": 2017, "end_year": 2019}).json()
+
+	assert (body["start_year"], body["end_year"]) == (2017, 2019)
+	assert totals(body) == [(2017, 0, 0, 0), (2018, 0, 0, 0), (2019, 1, 1, 1)]
+
+
+def test_papers_per_year_range_beyond_the_data(client):
+	body = client.get(TOTALS, params={"start_year": 2030}).json()
+
+	assert body["counts"] == []
+
+
+def test_a_term_never_outnumbers_its_denominators(client):
+	cancer = {item["year"]: item["cancer_papers"] for item in client.get(TOTALS).json()["counts"]}
+
+	for ui in ("D009369", "D008175", "D055752", "D001943"):
+		for item in client.get(PER_YEAR, params={"term": ui, "start_year": 2019, "end_year": 2022}).json()["series"][0]["counts"]:
+			assert item["papers"] <= cancer[item["year"]], (ui, item)
+
+
+def test_papers_per_year_bad_range_is_422(client):
+	response = client.get(TOTALS, params={"start_year": 2020, "end_year": 2010})
+
+	assert response.status_code == 422
+	assert response.json()["detail"] == "start_year (2020) is after end_year (2010)"
+
+
 def test_missing_store_is_503(stores, tmp_path, client_for):
 	client = client_for(settings_for(pubmed=stores["pubmed"], mesh=tmp_path / "nowhere.duckdb"))
 
-	for response in (client.get(TERMS, params={"q": "lung"}), client.get(PER_YEAR, params={"term": "D008175"})):
+	for response in (
+		client.get(TERMS, params={"q": "lung"}),
+		client.get(PER_YEAR, params={"term": "D008175"}),
+		client.get(TOTALS),
+	):
 		assert response.status_code == 503
 		assert "'mesh' is unavailable" in response.json()["detail"]

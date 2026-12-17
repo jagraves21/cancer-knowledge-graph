@@ -10,15 +10,19 @@ from fastapi import (
 
 from ..exceptions import InvalidRequestError, NotFoundError
 from ..models import (
+	PapersPerYearResponse,
 	PublicationsPerYearResponse,
 	SearchTermsResponse,
 	TermModel,
 	TermSeriesModel,
 	YearCountModel,
+	YearTotalsModel,
 )
 from ..services import (
+	papers_per_year,
 	publications_per_year,
 	search_terms,
+	yearly_totals,
 )
 from ..services.pubmed import MAX_TERMS, STORES
 from ..stores import Database
@@ -180,5 +184,66 @@ def publications_per_year_endpoint(
 				counts=[YearCountModel(year=year, papers=papers) for year, papers in series.counts],
 			)
 			for series in result.series
+		],
+	)
+
+
+@router.get(
+	"/papers-per-year",
+	response_model=PapersPerYearResponse,
+	summary="Count all papers and cancer papers per year",
+	description=(
+		"Returns, for every year, all papers, the papers indexed with MeSH "
+		"terms, and the papers indexed with a cancer term (under C04 "
+		"Neoplasms) or a narrower one. These are the denominators for a "
+		"term's share of all papers and of cancer papers. Every year in "
+		"the range gets an entry, zeros included; without start_year and "
+		"end_year the range is the first to the last year in the database. "
+		"provisional_from marks the newest years, which are still being indexed."
+	),
+	operation_id="get_pubmed_papers_per_year",
+	response_description="Yearly totals.",
+	responses={
+		422: {
+			"description": "start_year after end_year.",
+			"content": {"application/json": {"example": {"detail": "start_year (2020) is after end_year (2010)"}}},
+		},
+		**_UNAVAILABLE,
+	},
+)
+def papers_per_year_endpoint(
+	database: Annotated[Database, Depends(get_database)],
+	start_year: Annotated[
+		int | None,
+		Query(ge=1000, le=9999, description="First year to count."),
+	] = None,
+	end_year: Annotated[
+		int | None,
+		Query(ge=1000, le=9999, description="Last year to count."),
+	] = None,
+) -> PapersPerYearResponse:
+	database.require(*STORES)
+
+	# The same for every request, and slow on all of PubMed: computed once.
+	totals = database.memo("pubmed.yearly_totals", lambda: yearly_totals(database.cursor()))
+
+	try:
+		result = papers_per_year(totals, start_year=start_year, end_year=end_year)
+	except InvalidRequestError as exc:
+		logger.warning("Invalid request: start_year=%s, end_year=%s, error=%s", start_year, end_year, exc)
+		raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+	return PapersPerYearResponse(
+		start_year=result.start_year,
+		end_year=result.end_year,
+		provisional_from=result.provisional_from,
+		counts=[
+			YearTotalsModel(
+				year=item.year,
+				papers=item.papers,
+				indexed_papers=item.indexed_papers,
+				cancer_papers=item.cancer_papers,
+			)
+			for item in result.counts
 		],
 	)

@@ -18,6 +18,7 @@ Papers (PMID: year, MeSH):
 	4: 2022, Breast Neoplasms
 	5: no year, Lung Neoplasms
 	6: 2021, Lung
+	7: 2021, no MeSH terms yet
 """
 
 import duckdb
@@ -45,6 +46,7 @@ ARTICLES = [
 	(4, 2022, [("D001943", True)]),
 	(5, None, [("D008175", True)]),
 	(6, 2021, [("D008168", False)]),
+	(7, 2021, []),
 ]
 
 
@@ -63,7 +65,7 @@ def make_pubmed(path):
 			"""
 			CREATE TABLE database_info AS
 			SELECT 1 AS schema_version, TIMESTAMPTZ '2026-12-16 06:00:00+00' AS created_utc,
-				6 AS articles
+				7 AS articles
 			"""
 		)
 

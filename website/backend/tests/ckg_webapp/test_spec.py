@@ -21,5 +21,10 @@ def test_yaml_round_trips():
 def test_documents_every_route():
 	paths = openapi_document()["paths"]
 
-	assert set(paths) == {"/api/v1/status", "/api/v1/pubmed/terms", "/api/v1/pubmed/publications-per-year"}
+	assert set(paths) == {
+		"/api/v1/status",
+		"/api/v1/pubmed/terms",
+		"/api/v1/pubmed/publications-per-year",
+		"/api/v1/pubmed/papers-per-year",
+	}
 	assert paths["/api/v1/pubmed/publications-per-year"]["get"]["operationId"] == "get_pubmed_publications_per_year"
