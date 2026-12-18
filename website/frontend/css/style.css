@@ -450,7 +450,18 @@ button.link {
 	cursor: pointer;
 }
 
-/* Breadcrumb: where the term sits in the MeSH tree. */
+/* Breadcrumb: where the term sits in the MeSH tree, with a link to the Tree page. */
+
+.breadcrumb {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 4px 16px;
+}
+
+.tree-link {
+	font-size: 14px;
+}
 
 .breadcrumb ol {
 	display: flex;
