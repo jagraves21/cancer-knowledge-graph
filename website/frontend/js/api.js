@@ -161,8 +161,28 @@ var api = (function () {
 		return get("/pubmed/co-topics", params);
 	}
 
+	// GET /api/v1/pubmed/funding: a term's papers with grants, and its funders, per year.
+	function funding(ui, options) {
+		var params = new URLSearchParams();
+		params.set("term", ui);
+		params.set("by", options.by === "country" ? "country" : "agency");
+		params.set("include_narrower", options.includeNarrower ? "true" : "false");
+		params.set("major_only", options.majorOnly ? "true" : "false");
+
+		if (options.startYear) {
+			params.set("start_year", String(options.startYear));
+		}
+
+		if (options.endYear) {
+			params.set("end_year", String(options.endYear));
+		}
+
+		return get("/pubmed/funding", params);
+	}
+
 	return {
 		docsUrl: DOCS_URL,
+		funding: funding,
 		coTopics: coTopics,
 		termGrowth: termGrowth,
 		publicationTypesPerYear: publicationTypesPerYear,
