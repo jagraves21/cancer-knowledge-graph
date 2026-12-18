@@ -1,10 +1,10 @@
 # ckg_reporter
 
-The NIH RePORTER source of the Cancer Knowledge Graph. It copies or samples the bulk files NIH publishes through [ExPORTER](https://reporter.nih.gov/exporter): every NIH-funded project by fiscal year, with its costs, institutes, and organization, and the link tables that say which papers (PMIDs) each project lists. A local copy can be served at RePORTER's own URL paths, so it stands in for NIH's site.
+The NIH RePORTER source of the Cancer Knowledge Graph. It copies or samples the bulk files NIH publishes through [ExPORTER](https://reporter.nih.gov/exporter): every NIH-funded project by fiscal year, with its costs, institutes, and organization, and the link tables that say which papers (PMIDs) each project lists. A local copy can be served at RePORTER's own URL paths, so it stands in for NIH's site. The build turns the files into two Parquet tables, ready to load into DuckDB.
 
 Native IDs are kept: the core project number (such as `R01CA123456`), the application ID, and the PMID. A PubMed article's grant IDs and the link tables' PMIDs join this source to PubMed without either knowing about the other.
 
-Runtime dependencies: `ckg_utils`, `tqdm`.
+Runtime dependencies: `ckg_utils`, `duckdb`, `tqdm`.
 
 **Contents**
 
@@ -22,8 +22,11 @@ Runtime dependencies: `ckg_utils`, `tqdm`.
 From the repository root, after `uv sync --all-packages`. This downloads about 70 MB and keeps about 10 MB.
 
 ```bash
-# 10% of the projects in FY2024, and the whole FY2024 link table:
+# 1. 10% of the projects in FY2024, and the whole FY2024 link table:
 uv run sources/reporter/scripts/fetch.py --out data/reporter/quick --rate 0.1 --first-year 2024 --last-year 2024
+
+# 2. Build the Parquet tables:
+uv run sources/reporter/scripts/build.py --in data/reporter/quick --out data/reporter/quick-build
 ```
 
 ## Layout
@@ -34,10 +37,12 @@ sources/reporter/
 ├── pyproject.toml
 ├── scripts/                     # command-line entry points (see Scripts)
 │   ├── fetch.py                 # copy or sample ExPORTER's files
-│   └── serve.py                 # serve a local copy at RePORTER's URL paths
+│   ├── serve.py                 # serve a local copy at RePORTER's URL paths
+│   └── build.py                 # Parquet tables of projects and their papers
 ├── src/ckg_reporter/
 │   ├── download/                # ExPORTER client, manifest, fetch, mirror server
-│   └── sample/                  # sampling by core project number
+│   ├── sample/                  # sampling by core project number
+│   └── builder/                 # the build: CSV files into Parquet, through DuckDB
 └── tests/ckg_reporter/          # mirrors src/
 ```
 
@@ -45,6 +50,7 @@ sources/reporter/
 |---|---|
 | `ckg_reporter.download` | `ExporterClient` (RePORTER's site or a mirror) and `ExporterFile`, `fetch_mirror` (copy or sample the files locally, with a `manifest.json`), and `ExporterMirrorServer` (serve that copy at RePORTER's paths). |
 | `ckg_reporter.sample` | `keep_project` and `core_project_num`: deterministic project-hash sampling with a salt, through `ckg_utils.sample`; `sample_zip` writes a sampled copy of a zipped CSV file. |
+| `ckg_reporter.builder` | `build`: a local directory into `projects.parquet`, `project_publications.parquet`, and `build.json`; `PROJECT_COLUMNS` lists the table's columns and types. |
 
 ## How ExPORTER's Data Is Organised
 
@@ -110,7 +116,33 @@ uv run sources/reporter/scripts/fetch.py --out data/reporter/sample1 --rate 0.01
 
 The port is 8002 so it can run beside the PubMed mirror (8000) and the MeSH mirror (8001).
 
+### `build.py`: The Parquet Tables
+
+Reads every project file, the corrected funding, and every link table in a directory filled by `fetch.py`, and writes `projects.parquet`, `project_publications.parquet`, and `build.json` (see [Outputs](#outputs)). It reads everything again on each run; all of ExPORTER's projects take a few minutes. `--in` can also be a site, NIH's or a mirror's: the files are then fetched, or sampled with `--rate`, into a temporary directory inside `--out` that is deleted afterwards.
+
+| Option | Default | What It Does |
+|---|---|---|
+| `--in` | Required | A directory from `fetch.py`, or a site URL (NIH or a mirror). |
+| `--out` | Required | Output directory. |
+| `--first-year`, `--last-year` | None | With a URL: skip files outside these years, as for `fetch.py`. |
+| `--rate`, `--salt` | Whole Files, `""` | With a URL: keep this fraction of projects, as for `fetch.py`. |
+| `--no-progress` | Off | Do not draw progress bars. |
+
+```bash
+# From a local copy:
+uv run sources/reporter/scripts/build.py --in data/reporter/sample10 --out data/reporter/build10
+
+# Straight from NIH, 10% of projects from FY2015 on, keeping no copy:
+uv run sources/reporter/scripts/build.py --in https://reporter.nih.gov/ --out data/reporter/build-quick \
+	--rate 0.1 --first-year 2015
+
+# Then into DuckDB, for the webapp:
+uv run libs/ckg_duckdb/scripts/load.py data/reporter/build10 --out data/reporter/build10/reporter.duckdb --overwrite
+```
+
 ## Outputs
+
+### The Local Directory (`fetch.py`)
 
 ```text
 data/reporter/sample10/
@@ -127,6 +159,44 @@ data/reporter/sample10/
 Files keep NIH's names. A sampled file keeps the same CSV members, header, and records, each record byte for byte as NIH wrote it; with a rate of 1 the members are identical to NIH's.
 
 `manifest.json` records the sample's rate and salt (or `null` for a whole copy) and, for each file, ExPORTER's listing entry (so a mirror lists it the same way, with the size on disk for sampled files), the `created` date NIH gave it, its MD5 and size, and for sampled files the row counts before and after sampling and the MD5 of NIH's file.
+
+### The Build Directory (`build.py`)
+
+| Path | What It Holds |
+|---|---|
+| `projects.parquet` | One row per award (application) per fiscal year, sorted by `fiscal_year` and `application_id`. Columns below. |
+| `project_publications.parquet` | One row per paper and project: `pmid` and `core_project_num`, without duplicates, sorted by `pmid`. Join it to PubMed on `pmid` and to `projects` on `core_project_num`. |
+| `build.json` | A `summary` (below) and the input `files`, each with its `created` date and MD5. |
+
+`projects.parquet` columns, typed and cleaned from ExPORTER's text:
+
+| Column | Type | What It Holds |
+|---|---|---|
+| `application_id` | `BIGINT` | NIH's ID for this award in this year. Unique within a year; NIH lists a rare award in two years (one in all of ExPORTER in December 2026). |
+| `fiscal_year` | `SMALLINT` | The fiscal year (October to September). |
+| `core_project_num`, `full_project_num` | `VARCHAR` | Such as `R01CA123456` and `5R01CA123456-07`. The core number is the project across its years. A few hundred non-NIH HHS awards from FY2013 to FY2018 have none, and a sample never keeps them. |
+| `subproject_id` | `VARCHAR` | Set on a part of a center grant; its parent award has the same core number and no `subproject_id`. |
+| `activity`, `application_type`, `funding_mechanism` | `VARCHAR` | Such as `R01`, `5` (a continuing year), and `Research Projects`. |
+| `administering_ic`, `ic_name` | `VARCHAR` | The institute that runs the award, such as `CA` and `National Cancer Institute`. |
+| `funding_ics` | `STRUCT(ic, amount)[]` | Each institute's share of the money. NIH names institutes by acronym (`NCI`) in most years and by code (`CA`) in others. |
+| `total_cost` | `BIGINT` | Dollars awarded this year. `NULL` on subprojects: their parent's total already includes them, so summing `total_cost` counts each dollar once. |
+| `direct_cost`, `indirect_cost` | `BIGINT` | The split of `total_cost`, from FY2006 on. |
+| `total_cost_sub_project` | `BIGINT` | A subproject's own share. |
+| `arra_funded` | `BOOLEAN` | Funded by the 2009 Recovery Act. |
+| `award_notice_date`, `budget_start`, `budget_end`, `project_start`, `project_end` | `DATE` | ExPORTER writes these three ways over the years; all become dates. |
+| `title` | `VARCHAR` | The project title. |
+| `spending_categories` | `VARCHAR[]` | NIH's RCDC categories, such as `Cancer`, `Lung`, and `Immunotherapy`, from FY2008 on. |
+| `pi_ids`, `pi_names` | `VARCHAR[]` | The principal investigators, in NIH's order, without the `(contact)` mark. |
+| `contact_pi_id` | `VARCHAR` | The PI marked `(contact)`, or the only PI. |
+| `program_officer` | `VARCHAR` | NIH's program officer. |
+| `org_name`, `org_dept`, `org_city`, `org_state`, `org_country` | `VARCHAR` | The organization that received the award. |
+| `org_duns`, `org_ipf_code` | `VARCHAR` | The organization's DUNS number and NIH's own ID for it (from FY2006). |
+| `ed_inst_type`, `study_section`, `opportunity_number`, `cfda_code` | `VARCHAR` | Institution type, the review panel, the funding opportunity, and the federal program code. |
+| `source_file` | `VARCHAR` | The input file the row came from. |
+
+For FY1985 to FY1999, `total_cost`, `total_cost_sub_project`, `funding_ics`, and `org_duns` come from NIH's corrected funding file wherever it has the application. Abstracts, project terms, and public health statements are left out: link to [RePORTER](https://reporter.nih.gov/) for them.
+
+The `summary` in `build.json` becomes the `database_info` table when the directory is loaded with `ckg_duckdb`: `built_utc`, `projects`, `core_projects`, `min_fiscal_year`, `max_fiscal_year`, `total_cost` (the sum of `total_cost`), `project_publications`, `publications` (distinct PMIDs), `newest_source_created` (the newest date NIH gave an input file), and `sample` (`{"rate": ..., "salt": ...}`, or `null`).
 
 ## Using the Package from Python
 
@@ -154,26 +224,42 @@ keep_project("R01CA123456", 0.1)           # same answer every time
 keep_project("R01CA123456", 0.1, salt="b") # an independent sample
 ```
 
-### Query a File with DuckDB
-
-DuckDB does not read inside a ZIP, so extract the CSV first:
+### Run a Build from Code
 
 ```python
-import zipfile
+from ckg_reporter.builder import build
 
+result = build("data/reporter/sample10", "data/reporter/build10")
+print(result.projects, "project rows,", result.project_publications, "paper links")
+```
+
+### Query the Outputs with DuckDB
+
+```python
 import duckdb
 
-with zipfile.ZipFile("data/reporter/sample10/files/EXPPRJ/RePORTER_PRJ_C_FY2024.zip") as archive:
-	archive.extractall("/tmp/reporter")
-
+# NIH dollars per year in projects NIH counts as cancer research:
 duckdb.sql("""
-	SELECT ADMINISTERING_IC, sum(TOTAL_COST) / 1e9 AS billions
-	FROM read_csv('/tmp/reporter/RePORTER_PRJ_C_FY2024.csv')
+	SELECT fiscal_year, sum(total_cost) / 1e9 AS billions
+	FROM 'data/reporter/build10/projects.parquet'
+	WHERE list_contains(spending_categories, 'Cancer')
+	GROUP BY 1
+	ORDER BY 1
+""").show()
+
+# Papers per core project, for NCI-run projects:
+duckdb.sql("""
+	SELECT p.core_project_num, count(DISTINCT l.pmid) AS papers
+	FROM 'data/reporter/build10/project_publications.parquet' AS l
+	JOIN (SELECT DISTINCT core_project_num FROM 'data/reporter/build10/projects.parquet' WHERE administering_ic = 'CA') AS p
+		USING (core_project_num)
 	GROUP BY 1
 	ORDER BY 2 DESC
-	LIMIT 5
+	LIMIT 10
 """).show()
 ```
+
+With a sample, project dollars and counts are a fraction of NIH's, and a few very large awards make dollar totals noisy. The link table is whole, so it links every paper to its projects whether or not they are in the sample.
 
 ## Troubleshooting
 
@@ -182,7 +268,8 @@ duckdb.sql("""
 | `HTTP request failed` or timeouts | RePORTER is busy or the connection dropped. Run the same command again; it resumes. |
 | `did not send a ZIP file` | NIH's document service sent a web page instead of the file, often during maintenance. Run the command again later. |
 | A sample mismatch error | The directory was made with another `--rate` or `--salt`. Use the same ones, or a new directory. |
-| `has no manifest.json` from `serve.py` | The directory was not filled by `fetch.py`. |
+| `has no manifest.json` from `serve.py` or `build.py` | The directory was not filled by `fetch.py`. |
+| `read N rows, but the manifest records M` | DuckDB and the sampler disagree on a file's records. Report it with the file name; fetching that file again with `--overwrite` rules out a damaged copy. |
 
 ## Development
 

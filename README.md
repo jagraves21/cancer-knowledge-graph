@@ -41,7 +41,7 @@ cancer-knowledge-graph/
 ├── sources/               # one package per data source
 │   ├── pubmed/            # PubMed: downloads, sampling, parsing, builds
 │   ├── mesh/              # MeSH: descriptor downloads, tree expansion, builds
-│   └── reporter/          # NIH RePORTER: ExPORTER downloads, sampling by project
+│   └── reporter/          # NIH RePORTER: ExPORTER downloads, sampling by project, builds
 ├── website/               # the API and the website
 │   ├── backend/           # ckg_webapp: the FastAPI app (API routes, services, data stores)
 │   │   └── examples/      # webapp configs for the builds in docs/local-setup/
