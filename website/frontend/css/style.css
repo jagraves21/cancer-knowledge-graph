@@ -506,6 +506,17 @@ td .swatch {
 	vertical-align: -1px;
 }
 
+/* A column of words, such as a list of publication types: left-aligned and wrapped. */
+th.text,
+td.text {
+	text-align: left;
+	white-space: normal;
+}
+
+td.text {
+	color: var(--text-secondary);
+}
+
 td.actions {
 	display: flex;
 	gap: 12px;
