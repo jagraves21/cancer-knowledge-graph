@@ -91,6 +91,8 @@ The guides in [`docs/local-setup/`](docs/local-setup/) build every database on y
 2. [Setting Up PubMed](docs/local-setup/pubmed.md): the PubMed database and the RDF in Jena and Fuseki, as a quick build or a 10% sample.
 3. [Running the Website](docs/local-setup/website.md): the API and the website, on one server or two.
 
+[Setting Up RePORTER](docs/local-setup/reporter.md) builds NIH's funded projects and the papers that list them. The website does not read it yet, and it needs none of the steps above.
+
 ## Development
 
 ### Requirements

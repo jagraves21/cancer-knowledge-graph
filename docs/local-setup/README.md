@@ -39,3 +39,11 @@ flowchart LR
 - **The website needs both.** It reads `mesh.duckdb` for term names and the MeSH tree, and one `pubmed.duckdb` for the papers. Its example configs point at these paths, with one for each PubMed build.
 - **The website does not need Jena or Fuseki yet.** No page uses the RDF so far, so for the website alone you can skip the Jena and Fuseki steps of step 2.
 - **The quick build is enough to try the website.** It makes the same files as the 10% sample, only fewer papers, so the charts are sparse but everything works.
+
+## Other Sources
+
+These guides build sources the website does not read yet. Each needs nothing from the steps above, and nothing outside Python.
+
+| Guide | What It Does | What It Makes |
+|---|---|---|
+| [Setting Up RePORTER](reporter.md) | Builds NIH's funded projects and the papers that list them. Has a quick build of under a minute and a 10% sample that takes about 15 minutes. | `data/reporter/build-quick/` or `data/reporter/build-10/`, each with `reporter.duckdb` |
