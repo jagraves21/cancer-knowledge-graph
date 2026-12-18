@@ -8,6 +8,9 @@ The output directory holds RePORTER data only, keyed by NIH's own IDs:
   the application. Sorted by ``fiscal_year`` and ``application_id``.
 - ``project_publications.parquet``: one row per paper and core project
   number, from the link tables, without duplicates. Sorted by ``pmid``.
+
+Files ``fetch_recent`` wrote from the API count too: a fiscal year's
+API pull stands in for ExPORTER's file until that file is present.
 - ``build.json``: a ``summary`` of what the files were made from.
 
 The CSV files are read by DuckDB. Column names changed over the years
@@ -39,6 +42,8 @@ PROJECT_PUBLICATIONS_NAME = "project_publications.parquet"
 PROJECT_FILES = "EXPPRJ"
 FUNDING_FILES = "EXPFND"
 LINK_FILES = "EXPPL"
+# Files fetch_recent writes from the RePORTER API, in ExPORTER's layout.
+API_PROJECT_FILES = "APIPRJ"
 
 # Output columns of projects.parquet, as DuckDB types.
 PROJECT_COLUMNS = {
@@ -183,11 +188,25 @@ def build(source, out):
 
 
 def _inputs(manifest):
+	"""Input files by kind. An API pull of a fiscal year counts as a project file
+	until ExPORTER's own file for that year is present, and is then left out."""
+	kinds = {
+		PROJECT_FILES: PROJECT_FILES,
+		API_PROJECT_FILES: PROJECT_FILES,
+		FUNDING_FILES: FUNDING_FILES,
+		LINK_FILES: LINK_FILES,
+	}
 	inputs = {PROJECT_FILES: [], FUNDING_FILES: [], LINK_FILES: []}
+	present = [(path, record) for path, record in sorted(manifest.files.items()) if (manifest.root / path).is_file()]
+	published_years = {record["key"] for _, record in present if record["doc_type"] == PROJECT_FILES}
 
-	for path, record in sorted(manifest.files.items()):
-		if record["doc_type"] in inputs and (manifest.root / path).is_file():
-			inputs[record["doc_type"]].append((path, record))
+	for path, record in present:
+		kind = kinds.get(record["doc_type"])
+
+		if kind is None or (record["doc_type"] == API_PROJECT_FILES and record["key"] in published_years):
+			continue
+
+		inputs[kind].append((path, record))
 
 	return inputs
 

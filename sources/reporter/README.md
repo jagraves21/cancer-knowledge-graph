@@ -1,6 +1,6 @@
 # ckg_reporter
 
-The NIH RePORTER source of the Cancer Knowledge Graph. It copies or samples the bulk files NIH publishes through [ExPORTER](https://reporter.nih.gov/exporter): every NIH-funded project by fiscal year, with its costs, institutes, and organization, and the link tables that say which papers (PMIDs) each project lists. A local copy can be served at RePORTER's own URL paths, so it stands in for NIH's site. The build turns the files into two Parquet tables, ready to load into DuckDB.
+The NIH RePORTER source of the Cancer Knowledge Graph. It copies or samples the bulk files NIH publishes through [ExPORTER](https://reporter.nih.gov/exporter): every NIH-funded project by fiscal year, with its costs, institutes, and organization, and the link tables that say which papers (PMIDs) each project lists. A local copy can be served at RePORTER's own URL paths, so it stands in for NIH's site. The newest fiscal years, which ExPORTER does not have yet, come from the RePORTER API. The build turns it all into two Parquet tables, ready to load into DuckDB.
 
 Native IDs are kept: the core project number (such as `R01CA123456`), the application ID, and the PMID. A PubMed article's grant IDs and the link tables' PMIDs join this source to PubMed without either knowing about the other.
 
@@ -38,9 +38,10 @@ sources/reporter/
 ├── scripts/                     # command-line entry points (see Scripts)
 │   ├── fetch.py                 # copy or sample ExPORTER's files
 │   ├── serve.py                 # serve a local copy at RePORTER's URL paths
+│   ├── fetch_recent.py          # the newest fiscal years, through the RePORTER API
 │   └── build.py                 # Parquet tables of projects and their papers
 ├── src/ckg_reporter/
-│   ├── download/                # ExPORTER client, manifest, fetch, mirror server
+│   ├── download/                # ExPORTER and API clients, manifest, fetch, mirror server
 │   ├── sample/                  # sampling by core project number
 │   └── builder/                 # the build: CSV files into Parquet, through DuckDB
 └── tests/ckg_reporter/          # mirrors src/
@@ -48,7 +49,7 @@ sources/reporter/
 
 | Subpackage | What It Provides |
 |---|---|
-| `ckg_reporter.download` | `ExporterClient` (RePORTER's site or a mirror) and `ExporterFile`, `fetch_mirror` (copy or sample the files locally, with a `manifest.json`), and `ExporterMirrorServer` (serve that copy at RePORTER's paths). |
+| `ckg_reporter.download` | `ExporterClient` (RePORTER's site or a mirror) and `ExporterFile`, `fetch_mirror` (copy or sample the files locally, with a `manifest.json`), `ExporterMirrorServer` (serve that copy at RePORTER's paths), and `ApiClient` and `fetch_recent` (the newest fiscal years from the RePORTER API). |
 | `ckg_reporter.sample` | `keep_project` and `core_project_num`: deterministic project-hash sampling with a salt, through `ckg_utils.sample`; `sample_zip` writes a sampled copy of a zipped CSV file. |
 | `ckg_reporter.builder` | `build`: a local directory into `projects.parquet`, `project_publications.parquet`, and `build.json`; `PROJECT_COLUMNS` lists the table's columns and types. |
 
@@ -60,7 +61,7 @@ sources/reporter/
 - **Link tables.** One row per paper and project: `PMID` and `PROJECT_NUMBER`, a core project number.
 - **Not a directory listing.** ExPORTER's page asks a JSON service for each group's files (`POST services/exporter/allFilesInfo`), and each file is served through `services/exporter/DownloadFromDocService?DocType=…&KeyId=…`, which redirects to `public.era.nih.gov`. Both hosts must be reachable.
 - **Rebuilt files and no checksums.** NIH rebuilds older years' files now and then (FY2023's projects were rebuilt in June 2025), which shows as a newer `created_date` in the listing; `fetch.py` fetches such files again. NIH publishes no checksums, so each download is read whole (every member's CRC) before it is kept.
-- **The current fiscal year** is not in ExPORTER until NIH publishes its file; it is only in the RePORTER API.
+- **The newest fiscal years** are not in ExPORTER until NIH publishes their file, months after the year ends (October to September): FY2025's file came in July 2026, so in December 2026 FY2026 and FY2027 are only in the [RePORTER API](https://api.reporter.nih.gov/). The API returns at most 15,000 projects per search, so `fetch_recent.py` splits each year by the day NIH added each record. NIH assigns spending categories only after a year ends, so the API's years have none yet.
 - **Sampling.** A project is kept when a hash of its core project number and a *salt* falls below the *rate* (0 to 1), with the same hash as PubMed's sampling (`ckg_utils.sample`). Every year of a project, and its corrected funding, is kept or dropped together. A 1% sample is a subset of a 10% sample with the same salt. Link tables are always kept whole: they are small, and they are what joins a PubMed sample to its grants, since a PubMed sample hashes PMIDs, not project numbers.
 
 ## Scripts
@@ -116,9 +117,27 @@ uv run sources/reporter/scripts/fetch.py --out data/reporter/sample1 --rate 0.01
 
 The port is 8002 so it can run beside the PubMed mirror (8000) and the MeSH mirror (8001).
 
+### `fetch_recent.py`: The Newest Fiscal Years, Through the RePORTER API
+
+Pulls each fiscal year that ExPORTER does not have yet from the RePORTER API and writes it into the directory as one more project file, `files/APIPRJ/RePORTER_PRJ_C_FY{year}_API.zip`, in ExPORTER's CSV layout. `build.py` reads it like the others, and uses ExPORTER's own file for a year instead once `fetch.py` has fetched it. By default it pulls every year after the newest ExPORTER project file in the directory, through the current one. Run it again to refresh the pulls. Use the directory's `--rate` and `--salt`.
+
+| Option | Default | What It Does |
+|---|---|---|
+| `--out` | Required | Local directory, as given to `fetch.py`. |
+| `--fiscal-year` | After the Newest ExPORTER File | Pull this fiscal year; repeat for several. |
+| `--rate`, `--salt` | Whole, `""` | As for the directory. |
+| `--base-url` | NIH | RePORTER API root. |
+| `--no-progress` | Off | Do not draw progress bars. |
+
+```bash
+uv run sources/reporter/scripts/fetch_recent.py --out data/reporter/sample10 --rate 0.1
+```
+
+NIH asks for at most one request a second, so a year of about 73,000 projects takes about 5 minutes. The API's fields are mapped to ExPORTER's columns and written as ExPORTER writes them. Checked against ExPORTER's FY2025 file, NCI's 11,962 awards from the API come within 0.3% of its dollars. The differences left are changes NIH made to awards after the file (costs on 70 awards, extended end dates, a few PIs and titles) and fields the API fills where ExPORTER leaves them empty (country and CFDA code for some awards). Paper links are not pulled from the API: its publication search returns at most 10,000 links, and one cancer center grant lists over 30,000 papers. ExPORTER's link tables cover papers through the end of the calendar year before each release.
+
 ### `build.py`: The Parquet Tables
 
-Reads every project file, the corrected funding, and every link table in a directory filled by `fetch.py`, and writes `projects.parquet`, `project_publications.parquet`, and `build.json` (see [Outputs](#outputs)). It reads everything again on each run; all of ExPORTER's projects take a few minutes. `--in` can also be a site, NIH's or a mirror's: the files are then fetched, or sampled with `--rate`, into a temporary directory inside `--out` that is deleted afterwards.
+Reads every project file (including the API's newest years from `fetch_recent.py`), the corrected funding, and every link table in a directory filled by `fetch.py`, and writes `projects.parquet`, `project_publications.parquet`, and `build.json` (see [Outputs](#outputs)). It reads everything again on each run; all of ExPORTER's projects take a few minutes. `--in` can also be a site, NIH's or a mirror's: the files are then fetched, or sampled with `--rate`, into a temporary directory inside `--out` that is deleted afterwards.
 
 | Option | Default | What It Does |
 |---|---|---|
@@ -152,6 +171,8 @@ data/reporter/sample10/
     │   └── RePORTER_PRJ_C_FY2024.zip
     ├── EXPFND/                  # corrected funding, FY1985 to FY1999
     │   └── RePORTER_PRJFUNDING_C_FY1985_FY1999.zip
+    ├── APIPRJ/                  # newest years, from fetch_recent.py
+    │   └── RePORTER_PRJ_C_FY2026_API.zip
     └── EXPPL/                   # link tables, one file per year
         └── RePORTER_PUBLNK_C_2024.zip
 ```
@@ -269,6 +290,8 @@ With a sample, project dollars and counts are a fraction of NIH's, and a few ver
 | `did not send a ZIP file` | NIH's document service sent a web page instead of the file, often during maintenance. Run the command again later. |
 | A sample mismatch error | The directory was made with another `--rate` or `--salt`. Use the same ones, or a new directory. |
 | `has no manifest.json` from `serve.py` or `build.py` | The directory was not filled by `fetch.py`. |
+| `The API listed N projects but returned M` from `fetch_recent.py` | Records changed while the year was being pulled. Run it again. |
+| `projects were added on` a day, from `fetch_recent.py` | More than 15,000 records were added to the year in one day. Report it; the search needs another split. |
 | `read N rows, but the manifest records M` | DuckDB and the sampler disagree on a file's records. Report it with the file name; fetching that file again with `--overwrite` rules out a damaged copy. |
 
 ## Development
