@@ -860,3 +860,104 @@ tfoot td {
 	border: 1px solid var(--border);
 	border-radius: 2px;
 }
+
+/* Tree viewer: an outline of the MeSH tree. */
+
+.tree-actions {
+	display: flex;
+	justify-content: flex-end;
+	margin-bottom: 4px;
+}
+
+.tree {
+	border: 1px solid var(--border);
+	border-radius: 6px;
+	padding: 6px 0;
+	font-size: 14px;
+}
+
+.tree ul {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.tree ul ul {
+	margin-left: 22px;
+	border-left: 1px solid var(--grid);
+}
+
+.tree .tree-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 4px 10px;
+	padding: 4px 12px 4px 6px;
+}
+
+.tree .tree-row:hover {
+	background: var(--surface-2);
+}
+
+.tree .tree-row.highlight {
+	background: var(--surface-2);
+	box-shadow: inset 3px 0 0 var(--series-1);
+}
+
+.tree .toggle {
+	width: 18px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--text-secondary);
+	font: inherit;
+	cursor: pointer;
+	text-align: center;
+}
+
+.tree .toggle:disabled {
+	cursor: default;
+}
+
+.tree .tree-number {
+	color: var(--text-secondary);
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 12px;
+}
+
+.tree .tree-name {
+	font-weight: 500;
+}
+
+.tree .tree-papers {
+	color: var(--text-secondary);
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+}
+
+.tree .also,
+.tree .term-links {
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	font-size: 12px;
+}
+
+.tree .also {
+	color: var(--text-secondary);
+}
+
+.tree .also button.link {
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 12px;
+}
+
+.tree .term-links {
+	margin-left: auto;
+}
+
+.tree .loading {
+	padding: 4px 12px 4px 30px;
+	color: var(--text-secondary);
+	font-size: 12px;
+}

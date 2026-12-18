@@ -18,6 +18,7 @@ var nav = (function () {
 		{id: "breakdown", title: "Breakdown", href: "breakdown.html", description: "Which subterms drive a term's trend"},
 		{id: "profile", title: "Profile", href: "profile.html", description: "What kind of research a term has"},
 		{id: "landscape", title: "Landscape", href: "landscape.html", description: "Where cancer research is moving"},
+		{id: "tree", title: "Tree", href: "tree.html", description: "Where terms sit in the MeSH tree"},
 	];
 
 	function render(container, currentId) {
