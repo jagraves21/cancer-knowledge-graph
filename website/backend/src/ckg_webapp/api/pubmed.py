@@ -595,6 +595,7 @@ def term_growth_endpoint(
 			TermGrowthModel(
 				ui=item.ui,
 				name=item.name,
+				tree_numbers=item.tree_numbers,
 				earlier=_period_model(item.earlier),
 				recent=_period_model(item.recent),
 				growth=round(item.growth, 6),
