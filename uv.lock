@@ -8,6 +8,7 @@ members = [
     "ckg-duckdb",
     "ckg-mesh",
     "ckg-pubmed",
+    "ckg-reporter",
     "ckg-utils",
     "ckg-webapp",
     "ckg-workspace",
@@ -128,6 +129,21 @@ requires-dist = [
 dev = [
     { name = "ckg-dtd", editable = "libs/ckg_dtd" },
     { name = "rdflib", specifier = ">=7.6.0" },
+]
+
+[[package]]
+name = "ckg-reporter"
+version = "0.1.0"
+source = { editable = "sources/reporter" }
+dependencies = [
+    { name = "ckg-utils" },
+    { name = "tqdm" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "ckg-utils", editable = "libs/ckg_utils" },
+    { name = "tqdm" },
 ]
 
 [[package]]

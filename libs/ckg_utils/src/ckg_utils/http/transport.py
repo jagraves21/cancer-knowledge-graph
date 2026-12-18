@@ -1,3 +1,4 @@
+import json as json_module
 import time
 import urllib.error
 import urllib.parse
@@ -91,13 +92,27 @@ class HTTPTransport:
 		"""
 		return self.request(url, params=params, method="POST")
 
-	def request(self, url, params=None, method="GET"):
+	def post_json(self, url, payload):
+		"""Send ``payload`` as a JSON body in an HTTP POST request and parse the JSON reply.
+
+		Args:
+			url: URL to request.
+			payload: A value ``json.dumps`` can encode.
+
+		Returns:
+			The decoded JSON response.
+		"""
+		return json_module.loads(self.request(url, method="POST", json=payload))
+
+	def request(self, url, params=None, method="GET", json=None):
 		"""Send an HTTP request with rate limiting and retries.
 
 		Args:
 			url: URL to request.
 			params: Optional request parameters.
 			method: HTTP method. Only ``GET`` and ``POST`` are supported.
+			json: Optional value sent as a JSON body (``POST`` only), in
+				place of ``params``.
 
 		Returns:
 			The complete response body as bytes.
@@ -106,10 +121,11 @@ class HTTPTransport:
 			HTTPError: If the request fails after all applicable retries.
 			ValueError: If the HTTP method is unsupported.
 		"""
-		request_url, request_data = self._prepare_request(
+		request_url, request_data, headers = self._prepare_request(
 			url,
 			params,
 			method,
+			json,
 		)
 
 		last_error = None
@@ -122,6 +138,7 @@ class HTTPTransport:
 					request_url,
 					data=request_data,
 					method=method,
+					headers=headers,
 				) as response:
 					data = response.read()
 
@@ -155,7 +172,7 @@ class HTTPTransport:
 			url=request_url,
 		) from last_error
 
-	def stream(self, url, params=None, method="GET"):
+	def stream(self, url, params=None, method="GET", json=None):
 		"""Open an HTTP response as a stream.
 
 		Retries occur only while establishing the connection. Errors
@@ -168,6 +185,8 @@ class HTTPTransport:
 			url: URL to request.
 			params: Optional request parameters.
 			method: HTTP method. Only ``GET`` and ``POST`` are supported.
+			json: Optional value sent as a JSON body (``POST`` only), in
+				place of ``params``.
 
 		Returns:
 			The open HTTP response.
@@ -176,10 +195,11 @@ class HTTPTransport:
 			HTTPError: If the connection fails after all retries.
 			ValueError: If the HTTP method is unsupported.
 		"""
-		request_url, request_data = self._prepare_request(
+		request_url, request_data, headers = self._prepare_request(
 			url,
 			params,
 			method,
+			json,
 		)
 
 		last_error = None
@@ -192,6 +212,7 @@ class HTTPTransport:
 					request_url,
 					data=request_data,
 					method=method,
+					headers=headers,
 				)
 
 				return response
@@ -283,7 +304,7 @@ class HTTPTransport:
 		output = Path(output)
 		output.parent.mkdir(parents=True, exist_ok=True)
 
-		request_url, request_data = self._prepare_request(
+		request_url, request_data, headers = self._prepare_request(
 			url,
 			params,
 			method,
@@ -299,6 +320,7 @@ class HTTPTransport:
 					request_url,
 					data=request_data,
 					method=method,
+					headers=headers,
 				) as response:
 					with output.open("wb") as output_file:
 						while chunk := response.read(chunk_size):
@@ -352,13 +374,13 @@ class HTTPTransport:
 			url=request_url,
 		) from last_error
 
-	def _open(self, url, data=None, method="GET"):
+	def _open(self, url, data=None, method="GET", headers=None):
 		"""Open an HTTP request."""
 		request = urllib.request.Request(
 			url,
 			data=data,
 			method=method,
-			headers={"User-Agent": self.user_agent},
+			headers={"User-Agent": self.user_agent, **(headers or {})},
 		)
 
 		try:
@@ -368,10 +390,13 @@ class HTTPTransport:
 			# server returning errors is not hammered with retries.
 			self._mark_request()
 
-	def _prepare_request(self, url, params=None, method="GET"):
-		"""Build a URL and request body from the supplied parameters."""
+	def _prepare_request(self, url, params=None, method="GET", json=None):
+		"""Build a URL, request body and extra headers from the supplied parameters."""
 		params = {} if params is None else dict(params)
 		method = method.upper()
+
+		if json is not None and method != "POST":
+			raise ValueError("A JSON body needs method POST.")
 
 		if method == "GET":
 			query = urllib.parse.urlencode(params)
@@ -379,11 +404,15 @@ class HTTPTransport:
 			if query:
 				url = f"{url}?{query}"
 
-			return url, None
+			return url, None, {}
 
 		if method == "POST":
+			if json is not None:
+				data = json_module.dumps(json).encode("utf-8")
+				return url, data, {"Content-Type": "application/json"}
+
 			data = urllib.parse.urlencode(params).encode("utf-8")
-			return url, data
+			return url, data, {}
 
 		raise ValueError(f"Unsupported HTTP method: {method}")
 

@@ -64,6 +64,21 @@ class TestRequests:
 		assert request["method"] == "POST"
 		assert urllib.parse.parse_qs(request["body"].decode()) == {"id": ["1,2"]}
 
+	def test_post_json_sends_and_parses_json(self, scripted_server):
+		scripted_server.responses = [(200, b'[{"fy": 2024}]')]
+
+		assert make_transport().post_json(scripted_server.url, {"file_group": "LINK"}) == [{"fy": 2024}]
+
+		request = scripted_server.requests[0]
+
+		assert request["method"] == "POST"
+		assert request["headers"]["Content-Type"] == "application/json"
+		assert request["body"] == b'{"file_group": "LINK"}'
+
+	def test_json_body_needs_post(self, scripted_server):
+		with pytest.raises(ValueError, match="JSON body needs method POST"):
+			make_transport().request(scripted_server.url, json={"a": 1})
+
 	def test_sends_user_agent(self, scripted_server):
 		make_transport(user_agent="ckg-test/1").get(scripted_server.url)
 
