@@ -33,6 +33,13 @@ from .pubmed import (
 	YearCountModel,
 	YearTotalsModel,
 )
+from .tree import (
+	LocationModel,
+	PlaceModel,
+	TreeChildrenResponse,
+	TreeLocationsResponse,
+	TreeNodeModel,
+)
 from .status import (
 	GetStatusResponse,
 	StoreStatusModel,
@@ -53,6 +60,11 @@ __all__ = [
 	"FundingResponse",
 	"FundingYearModel",
 	"PeriodModel",
+	"LocationModel",
+	"PlaceModel",
+	"TreeChildrenResponse",
+	"TreeLocationsResponse",
+	"TreeNodeModel",
 	"TermGrowthModel",
 	"TermGrowthResponse",
 	"PublicationTypesPerYearResponse",

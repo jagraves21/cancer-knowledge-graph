@@ -734,6 +734,96 @@ paths:
             application/json:
               example:
                 detail: 'Store ''mesh'' is unavailable: No file at data/mesh/build2026/mesh.duckdb'
+  /api/v1/pubmed/tree/children:
+    get:
+      tags:
+      - PubMed
+      summary: List what sits directly under a place in the MeSH tree
+      description: Returns the places directly under a tree number, each with its descriptor, how many
+        places sit under it, its papers (with narrower terms, over all years), and every place its descriptor
+        sits. Also returns the path from the top of the branch down to the parent.
+      operationId: get_pubmed_tree_children
+      parameters:
+      - name: parent
+        in: query
+        required: false
+        schema:
+          type: string
+          description: The tree number whose children to list.
+          examples:
+          - C04.588
+          default: C04
+          title: Parent
+        description: The tree number whose children to list.
+      responses:
+        '200':
+          description: The children of the tree number, by tree number.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TreeChildrenResponse'
+        '404':
+          description: No descriptor has the tree number.
+          content:
+            application/json:
+              example:
+                detail: No descriptor has tree number C04.999
+        '422':
+          description: A value that is not shaped like a tree number.
+          content:
+            application/json:
+              example:
+                detail: 'Not a tree number: ''C4'''
+        '503':
+          description: The pubmed or mesh store is not configured or could not be opened.
+          content:
+            application/json:
+              example:
+                detail: 'Store ''mesh'' is unavailable: No file at data/mesh/build2026/mesh.duckdb'
+  /api/v1/pubmed/tree/locations:
+    get:
+      tags:
+      - PubMed
+      summary: Find every place a term sits in the MeSH tree
+      description: Returns every tree number of a descriptor, each with the path from the top of its branch
+        down, so a tree viewer can open the tree to it.
+      operationId: get_pubmed_tree_locations
+      parameters:
+      - name: term
+        in: query
+        required: true
+        schema:
+          type: string
+          description: MeSH descriptor UI of the term.
+          examples:
+          - D008175
+          title: Term
+        description: MeSH descriptor UI of the term.
+      responses:
+        '200':
+          description: The term's places in the tree.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TreeLocationsResponse'
+        '404':
+          description: The term is not a MeSH descriptor.
+          content:
+            application/json:
+              example:
+                detail: 'Not a MeSH descriptor: D999999'
+        '422':
+          description: A value that is not a descriptor UI.
+          content:
+            application/json:
+              example:
+                detail: 'Not a MeSH descriptor UI: ''lung'''
+        '503':
+          description: The pubmed or mesh store is not configured or could not be opened.
+          content:
+            application/json:
+              example:
+                detail: 'Store ''mesh'' is unavailable: No file at data/mesh/build2026/mesh.duckdb'
 components:
   schemas:
     BreakdownYearModel:
@@ -1056,6 +1146,25 @@ components:
           title: Detail
       type: object
       title: HTTPValidationError
+    LocationModel:
+      properties:
+        tree_number:
+          type: string
+          title: Tree Number
+          description: One place the term sits.
+          examples:
+          - C04.588.894.797.520
+        ancestors:
+          items:
+            $ref: '#/components/schemas/PlaceModel'
+          type: array
+          title: Ancestors
+          description: The places above it, from the top of its branch down.
+      type: object
+      required:
+      - tree_number
+      - ancestors
+      title: LocationModel
     NamedTermModel:
       properties:
         ui:
@@ -1178,6 +1287,32 @@ components:
       - papers
       - per_year
       title: PeriodModel
+    PlaceModel:
+      properties:
+        tree_number:
+          type: string
+          title: Tree Number
+          description: A place in the MeSH tree.
+          examples:
+          - C04.588.894
+        ui:
+          type: string
+          title: Ui
+          description: MeSH descriptor UI of the descriptor at that place.
+          examples:
+          - D013899
+        name:
+          type: string
+          title: Name
+          description: MeSH preferred name.
+          examples:
+          - Thoracic Neoplasms
+      type: object
+      required:
+      - tree_number
+      - ui
+      - name
+      title: PlaceModel
     PublicationTypesPerYearResponse:
       properties:
         term:
@@ -1701,6 +1836,109 @@ components:
       - total
       - counts
       title: TopicSeriesModel
+    TreeChildrenResponse:
+      properties:
+        parent:
+          $ref: '#/components/schemas/PlaceModel'
+          description: The place whose children are listed.
+        ancestors:
+          items:
+            $ref: '#/components/schemas/PlaceModel'
+          type: array
+          title: Ancestors
+          description: The places above parent, from the top of its branch down.
+        children:
+          items:
+            $ref: '#/components/schemas/TreeNodeModel'
+          type: array
+          title: Children
+          description: The places directly under parent, by tree number.
+      type: object
+      required:
+      - parent
+      - ancestors
+      - children
+      title: TreeChildrenResponse
+    TreeLocationsResponse:
+      properties:
+        ui:
+          type: string
+          title: Ui
+          description: MeSH descriptor UI.
+          examples:
+          - D008175
+        name:
+          type: string
+          title: Name
+          description: MeSH preferred name.
+          examples:
+          - Lung Neoplasms
+        locations:
+          items:
+            $ref: '#/components/schemas/LocationModel'
+          type: array
+          title: Locations
+          description: Every place the term sits in the tree, by tree number.
+      type: object
+      required:
+      - ui
+      - name
+      - locations
+      title: TreeLocationsResponse
+    TreeNodeModel:
+      properties:
+        tree_number:
+          type: string
+          title: Tree Number
+          description: A place in the MeSH tree.
+          examples:
+          - C04.588.894
+        ui:
+          type: string
+          title: Ui
+          description: MeSH descriptor UI of the descriptor at that place.
+          examples:
+          - D013899
+        name:
+          type: string
+          title: Name
+          description: MeSH preferred name.
+          examples:
+          - Thoracic Neoplasms
+        child_count:
+          type: integer
+          minimum: 0.0
+          title: Child Count
+          description: How many places sit directly under this one.
+          examples:
+          - 3
+        papers:
+          type: integer
+          minimum: 0.0
+          title: Papers
+          description: 'Papers indexed with the descriptor or anything below any of its tree numbers,
+            over all years: the same in every place the descriptor sits.'
+          examples:
+          - 48210
+        tree_numbers:
+          items:
+            type: string
+          type: array
+          title: Tree Numbers
+          description: Every place the descriptor sits, this one included.
+          examples:
+          - - C04.588.894.797.520
+            - C08.381.540
+            - C08.785.520
+      type: object
+      required:
+      - tree_number
+      - ui
+      - name
+      - child_count
+      - papers
+      - tree_numbers
+      title: TreeNodeModel
     ValidationError:
       properties:
         loc:
