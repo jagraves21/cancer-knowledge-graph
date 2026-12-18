@@ -8,6 +8,7 @@ Subpackages:
 - ``ckg_utils.download``: checksummed, atomic file downloads.
 - ``ckg_utils.rdf``: RDF terms and a streaming N-Triples writer.
 - ``ckg_utils.parquet``: a batching Parquet writer.
+- ``ckg_utils.sample``: deterministic, salted hash sampling by ID.
 - ``ckg_utils.progress``: progress reporting, with ``tqdm`` bars for scripts.
 - ``ckg_utils.mirror``: Apache-style directory listings and a local
   HTTP mirror server for testing against bulk-download sites.
