@@ -14,8 +14,13 @@
  * (co-topics), by year, shaded by their share of the term's papers or by
  * papers.
  *
+ * Funding: the share of the term's papers that list a grant, as a gray
+ * line, and the funders on the most papers (by agency or country), one
+ * line each. A paper listing several funders counts for each, so they are
+ * lines, never stacked.
+ *
  * The view is kept in the address bar
- * (profile.html?term=D008175&measure=share&other=1&branch=E&tmeasure=papers&narrower=0&major=1&from=2000&to=2020).
+ * (profile.html?term=D008175&measure=share&other=1&branch=E&tmeasure=papers&funders=country&fmeasure=papers&narrower=0&major=1&from=2000&to=2020).
  * Without a term, the page shows Neoplasms.
  */
 
@@ -63,6 +68,15 @@
 		topicsNotes: document.getElementById("topics-notes"),
 		topicsTable: document.getElementById("topics-table"),
 		topicsTableTitle: document.getElementById("topics-table-title"),
+		fundersBy: document.getElementById("funders-by"),
+		fundingMeasure: document.getElementById("funding-measure"),
+		fundingSection: document.querySelector(".funding-section"),
+		fundingMessage: document.getElementById("funding-message"),
+		fundingLegend: document.getElementById("funding-legend"),
+		fundingChart: document.getElementById("funding-chart"),
+		fundingNotes: document.getElementById("funding-notes"),
+		fundingTable: document.getElementById("funding-table"),
+		fundingTableTitle: document.getElementById("funding-table-title"),
 	};
 
 	var state = {
@@ -70,10 +84,12 @@
 		result: null, // the last publication-types-per-year response
 		provisionalFrom: null,
 		topics: null, // the last co-topics response
+		funding: null, // the last funding response
 	};
 
 	var loadNumber = 0;
 	var topicsLoad = 0;
+	var fundingLoad = 0;
 
 	var picker = termPicker.create({
 		search: document.getElementById("term-search"),
@@ -110,9 +126,16 @@
 			renderTopics();
 		});
 
+		elements.fundersBy.addEventListener("change", refreshFunding);
+		elements.fundingMeasure.addEventListener("change", function () {
+			writeAddress();
+			renderFunding();
+		});
+
 		util.onRedraw(function () {
 			render();
 			renderTopics();
+			renderFunding();
 		});
 		checkStores();
 		loadProvisional();
@@ -138,6 +161,7 @@
 		state.provisionalFrom = body.provisional_from;
 		render();
 		renderTopics();
+		renderFunding();
 	}
 
 	// ---- Loading ----
@@ -152,6 +176,8 @@
 			includeOther: elements.includeOther.checked,
 			branch: elements.branch.value === "E" ? "E" : "D",
 			topicMeasure: elements.topicMeasure.value === "papers" ? "papers" : "share",
+			fundersBy: elements.fundersBy.value === "country" ? "country" : "agency",
+			fundingMeasure: elements.fundingMeasure.value === "papers" ? "papers" : "share",
 		};
 	}
 
@@ -167,6 +193,7 @@
 		}
 
 		refreshTopics();
+		refreshFunding();
 		showMessage("Loading…");
 
 		try {
@@ -545,6 +572,175 @@
 		elements.topicsTable.appendChild(table);
 	}
 
+	// ---- Funding ----
+
+	async function refreshFunding() {
+		writeAddress();
+
+		var chosen = options();
+		var number = ++fundingLoad;
+
+		if (chosen.startYear && chosen.endYear && chosen.startYear > chosen.endYear) {
+			return; // refresh() says so.
+		}
+
+		elements.fundingMessage.textContent = "Loading…";
+		elements.fundingMessage.classList.remove("error");
+
+		try {
+			var body = await api.funding(state.term.ui, {
+				by: chosen.fundersBy,
+				includeNarrower: chosen.includeNarrower,
+				majorOnly: chosen.majorOnly,
+				startYear: chosen.startYear,
+				endYear: chosen.endYear,
+			});
+		} catch (error) {
+			if (number === fundingLoad) {
+				state.funding = null;
+				renderFunding();
+				elements.fundingMessage.textContent = "Could not load the funding: " + error.message;
+				elements.fundingMessage.classList.add("error");
+			}
+
+			return;
+		}
+
+		if (number !== fundingLoad) {
+			return;
+		}
+
+		state.funding = body;
+		renderFunding();
+	}
+
+	function renderFunding() {
+		var result = state.funding;
+
+		elements.fundingChart.innerHTML = "";
+		elements.fundingLegend.innerHTML = "";
+		elements.fundingNotes.innerHTML = "";
+		elements.fundingTable.innerHTML = "";
+		elements.fundingSection.hidden = !result || !result.total;
+
+		if (!result || !result.total) {
+			return;
+		}
+
+		var chosen = options();
+		var share = chosen.fundingMeasure === "share";
+		var name = result.term.name;
+		var kind = result.by === "country" ? "countries" : "agencies";
+
+		elements.fundingMessage.textContent =
+			util.formatPercent((100 * result.with_grant) / result.total) + " of " + name + " papers (" +
+			util.formatNumber(result.with_grant) + " of " + util.formatNumber(result.total) + ") list at least one grant in PubMed." +
+			(result.funders.length ? " These are the " + result.funders.length + " funding " + kind + " on the most papers" +
+				(result.other_funders ? "; " + util.formatNumber(result.other_funders) + " more are not shown." : ".") : "");
+
+		function valueOf(papers, index) {
+			if (!share) {
+				return papers;
+			}
+
+			var whole = result.counts[index].papers;
+			return whole >= MIN_SHARE_PAPERS ? (100 * papers) / whole : null;
+		}
+
+		var lines = result.funders.map(function (funder, index) {
+			return {
+				name: funder.name,
+				color: util.colorFor(index + 1),
+				values: funder.counts.map(function (item, i) { return {year: item.year, value: valueOf(item.papers, i)}; }),
+			};
+		});
+
+		lineChart.draw(elements.fundingChart, lines, {
+			yLabel: share ? "% of " + name + " papers" : "Papers per year",
+			formatAxis: share ? function (v) { return d3.format("~g")(v) + "%"; } : d3.format(",~g"),
+			formatValue: share ? util.formatPercent : d3.format(",d"),
+			provisionalFrom: state.provisionalFrom,
+			reference: {
+				name: "Any grant",
+				values: result.counts.map(function (item, i) { return {year: item.year, value: valueOf(item.with_grant, i)}; }),
+			},
+		});
+
+		var legend = [{name: "Any grant", color: null}].concat(lines);
+
+		legend.forEach(function (line) {
+			var item = document.createElement("li");
+			var swatch = document.createElement("span");
+			swatch.className = line.color ? "swatch" : "swatch reference";
+			swatch.style.background = line.color || null;
+			item.appendChild(swatch);
+			item.appendChild(document.createTextNode(line.name));
+			elements.fundingLegend.appendChild(item);
+		});
+
+		var notes = [
+			"PubMed's grant lists are far from complete. NIH grants have been recorded for decades, while most other funders appear only when a journal sends them, so NIH agencies (such as NCI NIH HHS) and the United States look bigger than they are, and the gray line is a lower bound on how much of the research is funded.",
+			"Each line is the " + (share ? "share of " + name + " papers" : "number of " + name + " papers") + " listing that funder. A paper listing several funders counts for each, so the lines are not stacked and can add up to more than the gray line." +
+				(result.by === "country" ? " Countries are those of the agencies, as PubMed records them, not of the authors." : " Agencies are named as PubMed records them."),
+		];
+
+		if (share) {
+			notes.push("Years with fewer than " + MIN_SHARE_PAPERS + " " + name + " papers are left out of the shares, since one paper would swing them.");
+		}
+
+		if (chosen.majorOnly) {
+			notes.push("Major topic only applies to " + name + ": a paper counts when the term is one of its main subjects.");
+		}
+
+		if (chartParts.hasProvisional(result.counts.map(function (item) { return item.year; }), state.provisionalFrom)) {
+			notes.push("From " + state.provisionalFrom + " on, the numbers are provisional (shaded): grants and MeSH terms are still being added to recent papers.");
+		}
+
+		notes.forEach(function (text) {
+			var item = document.createElement("li");
+			item.textContent = text;
+			elements.fundingNotes.appendChild(item);
+		});
+
+		renderFundingTable(result, lines);
+	}
+
+	function renderFundingTable(result, lines) {
+		elements.fundingTableTitle.textContent = (result.by === "country" ? "Funding countries" : "Funding agencies") + " for " +
+			result.term.name + ", " + result.start_year + " to " + result.end_year;
+
+		var table = document.createElement("table");
+		var head = table.createTHead().insertRow();
+
+		[result.by === "country" ? "Country" : "Agency", "Papers", "Share of the Term"].forEach(function (text) {
+			addCell(head, "th", text);
+		});
+
+		var body = table.createTBody();
+
+		result.funders.forEach(function (funder, index) {
+			var row = body.insertRow();
+			var cell = document.createElement("td");
+			var swatch = document.createElement("span");
+
+			swatch.className = "swatch";
+			swatch.style.background = lines[index].color;
+			cell.appendChild(swatch);
+			cell.appendChild(document.createTextNode(" " + funder.name));
+			row.appendChild(cell);
+
+			addCell(row, "td", util.formatNumber(funder.total));
+			addCell(row, "td", util.formatPercent((100 * funder.total) / result.total));
+		});
+
+		var total = table.createTFoot().insertRow();
+		addCell(total, "td", "Any grant");
+		addCell(total, "td", util.formatNumber(result.with_grant));
+		addCell(total, "td", util.formatPercent((100 * result.with_grant) / result.total));
+
+		elements.fundingTable.appendChild(table);
+	}
+
 	// ---- Address bar ----
 
 	function readAddress() {
@@ -559,6 +755,8 @@
 		elements.includeOther.checked = params.get("other") === "1";
 		elements.branch.value = params.get("branch") === "E" ? "E" : "D";
 		elements.topicMeasure.value = params.get("tmeasure") === "papers" ? "papers" : "share";
+		elements.fundersBy.value = params.get("funders") === "country" ? "country" : "agency";
+		elements.fundingMeasure.value = params.get("fmeasure") === "papers" ? "papers" : "share";
 		elements.includeNarrower.checked = params.get("narrower") !== "0";
 		elements.majorOnly.checked = params.get("major") === "1";
 		elements.startYear.value = params.get("from") || "";
@@ -585,6 +783,14 @@
 
 		if (chosen.topicMeasure !== "share") {
 			params.set("tmeasure", chosen.topicMeasure);
+		}
+
+		if (chosen.fundersBy !== "agency") {
+			params.set("funders", chosen.fundersBy);
+		}
+
+		if (chosen.fundingMeasure !== "share") {
+			params.set("fmeasure", chosen.fundingMeasure);
 		}
 
 		if (!chosen.includeNarrower) {

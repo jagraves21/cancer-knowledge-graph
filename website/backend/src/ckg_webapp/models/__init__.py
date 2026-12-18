@@ -14,6 +14,11 @@ from .evidence import (
 	EvidenceGroupModel,
 	PublicationTypesPerYearResponse,
 )
+from .funding import (
+	FunderSeriesModel,
+	FundingResponse,
+	FundingYearModel,
+)
 from .landscape import (
 	PeriodModel,
 	TermGrowthModel,
@@ -44,6 +49,9 @@ __all__ = [
 	"CoTopicsResponse",
 	"TopicSeriesModel",
 	"EvidenceGroupModel",
+	"FunderSeriesModel",
+	"FundingResponse",
+	"FundingYearModel",
 	"PeriodModel",
 	"TermGrowthModel",
 	"TermGrowthResponse",

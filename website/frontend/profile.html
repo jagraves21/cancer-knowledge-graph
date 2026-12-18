@@ -13,7 +13,7 @@
 			<nav id="site-nav" class="site-nav" aria-label="Pages"></nav>
 		</div>
 		<h1>What kind of research a term has</h1>
-		<p class="lead">Pick a cancer term to see what its papers are (case reports, reviews, clinical trials by phase, or meta-analyses) and which drugs and techniques they study, and how both change over time.</p>
+		<p class="lead">Pick a cancer term to see what its papers are (case reports, reviews, clinical trials by phase, or meta-analyses) which drugs and techniques they study, and who funds them, and how each changes over time.</p>
 	</header>
 
 	<main>
@@ -95,6 +95,32 @@
 			<h3 id="topics-table-title">Topics</h3>
 			<div id="topics-table" class="table-wrap"></div>
 		</section>
+
+		<section class="funding-section" aria-labelledby="funding-title">
+			<h2 id="funding-title">Funding</h2>
+			<div class="options">
+				<label>
+					Funders
+					<select id="funders-by">
+						<option value="agency">By agency</option>
+						<option value="country">By country</option>
+					</select>
+				</label>
+				<label>
+					Show
+					<select id="funding-measure">
+						<option value="share">% of the term's papers</option>
+						<option value="papers">Papers</option>
+					</select>
+				</label>
+			</div>
+			<p id="funding-message" class="summary"></p>
+			<ul id="funding-legend" class="legend lines" aria-label="Funders"></ul>
+			<div id="funding-chart" class="chart"></div>
+			<ul id="funding-notes" class="notes"></ul>
+			<h3 id="funding-table-title">Funders</h3>
+			<div id="funding-table" class="table-wrap"></div>
+		</section>
 	</main>
 
 	<footer class="page-footer">
@@ -111,6 +137,7 @@
 	<script src="js/charts/shared.js"></script>
 	<script src="js/charts/stacked.js"></script>
 	<script src="js/charts/heatmap.js"></script>
+	<script src="js/charts/line.js"></script>
 	<script src="js/pages/profile.js"></script>
 </body>
 </html>

@@ -803,3 +803,9 @@ tfoot td {
 .heatmap .axis line {
 	stroke: var(--border);
 }
+
+/* In a legend for lines, the reference swatch matches the gray reference line. */
+
+.legend.lines .swatch.reference {
+	background: var(--text-secondary);
+}
