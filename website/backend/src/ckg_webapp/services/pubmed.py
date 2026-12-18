@@ -140,22 +140,9 @@ def publications_per_year(cursor, uis, *, include_narrower=True, major_only=Fals
 	if missing:
 		raise NotFoundError(f"Not a MeSH descriptor: {', '.join(missing)}")
 
-	if include_narrower:
-		expanded = """
-			SELECT DISTINCT t.ui AS term, n.ui AS narrower
-			FROM mesh.tree_numbers AS t
-			JOIN mesh.tree_numbers AS n
-				ON n.tree_number = t.tree_number OR starts_with(n.tree_number, t.tree_number || '.')
-			WHERE t.ui IN (SELECT unnest($uis))
-			UNION
-			SELECT unnest($uis) AS term, unnest($uis) AS narrower
-		"""
-	else:
-		expanded = "SELECT unnest($uis) AS term, unnest($uis) AS narrower"
-
 	rows = cursor.execute(
 		f"""
-		WITH expanded AS ({expanded})
+		WITH expanded AS ({narrower_terms_sql(include_narrower)})
 		SELECT e.term, p.year, count(DISTINCT a.pmid) AS papers
 		FROM expanded AS e
 		JOIN pubmed.article_mesh AS a ON a.ui = e.narrower
@@ -319,6 +306,27 @@ def papers_per_year(totals, *, major_only=False, start_year=None, end_year=None)
 		provisional_from=provisional_from,
 		counts=[by_year.get(year, YearTotals(year, 0, 0, 0)) for year in range(first, last + 1)],
 	)
+
+
+def narrower_terms_sql(include_narrower):
+	"""SQL for (term, narrower) pairs: each UI in ``$uis`` and what it counts.
+
+	With ``include_narrower`` a term counts every descriptor at or below
+	any of its tree numbers, as PubMed's MeSH explosion does; without it,
+	only itself.
+	"""
+	if not include_narrower:
+		return "SELECT unnest($uis) AS term, unnest($uis) AS narrower"
+
+	return """
+		SELECT DISTINCT t.ui AS term, n.ui AS narrower
+		FROM mesh.tree_numbers AS t
+		JOIN mesh.tree_numbers AS n
+			ON n.tree_number = t.tree_number OR starts_with(n.tree_number, t.tree_number || '.')
+		WHERE t.ui IN (SELECT unnest($uis))
+		UNION
+		SELECT unnest($uis) AS term, unnest($uis) AS narrower
+	"""
 
 
 def _like(text):
