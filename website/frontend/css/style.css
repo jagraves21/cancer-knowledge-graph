@@ -635,3 +635,121 @@ tfoot td {
 	color: var(--text-secondary);
 	font-size: 13px;
 }
+
+/* Scatter: dots, a dashed reference rule, and names beside some dots. */
+
+.chart .dot {
+	cursor: default;
+}
+
+.chart .dot[role="button"] {
+	cursor: pointer;
+}
+
+.chart .dot.selected {
+	stroke: var(--text-primary);
+	stroke-width: 2px;
+}
+
+.chart .reference-rule {
+	stroke: var(--text-secondary);
+	stroke-width: 1px;
+	stroke-dasharray: 4 4;
+}
+
+.chart .reference-label,
+.chart .point-labels text {
+	fill: var(--text-secondary);
+	font-size: 12px;
+}
+
+.chart .point-labels text {
+	fill: var(--text-primary);
+	pointer-events: none;
+}
+
+.chart.scatter {
+	height: 480px;
+}
+
+/* Bump chart: ranks over periods. */
+
+.bump-chart {
+	position: relative;
+	width: 100%;
+	margin-top: 8px;
+}
+
+.bump-chart svg {
+	display: block;
+	overflow: visible;
+}
+
+.bump-chart .column-rule {
+	stroke: var(--grid);
+}
+
+.bump-chart .column-label {
+	fill: var(--text-secondary);
+	font-size: 12px;
+}
+
+.bump-chart .bump-line {
+	fill: none;
+	stroke-width: 2.5px;
+	stroke-linejoin: round;
+	pointer-events: visibleStroke;
+}
+
+.bump-chart .bump circle {
+	stroke: var(--surface-1);
+	stroke-width: 1.5px;
+}
+
+.bump-chart .bump.reference .bump-line {
+	stroke: var(--border);
+}
+
+.bump-chart .bump.reference circle {
+	fill: var(--border);
+}
+
+.bump-chart .bump-label {
+	fill: var(--text-primary);
+	font-size: 12px;
+}
+
+.bump-chart .bump.reference .bump-label {
+	fill: var(--text-secondary);
+}
+
+.bump-chart .bump-label.link {
+	cursor: pointer;
+}
+
+.bump-chart .bump-label.link:hover,
+.bump-chart .bump-label.link:focus {
+	text-decoration: underline;
+}
+
+.bump-chart .focused .bump:not(.focus) {
+	opacity: 0.2;
+}
+
+.bump-chart .bump.focus.reference .bump-line {
+	stroke: var(--text-secondary);
+}
+
+/* The term picked on the scatter, with links to open it on other pages. */
+
+.picked {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	align-items: baseline;
+	margin: 8px 0 0;
+}
+
+.picked strong {
+	font-weight: 600;
+}

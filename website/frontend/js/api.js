@@ -93,6 +93,10 @@ var api = (function () {
 			params.set("end_year", String(options.endYear));
 		}
 
+		if (options.limit) {
+			params.set("limit", String(options.limit));
+		}
+
 		return get("/pubmed/subterm-counts", params);
 	}
 
@@ -114,8 +118,29 @@ var api = (function () {
 		return get("/pubmed/publication-types-per-year", params);
 	}
 
+	// GET /api/v1/pubmed/term-growth: every cancer term's growth between two periods.
+	function termGrowth(options) {
+		var params = new URLSearchParams();
+		params.set("major_only", options.majorOnly ? "true" : "false");
+
+		if (options.earlier) {
+			params.set("earlier", options.earlier[0] + "-" + options.earlier[1]);
+		}
+
+		if (options.recent) {
+			params.set("recent", options.recent[0] + "-" + options.recent[1]);
+		}
+
+		if (options.minPapers) {
+			params.set("min_papers", String(options.minPapers));
+		}
+
+		return get("/pubmed/term-growth", params);
+	}
+
 	return {
 		docsUrl: DOCS_URL,
+		termGrowth: termGrowth,
 		publicationTypesPerYear: publicationTypesPerYear,
 		subtermCounts: subtermCounts,
 		papersPerYear: papersPerYear,

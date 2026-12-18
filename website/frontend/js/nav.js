@@ -17,6 +17,7 @@ var nav = (function () {
 		{id: "trends", title: "Trends", href: "./", description: "Compare terms over time"},
 		{id: "breakdown", title: "Breakdown", href: "breakdown.html", description: "Which subterms drive a term's trend"},
 		{id: "profile", title: "Profile", href: "profile.html", description: "What kind of research a term has"},
+		{id: "landscape", title: "Landscape", href: "landscape.html", description: "Where cancer research is moving"},
 	];
 
 	function render(container, currentId) {

@@ -237,6 +237,40 @@ curl 'http://127.0.0.1:8080/api/v1/pubmed/publication-types-per-year?term=D00817
 - **`other`** is the papers with none of the grouped types, mostly original research (Journal Article).
 - **Defined by name.** `services/evidence.py` names the publication types; their UIs come from `mesh.descriptors` at query time, so no UI is hard-coded and the join to `articles.publication_types` is on native UIs.
 
+### `GET /api/v1/pubmed/term-growth`
+
+Every cancer term's papers in an earlier and a recent period, and how they changed, for Rising and Falling on the Landscape page.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `earlier`, `recent` | the newest five years that are not provisional, and the five before | Periods to compare, as `YYYY-YYYY`. |
+| `major_only` | `false` | Count papers only through headings that are major topics, for the terms and for all cancer papers. |
+| `min_papers` | `100` | Fewest papers, both periods together, for a term to be listed. |
+
+```bash
+curl 'http://127.0.0.1:8080/api/v1/pubmed/term-growth?earlier=2014-2018&recent=2019-2023'
+```
+
+```json
+{
+  "earlier": {"start_year": 2014, "end_year": 2018, "papers": 160210, "per_year": 32042.0},
+  "recent": {"start_year": 2019, "end_year": 2023, "papers": 191400, "per_year": 38280.0},
+  "growth": 0.194682, "major_only": false, "min_papers": 100, "provisional_from": 2025, "excluded": 412,
+  "terms": [
+    {"ui": "D000077192", "name": "Adenocarcinoma of Lung",
+     "earlier": {"start_year": 2014, "end_year": 2018, "papers": 610, "per_year": 122.0},
+     "recent": {"start_year": 2019, "end_year": 2023, "papers": 1405, "per_year": 281.0},
+     "growth": 1.303279, "share_growth": 0.928215}
+  ]
+}
+```
+
+(Shortened: every listed term is in `terms`.)
+
+- **Two measures of growth.** `growth` is the change in average papers a year, so it includes PubMed's own growth. `share_growth` is the change in the term's share of cancer papers: 0 for a term that keeps pace with cancer research as a whole. Terms come fastest gain in share first.
+- **Every term under C04**, counting narrower terms as Trends does. Neoplasms itself is left out: its papers are all cancer papers, the baseline. A term needs papers in both periods and `min_papers` in the two together; `excluded` counts the rest.
+- **Computed once.** Papers per year for every cancer term are counted on the first request for each `major_only` value and kept (`Database.memo`), so other periods are sums over years with no new query.
+
 ### Errors
 
 | Status | When |
@@ -262,19 +296,23 @@ A test fails when the committed file no longer matches the code.
 | Path | Purpose |
 | --- | --- |
 | `index.html` | The Trends page: term search, chosen terms, options, chart, notes, and table. |
+| `landscape.html` | The Landscape page: Rising and Falling (periods, measure, minimum papers, the scatter, the term picked, notes, and a table) and Ranks by Decade (breadcrumb, bump chart, notes, and a table). |
 | `profile.html` | The Profile page: one term, its options, and the evidence pipeline with a legend, notes, and a table of groups. |
 | `breakdown.html` | The Breakdown page: one term, its breadcrumb, counting and measure options, the chart with a legend, notes, What Drove the Change, and a table of subterms. |
 | `examples/` | Settings to copy to `config.js`: `apiBase`, where the API is, for one server or two. |
 | `css/style.css` | Layout and colors. Light and dark colors are CSS variables; `--series-1` to `--series-8` are the line colors, in a fixed color-blind-safe order. |
-| `js/api.js` | `api.getStatus`, `api.searchTerms`, `api.publicationsPerYear`, `api.papersPerYear`, `api.subtermCounts`, `api.publicationTypesPerYear`: calls to the API at `config.js`'s `apiBase` (`/api/v1` if unset). |
+| `js/api.js` | `api.getStatus`, `api.searchTerms`, `api.publicationsPerYear`, `api.papersPerYear`, `api.subtermCounts`, `api.publicationTypesPerYear`, `api.termGrowth`: calls to the API at `config.js`'s `apiBase` (`/api/v1` if unset). |
 | `js/util.js` | `util`: number and percent formats, years, series colors, the status message, the store check, and redrawing on resize or a light/dark change. |
 | `js/nav.js` | `nav`: the list of pages and the navigation bar, whose links carry the chosen terms to the next page. |
 | `js/term-picker.js` | `termPicker.create`: the search box with suggestions and the chosen terms as chips, for up to eight terms or exactly one. |
 | `js/charts/shared.js` | `chartParts`: the pieces every chart uses, such as the frame, year and value axes, the provisional band, labels at the right, and the tooltip. |
 | `js/charts/stacked.js` | `stackedChart.draw`: the stacked area chart of parts that add up to a whole, with a hover line and a tooltip that lists every part and the total. |
 | `js/charts/bars.js` | `barChart.draw`: horizontal bars of signed values, such as changes, growing left or right from zero, with each value at the end of its bar. |
+| `js/charts/scatter.js` | `scatterChart.draw`: dots by size and growth on two log scales, with dashed reference lines, names beside chosen dots kept from overlapping, a tooltip, and click to pick. |
+| `js/charts/bump.js` | `bumpChart.draw`: ranks over periods, one line per item, names at both ends, and hover to bring one line forward. |
 | `js/charts/line.js` | `lineChart.draw`: the line chart of any yearly measure, with a hover line and tooltip, names at the line ends for up to four lines, dashed provisional years, and an optional gray reference line. |
 | `js/pages/trends.js` | The Trends page's behavior: up to eight terms, options, the measures, the notes, the table, and the address bar. |
+| `js/pages/landscape.js` | The Landscape page's behavior: the growth scatter and its table, picking a term, ranks by decade worked out from subterm counts, the notes, and the address bar. |
 | `js/pages/profile.js` | The Profile page's behavior: one term, the evidence pipeline in papers or shares, with or without other papers, the notes, the table, and the address bar. |
 | `js/pages/breakdown.js` | The Breakdown page's behavior: one term, drilling down and back up, full or fractional counting, papers or shares, the notes, the table, and the address bar. |
 
@@ -282,6 +320,7 @@ A test fails when the committed file no longer matches the code.
 - **The navigation** sits beside the site name. Its links carry the chosen terms (`term=...`), so a term stays chosen when you switch pages; a page that shows one term uses the first.
 - **The Breakdown page** (`breakdown.html?term=D009371&counting=full&measure=share&major=1&from=2000&to=2020`) starts at Neoplasms when no term is given. Fractional counting is drawn as a stacked area that adds up to the term, with Unspecified in gray; full counting as lines, never stacked, with the term as a gray line. Show switches between papers and the share of the term's papers. A subterm with subterms of its own can be clicked, in the legend or the table, to break it down; the breadcrumb goes back up. Notes under the chart explain the counting, the overlap, Unspecified, and why a subterm can count fewer papers here than on Trends.
 - **What drove the change** on the Breakdown page compares two periods (`earlier=2015-2019&recent=2020-2024`; by default the newest five years that are not provisional and the five before). Each bar is one part's change in average papers a year, or in percentage points of the term's papers when Show is a share. It always uses fractional counts, which the page already has, so the bars add up exactly to the term's change and no extra API call is needed.
+- **The Landscape page** (`landscape.html?earlier=2010-2014&recent=2018-2022&measure=papers&min=50&major=1&ranks=D009371`) needs no term. **Rising and falling** plots every cancer term by its recent papers a year (across) and its growth (up), both on log scales. By default growth is the change in share of cancer papers, with a dashed line for keeping pace; Show switches to the change in papers, with lines for no change and for all cancer papers. Dots are blue when the term gained share and orange when it lost it. Clicking a dot offers it on Trends, Breakdown, and Profile, or ranks its subterms. **Ranks by decade** ranks the subterms of one term (Neoplasms by Site by default) by papers in each of the newest six decades, from `subterm-counts` with full counting, so no extra route is needed; clicking a name ranks its subterms, and the breadcrumb goes back up.
 - **The Profile page** (`profile.html?term=D008175&measure=share&other=1&narrower=0&major=1&from=2000&to=2020`) shows what kind of research a term has, starting at Neoplasms. The **evidence pipeline** stacks its papers per year by kind, strongest evidence on top: meta-analyses, trials by phase (one blue family, darkest for phase IV), other randomized trials, other trials, reviews, and case reports. Other papers, most original research, are hidden unless Include other papers is checked, since they would dwarf the rest. Show switches to the share of all the term's papers, other papers included, so a share does not change when they are hidden. Notes explain that each paper counts once, in its strongest group.
 - **Up to eight terms**, one color each. A term keeps its color until it is removed, so removing one never repaints the others.
 - **Four measures**, chosen with Show. **Papers** is the raw count. **% of all papers** divides by `indexed_papers` that year and **% of cancer papers** by `cancer_papers` (both from `papers-per-year`), so a term that only keeps pace with PubMed's growth shows a flat share. **Growth index** sets a base year to 100, with all indexed papers as a gray line on the same scale; the base year is the first year in the range when every term has papers, unless one is given. A note under the chart says how to read the measure.
