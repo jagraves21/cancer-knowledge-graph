@@ -9,12 +9,17 @@
  * sits on the "keeps pace" line; Show switches to the change in papers.
  * Clicking a dot offers the term on the other pages.
  *
+ * Cancer map (the same term-growth answer): the cancer tree one level at
+ * a time as a treemap, each box a term sized by its recent papers a year
+ * and colored by the change in its share of cancer papers. Clicking a box
+ * with subterms zooms in; the breadcrumb goes back up.
+ *
  * Ranks by decade (subterm-counts): the subterms of one term, ranked by
  * papers in each decade, as a bump chart. Clicking a name ranks that
  * subterm's own subterms; the breadcrumb goes back up.
  *
  * The view is kept in the address bar
- * (landscape.html?earlier=2010-2014&recent=2018-2022&measure=papers&min=50&major=1&ranks=D009371).
+ * (landscape.html?earlier=2010-2014&recent=2018-2022&measure=papers&min=50&major=1&map=C04.588&ranks=D009371).
  */
 
 (function () {
@@ -29,6 +34,9 @@
 	// Dots with names: the fastest risers and fallers among the bigger terms, and the biggest terms.
 	var LABEL_EXTREMES = 6;
 	var LABEL_BIGGEST = 3;
+
+	// The top of the cancer tree, where the map starts.
+	var MAP_ROOT = "C04";
 
 	var MEASURES = {
 		share: {
@@ -61,6 +69,12 @@
 		growthNotes: document.getElementById("growth-notes"),
 		growthTable: document.getElementById("growth-table"),
 		growthTableTitle: document.getElementById("growth-table-title"),
+		mapSection: document.querySelector(".map-section"),
+		mapBreadcrumb: document.getElementById("map-breadcrumb"),
+		mapLegend: document.getElementById("map-legend"),
+		mapChart: document.getElementById("map-chart"),
+		mapPicked: document.getElementById("map-picked"),
+		mapNotes: document.getElementById("map-notes"),
 		ranksSection: document.querySelector(".ranks-section"),
 		ranksBreadcrumb: document.getElementById("ranks-breadcrumb"),
 		ranksMessage: document.getElementById("ranks-message"),
@@ -74,6 +88,8 @@
 		growth: null, // the last term-growth response
 		growthError: null,
 		picked: null, // ui of the dot clicked
+		mapPath: MAP_ROOT, // the tree number the map shows the children of
+		mapPicked: null, // ui of the box clicked that has no subterms
 		ranksTerm: RANKS_TERM, // {ui, name}
 		ranks: null, // the last subterm-counts response
 		provisionalFrom: null,
@@ -103,7 +119,7 @@
 		});
 
 		util.onRedraw(function () {
-			renderGrowth();
+			renderGrowth(); // Draws the map too.
 			renderRanks();
 		});
 
@@ -186,6 +202,8 @@
 		elements.growthTable.innerHTML = "";
 		elements.picked.hidden = true;
 		elements.growthSummary.classList.toggle("error", Boolean(state.growthError));
+
+		renderMap();
 
 		if (!body) {
 			elements.growthSummary.textContent = state.growthError || "";
@@ -389,6 +407,226 @@
 		addCell(total, "td", "");
 
 		elements.growthTable.appendChild(table);
+	}
+
+	// ---- Cancer map ----
+
+	function parentOf(treeNumber) {
+		var cut = treeNumber.lastIndexOf(".");
+		return cut === -1 ? null : treeNumber.slice(0, cut);
+	}
+
+	// The listed terms by tree number, and how many listed children each tree number has.
+	function mapIndex(body) {
+		var byNumber = {};
+		var children = {};
+
+		body.terms.forEach(function (term) {
+			(term.tree_numbers || []).forEach(function (number) {
+				byNumber[number] = term;
+				var parent = parentOf(number);
+				children[parent] = (children[parent] || 0) + 1;
+			});
+		});
+
+		return {byNumber: byNumber, children: children};
+	}
+
+	// A color from orange (lost share) through gray (kept pace) to blue (gained), capped at halving and doubling.
+	function growthColor(shareGrowth) {
+		var neutral = getComputedStyle(document.documentElement).getPropertyValue("--surface-2").trim() || "#eeeeee";
+		var t = Math.max(-1, Math.min(1, Math.log2(1 + shareGrowth)));
+
+		return t >= 0
+			? d3.interpolateLab(neutral, util.colorFor(1))(t)
+			: d3.interpolateLab(neutral, util.colorFor(2))(-t);
+	}
+
+	function renderMap() {
+		var body = state.growth;
+
+		elements.mapChart.innerHTML = "";
+		elements.mapNotes.innerHTML = "";
+		elements.mapPicked.hidden = true;
+		elements.mapSection.hidden = !body || !body.terms.length;
+
+		if (!body || !body.terms.length) {
+			return;
+		}
+
+		var index = mapIndex(body);
+
+		// The level shown can vanish when the options change: go up to one that is still there.
+		while (state.mapPath !== MAP_ROOT && !index.byNumber[state.mapPath]) {
+			state.mapPath = parentOf(state.mapPath) || MAP_ROOT;
+		}
+
+		var chosen = options();
+		var field = MEASURES[chosen.measure].field;
+		var earlier = periodLabel(body.earlier);
+		var recent = periodLabel(body.recent);
+		var seen = {};
+		var boxes = [];
+
+		Object.keys(index.byNumber).sort().forEach(function (number) {
+			var term = index.byNumber[number];
+
+			if (parentOf(number) !== state.mapPath || seen[term.ui]) {
+				return;
+			}
+
+			seen[term.ui] = true;
+
+			var subterms = index.children[number] || 0;
+
+			boxes.push({
+				id: term.ui,
+				number: number,
+				term: term,
+				name: term.name,
+				value: term.recent.per_year,
+				color: growthColor(term.share_growth),
+				zoomable: subterms > 0,
+				lines: [
+					scatterChart.formatRatio(1 + term[field]) + (chosen.measure === "share" ? " share" : " papers"),
+					d3.format(",.0f")(term.recent.per_year) + " a year",
+				],
+				rows: [
+					{name: "Papers a year, " + earlier, value: d3.format(",.1~f")(term.earlier.per_year)},
+					{name: "Papers a year, " + recent, value: d3.format(",.1~f")(term.recent.per_year)},
+					{name: "Change in papers", value: scatterChart.formatRatio(1 + term.growth)},
+					{name: "Change in share", value: scatterChart.formatRatio(1 + term.share_growth)},
+					{name: "Subterms shown", value: subterms ? String(subterms) : "none"},
+				],
+			});
+		});
+
+		renderMapBreadcrumb(index);
+		renderMapLegend();
+
+		if (!boxes.length) {
+			elements.mapPicked.hidden = false;
+			elements.mapPicked.textContent = "No subterms here have enough papers to show. Lower At least above to see more.";
+			return;
+		}
+
+		treemapChart.draw(elements.mapChart, boxes, {
+			onSelect: function (box) {
+				if (box.zoomable) {
+					state.mapPath = box.number;
+					state.mapPicked = null;
+					writeAddress();
+				} else {
+					state.mapPicked = box.id;
+				}
+
+				renderMap();
+			},
+			label: "Cancer terms under " + mapName(index, state.mapPath) + ", sized by papers a year in " + recent + " and colored by the change in share of cancer papers",
+		});
+
+		renderMapPicked(index, boxes);
+		renderMapNotes(body, boxes);
+	}
+
+	function mapName(index, number) {
+		return number === MAP_ROOT ? "Neoplasms" : index.byNumber[number].name;
+	}
+
+	function renderMapBreadcrumb(index) {
+		var list = document.createElement("ol");
+		var path = [];
+
+		for (var number = state.mapPath; number; number = parentOf(number)) {
+			path.unshift(number);
+		}
+
+		path.forEach(function (number) {
+			var item = document.createElement("li");
+
+			if (number === state.mapPath) {
+				item.setAttribute("aria-current", "page");
+				item.textContent = mapName(index, number);
+			} else if (number === MAP_ROOT || index.byNumber[number]) {
+				var button = document.createElement("button");
+				button.type = "button";
+				button.className = "link";
+				button.textContent = mapName(index, number);
+				button.addEventListener("click", function () {
+					state.mapPath = number;
+					state.mapPicked = null;
+					writeAddress();
+					renderMap();
+				});
+				item.appendChild(button);
+			} else {
+				return; // A level left out for too few papers.
+			}
+
+			list.appendChild(item);
+		});
+
+		elements.mapBreadcrumb.innerHTML = "";
+		elements.mapBreadcrumb.appendChild(list);
+	}
+
+	function renderMapLegend() {
+		var steps = d3.range(-1, 1.001, 0.25).map(function (t) { return growthColor(Math.pow(2, t) - 1); });
+
+		elements.mapLegend.innerHTML = "";
+
+		var lost = document.createElement("span");
+		lost.textContent = "Lost share −50% or more";
+
+		var ramp = document.createElement("span");
+		ramp.className = "ramp";
+		ramp.style.background = "linear-gradient(to right, " + steps.join(", ") + ")";
+
+		var gained = document.createElement("span");
+		gained.textContent = "Gained +100% or more";
+
+		elements.mapLegend.appendChild(lost);
+		elements.mapLegend.appendChild(ramp);
+		elements.mapLegend.appendChild(gained);
+	}
+
+	// Links for the box clicked, or else for the level shown.
+	function renderMapPicked(index, boxes) {
+		var picked = boxes.filter(function (box) { return box.id === state.mapPicked; })[0];
+		var term = picked ? picked.term : (state.mapPath === MAP_ROOT ? null : index.byNumber[state.mapPath]);
+
+		elements.mapPicked.innerHTML = "";
+		elements.mapPicked.hidden = !term;
+
+		if (!term) {
+			return;
+		}
+
+		var name = document.createElement("strong");
+		name.textContent = term.name;
+		elements.mapPicked.appendChild(name);
+		elements.mapPicked.appendChild(document.createTextNode(
+			scatterChart.formatRatio(1 + term.share_growth) + " in share, " + scatterChart.formatRatio(1 + term.growth) + " in papers."
+		));
+
+		termLinks(term).forEach(function (link) {
+			elements.mapPicked.appendChild(link);
+		});
+	}
+
+	function renderMapNotes(body, boxes) {
+		var notes = [
+			"Each box is one term, sized by its papers a year in " + periodLabel(body.recent) + " with narrower terms, as on Trends. A paper can be in several boxes, so the boxes at one level can add up to more than the term above them, and a term's own papers that are in none of its subterms have no box.",
+			"Color is the change in the term's share of cancer papers from " + periodLabel(body.earlier) + ": blue gained ground, orange lost it, and gray kept pace with cancer research. The color stops getting stronger past halving or doubling.",
+			"A term that sits in two places in the cancer tree, as many histologic types do, appears in both, with the same papers.",
+			"As in the scatter above, terms with fewer than " + util.formatNumber(body.min_papers) + " papers in the two periods, or none in one of them, are left out, along with their subterms. Lower At least to see more of the tree.",
+		];
+
+		if (boxes.some(function (box) { return box.zoomable; })) {
+			notes.push("Boxes marked › have subterms: click one to zoom in, and use the path above the map to go back up.");
+		}
+
+		addNotes(elements.mapNotes, notes);
 	}
 
 	// ---- Ranks by decade ----
@@ -652,6 +890,12 @@
 		elements.minPapers.value = /^\d+$/.test(params.get("min") || "") ? params.get("min") : "";
 		elements.majorOnly.checked = params.get("major") === "1";
 
+		var map = params.get("map");
+
+		if (/^C04(\.\d+)*$/.test(map || "")) {
+			state.mapPath = map;
+		}
+
 		var ranks = params.get("ranks");
 
 		if (/^D\d+$/.test(ranks || "")) {
@@ -679,6 +923,10 @@
 
 		if (chosen.majorOnly) {
 			params.set("major", "1");
+		}
+
+		if (state.mapPath !== MAP_ROOT) {
+			params.set("map", state.mapPath);
 		}
 
 		if (state.ranksTerm.ui !== RANKS_TERM.ui) {

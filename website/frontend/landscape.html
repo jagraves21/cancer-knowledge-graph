@@ -13,7 +13,7 @@
 			<nav id="site-nav" class="site-nav" aria-label="Pages"></nav>
 		</div>
 		<h1>Where cancer research is moving</h1>
-		<p class="lead">Every cancer term at once: which are gaining ground and which are losing it, and how the biggest topics have traded places decade by decade.</p>
+		<p class="lead">Every cancer term at once: which are gaining ground and which are losing it, where they sit in the cancer tree, and how the biggest topics have traded places decade by decade.</p>
 	</header>
 
 	<main>
@@ -64,6 +64,16 @@
 			<div id="growth-table" class="table-wrap"></div>
 		</section>
 
+		<section class="map-section" aria-labelledby="map-title">
+			<h2 id="map-title">Cancer map</h2>
+			<p class="lead">The cancer tree one level at a time: each box is a term, sized by its papers a year in the recent period and colored by how its share of cancer papers changed. Click a box with › to zoom into its subterms.</p>
+			<nav id="map-breadcrumb" class="breadcrumb" aria-label="Where the map is in the tree"></nav>
+			<div id="map-legend" class="map-legend" aria-hidden="true"></div>
+			<div id="map-chart" class="chart treemap"></div>
+			<p id="map-picked" class="picked" hidden></p>
+			<ul id="map-notes" class="notes"></ul>
+		</section>
+
 		<section class="ranks-section" aria-labelledby="ranks-title">
 			<h2 id="ranks-title">Ranks by decade</h2>
 			<p class="lead">The subterms of one term, ranked by papers in each decade. Click a name to rank its own subterms.</p>
@@ -89,6 +99,7 @@
 	<script src="js/charts/shared.js"></script>
 	<script src="js/charts/scatter.js"></script>
 	<script src="js/charts/bump.js"></script>
+	<script src="js/charts/treemap.js"></script>
 	<script src="js/pages/landscape.js"></script>
 </body>
 </html>

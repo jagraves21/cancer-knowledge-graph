@@ -39,6 +39,14 @@ class TermGrowthModel(BaseModel):
 		examples=["Lung Neoplasms"],
 	)
 
+	tree_numbers: list[str] = Field(
+		description=(
+			"The term's tree numbers under C04 Neoplasms: where it sits in the cancer tree. "
+			"A term can sit in more than one place."
+		),
+		examples=[["C04.588.894.797.520"]],
+	)
+
 	earlier: PeriodModel = Field(
 		description="The term's papers in the earlier period, narrower terms included.",
 	)

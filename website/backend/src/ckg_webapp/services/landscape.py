@@ -32,6 +32,7 @@ DEFAULT_MIN_PAPERS = 100
 class TermYears:
 	ui: str
 	name: str
+	tree_numbers: list[str]  # under C04, where the term sits in the cancer tree
 	counts: dict[int, int]
 
 
@@ -54,6 +55,7 @@ class Period:
 class TermGrowth:
 	ui: str
 	name: str
+	tree_numbers: list[str]
 	earlier: Period
 	recent: Period
 	growth: float
@@ -109,10 +111,22 @@ def term_year_counts(cursor, *, major_only=False):
 		{"root": CANCER_TREE, "major_only": major_only},
 	).fetchall()
 
+	tree_numbers = dict(
+		cursor.execute(
+			"""
+			SELECT ui, list(tree_number ORDER BY tree_number)
+			FROM mesh.tree_numbers
+			WHERE starts_with(tree_number, $root || '.')
+			GROUP BY ui
+			""",
+			{"root": CANCER_TREE},
+		).fetchall()
+	)
+
 	terms = {}
 
 	for ui, name, year, papers in rows:
-		terms.setdefault(ui, TermYears(ui=ui, name=name, counts={})).counts[year] = papers
+		terms.setdefault(ui, TermYears(ui=ui, name=name, tree_numbers=tree_numbers.get(ui, []), counts={})).counts[year] = papers
 
 	return sorted(terms.values(), key=lambda term: term.ui)
 
@@ -187,6 +201,7 @@ def term_growth(terms, totals, *, earlier=None, recent=None, major_only=False, m
 			TermGrowth(
 				ui=term.ui,
 				name=term.name,
+				tree_numbers=term.tree_numbers,
 				earlier=term_earlier,
 				recent=term_recent,
 				growth=ratio - 1,

@@ -98,6 +98,9 @@ def test_growth_and_share_growth(client):
 	# Breast keeps its count, so it loses ground as cancer papers grow.
 	assert terms["D001943"]["growth"] == pytest.approx(0.0, abs=1e-6)
 	assert terms["D001943"]["share_growth"] == pytest.approx(0.7 - 1, abs=1e-6)
+	# Where each term sits in the cancer tree: under C04 only.
+	assert terms["D008175"]["tree_numbers"] == ["C04.588.894.797.520"]
+	assert terms["D009371"]["tree_numbers"] == ["C04.588"]
 	# Neoplasms by Site explodes through C04.588 only, so not Adenocarcinoma of Lung.
 	assert (terms["D009371"]["earlier"]["papers"], terms["D009371"]["recent"]["papers"]) == (6, 9)
 
