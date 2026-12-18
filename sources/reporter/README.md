@@ -172,9 +172,9 @@ Files keep NIH's names. A sampled file keeps the same CSV members, header, and r
 
 | Column | Type | What It Holds |
 |---|---|---|
-| `application_id` | `BIGINT` | NIH's ID for this award in this year. Unique. |
+| `application_id` | `BIGINT` | NIH's ID for this award in this year. Unique within a year; NIH lists a rare award in two years (one in all of ExPORTER in December 2026). |
 | `fiscal_year` | `SMALLINT` | The fiscal year (October to September). |
-| `core_project_num`, `full_project_num` | `VARCHAR` | Such as `R01CA123456` and `5R01CA123456-07`. The core number is the project across its years. |
+| `core_project_num`, `full_project_num` | `VARCHAR` | Such as `R01CA123456` and `5R01CA123456-07`. The core number is the project across its years. A few hundred non-NIH HHS awards from FY2013 to FY2018 have none, and a sample never keeps them. |
 | `subproject_id` | `VARCHAR` | Set on a part of a center grant; its parent award has the same core number and no `subproject_id`. |
 | `activity`, `application_type`, `funding_mechanism` | `VARCHAR` | Such as `R01`, `5` (a continuing year), and `Research Projects`. |
 | `administering_ic`, `ic_name` | `VARCHAR` | The institute that runs the award, such as `CA` and `National Cancer Institute`. |
