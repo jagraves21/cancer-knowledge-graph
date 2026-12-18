@@ -28,5 +28,6 @@ def test_documents_every_route():
 		"/api/v1/pubmed/papers-per-year",
 		"/api/v1/pubmed/subterm-counts",
 		"/api/v1/pubmed/publication-types-per-year",
+		"/api/v1/pubmed/term-growth",
 	}
 	assert paths["/api/v1/pubmed/publications-per-year"]["get"]["operationId"] == "get_pubmed_publications_per_year"
