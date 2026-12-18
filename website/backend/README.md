@@ -200,6 +200,43 @@ curl 'http://127.0.0.1:8080/api/v1/pubmed/subterm-counts?term=D013899&start_year
 - **`ancestors`** is the path from the top of the tree, following the term's first tree number under C04, for the breadcrumb. **`has_subterms`** says whether a subterm can be broken down in turn.
 - **Subterms** are listed with the most papers first (full counting), up to `limit`; `other` groups the rest, counting a paper in several of them once.
 
+### `GET /api/v1/pubmed/publication-types-per-year`
+
+A term's papers per year by kind of research, from MeSH publication types, for the evidence pipeline on the Profile page.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `term` | required | MeSH descriptor UI of the term. |
+| `include_narrower` | `true` | Also count papers indexed with narrower terms. |
+| `major_only` | `false` | Count papers only through headings that are major topics. |
+| `start_year`, `end_year` | first and last year the term has a paper | Years to count. |
+
+```bash
+curl 'http://127.0.0.1:8080/api/v1/pubmed/publication-types-per-year?term=D008175&start_year=2020&end_year=2020'
+```
+
+```json
+{
+  "term": {"ui": "D008175", "name": "Lung Neoplasms"},
+  "start_year": 2020, "end_year": 2020, "include_narrower": true, "major_only": false,
+  "total": 2, "counts": [{"year": 2020, "papers": 2}],
+  "groups": [
+    {"id": "meta-analyses", "name": "Meta-analyses and systematic reviews",
+     "types": ["Meta-Analysis", "Network Meta-Analysis", "Systematic Review"], "total": 0,
+     "counts": [{"year": 2020, "papers": 0}]},
+    {"id": "phase-3", "name": "Phase III trials", "types": ["Clinical Trial, Phase III"], "total": 1,
+     "counts": [{"year": 2020, "papers": 1}]},
+    {"id": "other", "name": "Other papers", "types": [], "total": 1, "counts": [{"year": 2020, "papers": 1}]}
+  ]
+}
+```
+
+(Shortened: every response lists all ten groups.)
+
+- **Groups, in priority order:** meta-analyses and systematic reviews, phase IV, III, II, and I trials, other randomized controlled trials, other clinical trials, reviews, case reports, and other papers. A paper with several types counts once, in the first group it belongs to, so a randomized phase III trial is a phase III trial. The groups never overlap and add up to `counts`.
+- **`other`** is the papers with none of the grouped types, mostly original research (Journal Article).
+- **Defined by name.** `services/evidence.py` names the publication types; their UIs come from `mesh.descriptors` at query time, so no UI is hard-coded and the join to `articles.publication_types` is on native UIs.
+
 ### Errors
 
 | Status | When |
@@ -225,10 +262,11 @@ A test fails when the committed file no longer matches the code.
 | Path | Purpose |
 | --- | --- |
 | `index.html` | The Trends page: term search, chosen terms, options, chart, notes, and table. |
+| `profile.html` | The Profile page: one term, its options, and the evidence pipeline with a legend, notes, and a table of groups. |
 | `breakdown.html` | The Breakdown page: one term, its breadcrumb, counting and measure options, the chart with a legend, notes, What Drove the Change, and a table of subterms. |
 | `examples/` | Settings to copy to `config.js`: `apiBase`, where the API is, for one server or two. |
 | `css/style.css` | Layout and colors. Light and dark colors are CSS variables; `--series-1` to `--series-8` are the line colors, in a fixed color-blind-safe order. |
-| `js/api.js` | `api.getStatus`, `api.searchTerms`, `api.publicationsPerYear`, `api.papersPerYear`: calls to the API at `config.js`'s `apiBase` (`/api/v1` if unset). |
+| `js/api.js` | `api.getStatus`, `api.searchTerms`, `api.publicationsPerYear`, `api.papersPerYear`, `api.subtermCounts`, `api.publicationTypesPerYear`: calls to the API at `config.js`'s `apiBase` (`/api/v1` if unset). |
 | `js/util.js` | `util`: number and percent formats, years, series colors, the status message, the store check, and redrawing on resize or a light/dark change. |
 | `js/nav.js` | `nav`: the list of pages and the navigation bar, whose links carry the chosen terms to the next page. |
 | `js/term-picker.js` | `termPicker.create`: the search box with suggestions and the chosen terms as chips, for up to eight terms or exactly one. |
@@ -237,12 +275,14 @@ A test fails when the committed file no longer matches the code.
 | `js/charts/bars.js` | `barChart.draw`: horizontal bars of signed values, such as changes, growing left or right from zero, with each value at the end of its bar. |
 | `js/charts/line.js` | `lineChart.draw`: the line chart of any yearly measure, with a hover line and tooltip, names at the line ends for up to four lines, dashed provisional years, and an optional gray reference line. |
 | `js/pages/trends.js` | The Trends page's behavior: up to eight terms, options, the measures, the notes, the table, and the address bar. |
+| `js/pages/profile.js` | The Profile page's behavior: one term, the evidence pipeline in papers or shares, with or without other papers, the notes, the table, and the address bar. |
 | `js/pages/breakdown.js` | The Breakdown page's behavior: one term, drilling down and back up, full or fractional counting, papers or shares, the notes, the table, and the address bar. |
 
 - **One HTML file per page**, listed in `js/nav.js`. Every page loads `d3`, `config.js`, `api.js`, `util.js`, and `nav.js` first, then the modules it uses, and its own `js/pages/<page>.js` last. A page is added to the navigation only once it exists; a test checks both.
 - **The navigation** sits beside the site name. Its links carry the chosen terms (`term=...`), so a term stays chosen when you switch pages; a page that shows one term uses the first.
 - **The Breakdown page** (`breakdown.html?term=D009371&counting=full&measure=share&major=1&from=2000&to=2020`) starts at Neoplasms when no term is given. Fractional counting is drawn as a stacked area that adds up to the term, with Unspecified in gray; full counting as lines, never stacked, with the term as a gray line. Show switches between papers and the share of the term's papers. A subterm with subterms of its own can be clicked, in the legend or the table, to break it down; the breadcrumb goes back up. Notes under the chart explain the counting, the overlap, Unspecified, and why a subterm can count fewer papers here than on Trends.
 - **What drove the change** on the Breakdown page compares two periods (`earlier=2015-2019&recent=2020-2024`; by default the newest five years that are not provisional and the five before). Each bar is one part's change in average papers a year, or in percentage points of the term's papers when Show is a share. It always uses fractional counts, which the page already has, so the bars add up exactly to the term's change and no extra API call is needed.
+- **The Profile page** (`profile.html?term=D008175&measure=share&other=1&narrower=0&major=1&from=2000&to=2020`) shows what kind of research a term has, starting at Neoplasms. The **evidence pipeline** stacks its papers per year by kind, strongest evidence on top: meta-analyses, trials by phase (one blue family, darkest for phase IV), other randomized trials, other trials, reviews, and case reports. Other papers, most original research, are hidden unless Include other papers is checked, since they would dwarf the rest. Show switches to the share of all the term's papers, other papers included, so a share does not change when they are hidden. Notes explain that each paper counts once, in its strongest group.
 - **Up to eight terms**, one color each. A term keeps its color until it is removed, so removing one never repaints the others.
 - **Four measures**, chosen with Show. **Papers** is the raw count. **% of all papers** divides by `indexed_papers` that year and **% of cancer papers** by `cancer_papers` (both from `papers-per-year`), so a term that only keeps pace with PubMed's growth shows a flat share. **Growth index** sets a base year to 100, with all indexed papers as a gray line on the same scale; the base year is the first year in the range when every term has papers, unless one is given. A note under the chart says how to read the measure.
 - **Major topic only** counts a paper only when the term is one of its main subjects, for the terms and for the totals behind the shares and the index alike. A note under the chart says so while it is on.

@@ -16,6 +16,7 @@ var nav = (function () {
 	var PAGES = [
 		{id: "trends", title: "Trends", href: "./", description: "Compare terms over time"},
 		{id: "breakdown", title: "Breakdown", href: "breakdown.html", description: "Which subterms drive a term's trend"},
+		{id: "profile", title: "Profile", href: "profile.html", description: "What kind of research a term has"},
 	];
 
 	function render(container, currentId) {

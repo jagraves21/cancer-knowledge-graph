@@ -16,6 +16,8 @@ from ..models import (
 	SubtermCountsResponse,
 	SubtermSeriesModel,
 	TermYearModel,
+	EvidenceGroupModel,
+	PublicationTypesPerYearResponse,
 	PapersPerYearResponse,
 	PublicationsPerYearResponse,
 	SearchTermsResponse,
@@ -26,6 +28,7 @@ from ..models import (
 )
 from ..services import (
 	papers_per_year,
+	publication_types_per_year,
 	publications_per_year,
 	search_terms,
 	subterm_counts,
@@ -380,4 +383,99 @@ def subterm_counts_endpoint(
 		subterms=[_subterm_series(series) for series in result.subterms],
 		other=_subterm_series(result.other) if result.other else None,
 		overlap=OverlapModel(in_subterms=result.overlap.in_subterms, in_several=result.overlap.in_several),
+	)
+
+
+@router.get(
+	"/publication-types-per-year",
+	response_model=PublicationTypesPerYearResponse,
+	summary="Count a term's papers per year by kind of research",
+	description=(
+		"Returns the term's papers per year split into groups of MeSH "
+		"publication types, in priority order from the strongest evidence: "
+		"meta-analyses and systematic reviews, phase IV, III, II, and I "
+		"trials, other randomized controlled trials, other clinical trials, "
+		"reviews, case reports, and other papers. A paper with several types "
+		"counts once, in the first group it belongs to, so the groups add up "
+		"to the term's papers."
+	),
+	operation_id="get_pubmed_publication_types_per_year",
+	response_description="The term's papers per year, by publication type group.",
+	responses={
+		404: {
+			"description": "The term is not a MeSH descriptor.",
+			"content": {"application/json": {"example": {"detail": "Not a MeSH descriptor: D999999"}}},
+		},
+		422: {
+			"description": "A malformed UI or start_year after end_year.",
+			"content": {"application/json": {"example": {"detail": "start_year (2020) is after end_year (2010)"}}},
+		},
+		**_UNAVAILABLE,
+	},
+)
+def publication_types_per_year_endpoint(
+	database: Annotated[Database, Depends(get_database)],
+	term: Annotated[
+		str,
+		Query(
+			description="MeSH descriptor UI of the term to count.",
+			examples=["D009369"],
+		),
+	],
+	include_narrower: Annotated[
+		bool,
+		Query(description="Also count papers indexed with narrower terms."),
+	] = True,
+	major_only: Annotated[
+		bool,
+		Query(description="Count papers only through headings that are major topics."),
+	] = False,
+	start_year: Annotated[
+		int | None,
+		Query(ge=1000, le=9999, description="First year to count."),
+	] = None,
+	end_year: Annotated[
+		int | None,
+		Query(ge=1000, le=9999, description="Last year to count."),
+	] = None,
+) -> PublicationTypesPerYearResponse:
+	if not term.startswith("D") or not term[1:].isdigit():
+		raise HTTPException(status_code=422, detail=f"Not a MeSH descriptor UI: {term!r}")
+
+	database.require(*STORES)
+
+	try:
+		result = publication_types_per_year(
+			database.cursor(),
+			term,
+			include_narrower=include_narrower,
+			major_only=major_only,
+			start_year=start_year,
+			end_year=end_year,
+		)
+	except NotFoundError as exc:
+		logger.warning("Unknown term: term=%s, error=%s", term, exc)
+		raise HTTPException(status_code=404, detail=str(exc)) from exc
+	except InvalidRequestError as exc:
+		logger.warning("Invalid request: term=%s, start_year=%s, end_year=%s, error=%s", term, start_year, end_year, exc)
+		raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+	return PublicationTypesPerYearResponse(
+		term=NamedTermModel(ui=result.ui, name=result.name),
+		start_year=result.start_year,
+		end_year=result.end_year,
+		include_narrower=result.include_narrower,
+		major_only=result.major_only,
+		total=result.total,
+		counts=[TermYearModel(year=year, papers=papers) for year, papers in result.counts],
+		groups=[
+			EvidenceGroupModel(
+				id=group.id,
+				name=group.name,
+				types=group.types,
+				total=group.total,
+				counts=[TermYearModel(year=year, papers=papers) for year, papers in group.counts],
+			)
+			for group in result.groups
+		],
 	)

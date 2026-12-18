@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Profile · Cancer Knowledge Graph</title>
+	<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+	<header class="page-header">
+		<div class="site-bar">
+			<p class="site-name">Cancer Knowledge Graph</p>
+			<nav id="site-nav" class="site-nav" aria-label="Pages"></nav>
+		</div>
+		<h1>What kind of research a term has</h1>
+		<p class="lead">Pick a cancer term to see what its papers are: case reports, reviews, clinical trials by phase, or meta-analyses, and how the mix changes over time.</p>
+	</header>
+
+	<main>
+		<section class="controls" aria-label="Choose a term">
+			<div class="search">
+				<label for="term-search">Find a cancer term</label>
+				<input id="term-search" type="search" autocomplete="off"
+					placeholder="e.g. lung, breast, leukemia" aria-controls="search-results">
+				<ul id="search-results" class="search-results" hidden></ul>
+			</div>
+
+			<ul id="selected-terms" class="selected-terms" aria-label="Chosen term"></ul>
+
+			<div class="options">
+				<label class="checkbox">
+					<input id="include-narrower" type="checkbox" checked>
+					Include narrower terms
+				</label>
+				<label class="checkbox" title="Count a paper only when the term is one of its main subjects, not a passing mention.">
+					<input id="major-only" type="checkbox">
+					Major topic only
+				</label>
+				<label>
+					From
+					<input id="start-year" type="number" min="1000" max="9999" step="1" placeholder="first">
+				</label>
+				<label>
+					To
+					<input id="end-year" type="number" min="1000" max="9999" step="1" placeholder="last">
+				</label>
+			</div>
+		</section>
+
+		<p id="message" class="message" role="status"></p>
+
+		<section class="evidence-section" aria-labelledby="evidence-title">
+			<h2 id="evidence-title">Evidence pipeline</h2>
+			<div class="options">
+				<label>
+					Show
+					<select id="measure">
+						<option value="papers">Papers</option>
+						<option value="share">% of the term's papers</option>
+					</select>
+				</label>
+				<label class="checkbox" title="Papers with none of the publication types in the groups, such as most original research articles.">
+					<input id="include-other" type="checkbox">
+					Include other papers
+				</label>
+			</div>
+			<ul id="legend" class="legend" aria-label="Kinds of research"></ul>
+			<div id="chart" class="chart"></div>
+			<ul id="notes" class="notes"></ul>
+			<h3 id="table-title">Kinds of research</h3>
+			<div id="table" class="table-wrap"></div>
+		</section>
+	</main>
+
+	<footer class="page-footer">
+		Counts are papers indexed in PubMed with each MeSH term, grouped by their MeSH publication types.
+		<a id="api-docs" href="/docs">API documentation</a>
+	</footer>
+
+	<script src="vendor/d3/d3.min.js"></script>
+	<script src="config.js"></script>
+	<script src="js/api.js"></script>
+	<script src="js/util.js"></script>
+	<script src="js/nav.js"></script>
+	<script src="js/term-picker.js"></script>
+	<script src="js/charts/shared.js"></script>
+	<script src="js/charts/stacked.js"></script>
+	<script src="js/pages/profile.js"></script>
+</body>
+</html>

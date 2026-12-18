@@ -96,8 +96,27 @@ var api = (function () {
 		return get("/pubmed/subterm-counts", params);
 	}
 
+	// GET /api/v1/pubmed/publication-types-per-year: a term's papers per year, by kind of research.
+	function publicationTypesPerYear(ui, options) {
+		var params = new URLSearchParams();
+		params.set("term", ui);
+		params.set("include_narrower", options.includeNarrower ? "true" : "false");
+		params.set("major_only", options.majorOnly ? "true" : "false");
+
+		if (options.startYear) {
+			params.set("start_year", String(options.startYear));
+		}
+
+		if (options.endYear) {
+			params.set("end_year", String(options.endYear));
+		}
+
+		return get("/pubmed/publication-types-per-year", params);
+	}
+
 	return {
 		docsUrl: DOCS_URL,
+		publicationTypesPerYear: publicationTypesPerYear,
 		subtermCounts: subtermCounts,
 		papersPerYear: papersPerYear,
 		getStatus: getStatus,
