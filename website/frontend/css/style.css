@@ -809,3 +809,54 @@ tfoot td {
 .legend.lines .swatch.reference {
 	background: var(--text-secondary);
 }
+
+/* Cancer map: a treemap of one level of the tree. */
+
+.chart.treemap {
+	height: 460px;
+	margin-top: 8px;
+}
+
+.treemap .box rect {
+	stroke: var(--surface-1);
+	stroke-width: 0;
+}
+
+.treemap .box.zoomable {
+	cursor: pointer;
+}
+
+.treemap .box:hover rect,
+.treemap .box:focus rect {
+	stroke: var(--text-primary);
+	stroke-width: 2px;
+}
+
+.treemap .box:focus {
+	outline: none;
+}
+
+.treemap .box-name {
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.treemap .box-detail {
+	font-size: 11px;
+}
+
+.map-legend {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-top: 8px;
+	color: var(--text-secondary);
+	font-size: 12px;
+}
+
+.map-legend .ramp {
+	width: 200px;
+	height: 10px;
+	border: 1px solid var(--border);
+	border-radius: 2px;
+}

@@ -26,8 +26,9 @@ var scatterChart = (function () {
 
 	// Percent change for a ratio: 2 is "+100%", 0.5 is "-50%", 1 is "0%".
 	function formatRatio(ratio) {
-		var change = ratio - 1;
-		return Math.abs(change) < 1e-9 ? "0%" : d3.format("+.0%")(change).replace("-", "−");
+		var text = d3.format("+.0%")(ratio - 1).replace("-", "−");
+		// A change that rounds to nothing has no sign: "0%", not "+0%" or "−0%".
+		return /^[+−]0%$/.test(text) ? "0%" : text;
 	}
 
 	// Ticks at powers of two inside the domain, so +100% and -50% are evenly spaced.
