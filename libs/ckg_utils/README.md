@@ -11,6 +11,7 @@ Generic utilities shared by CKG sources. Nothing in this package knows about a s
 | `ckg_utils.download` | `download_file`: atomic download with MD5 verification (from a digest or a `.md5` URL) and optional gunzip. MD5 helpers. |
 | `ckg_utils.rdf` | `IRI`, `Literal`, `literal()` (Python values to typed literals), `Namespace`, and `NTriplesWriter`, which streams N-Triples (gzipped for a `.gz` name, byte-for-byte reproducible) with correct escaping. |
 | `ckg_utils.parquet` | `ParquetWriter`: write dict rows with DuckDB column types to a Parquet file, atomically, with flat memory use. Needs `duckdb`, imported only when used. |
+| `ckg_utils.sample` | `sample_fraction` and `keep`: deterministic sampling by a salted hash of an ID, such as a PMID or a grant number. The same key, rate, and salt always give the same answer; a smaller rate keeps a subset of a larger one. |
 | `ckg_utils.progress` | `Progress`, a do-nothing reporter that library code takes (an outer count of files or records, and an inner count per item), and `TqdmProgress`, which draws it as `tqdm` bars. `tqdm` is imported only by `TqdmProgress`, so it is not a dependency here. |
 | `ckg_utils.mirror` | Parse Apache-style directory listings and render them byte for byte as Apache does (`render_index`, `format_size`), write `.md5` sidecars, and `MirrorServer`, a local HTTP server that mimics a bulk-download site (optionally under a URL prefix such as `/pubmed/`, serving `index.html` pages as they are) for tests and offline work. |
 

@@ -67,7 +67,7 @@ sources/pubmed/
 | `ckg_pubmed.parse` | `iter_records`, `iter_articles` and `iter_deleted_pmids` stream records from a path, bytes or a binary stream; `read_article_set` parses a small document whole. Paths and bytes may be gzipped; a stream must already be decompressed. |
 | `ckg_pubmed.helpers` | `get_*` functions that turn a `PubmedArticle` into plain values and small dataclasses: PMID, title, abstract, journal, authors, MeSH headings, chemicals, grants, identifiers, dates. |
 | `ckg_pubmed.download` | `BulkClient` (NCBI's bulk site or a mirror), `fetch_mirror` (copy or sample it locally, with NCBI-identical `index.html` pages and a `manifest.json`), `EutilsClient` and `fetch_recent` (records changed since the last update file). |
-| `ckg_pubmed.sample` | `keep_pmid`: deterministic PMID-hash sampling with a salt; `sample_stream` samples a file, deletions included. |
+| `ckg_pubmed.sample` | `keep_pmid`: deterministic PMID-hash sampling with a salt, using `ckg_utils.sample`; `sample_stream` samples a file, deletions included. |
 | `ckg_pubmed.builder` | `build` (the build described below), `local_inputs` / `remote_inputs`, `load_mesh_filter`, and the per-article mappings `article_row` and `article_triples`. |
 | `ckg_pubmed.files` | `ArticleSetWriter` (reproducible `.xml.gz` output) and DOCTYPE checks that warn on an unsupported DTD. |
 
