@@ -180,8 +180,26 @@ var api = (function () {
 		return get("/pubmed/funding", params);
 	}
 
+	// GET /api/v1/pubmed/tree/children: what sits directly under a tree number.
+	function treeChildren(parent) {
+		var params = new URLSearchParams();
+		params.set("parent", parent);
+
+		return get("/pubmed/tree/children", params);
+	}
+
+	// GET /api/v1/pubmed/tree/locations: every place a term sits in the tree.
+	function treeLocations(ui) {
+		var params = new URLSearchParams();
+		params.set("term", ui);
+
+		return get("/pubmed/tree/locations", params);
+	}
+
 	return {
 		docsUrl: DOCS_URL,
+		treeChildren: treeChildren,
+		treeLocations: treeLocations,
 		funding: funding,
 		coTopics: coTopics,
 		termGrowth: termGrowth,

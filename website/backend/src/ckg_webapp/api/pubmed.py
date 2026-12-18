@@ -23,6 +23,11 @@ from ..models import (
 	FundingResponse,
 	FundingYearModel,
 	PeriodModel,
+	LocationModel,
+	PlaceModel,
+	TreeChildrenResponse,
+	TreeLocationsResponse,
+	TreeNodeModel,
 	TermGrowthModel,
 	TermGrowthResponse,
 	PublicationTypesPerYearResponse,
@@ -43,6 +48,8 @@ from ..services import (
 	search_terms,
 	subterm_counts,
 	term_growth,
+	tree_children,
+	tree_locations,
 	term_year_counts,
 	yearly_totals,
 )
@@ -815,4 +822,120 @@ def funding_endpoint(
 			for funder in result.funders
 		],
 		other_funders=result.other_funders,
+	)
+
+
+def _place_model(place):
+	return PlaceModel(tree_number=place.tree_number, ui=place.ui, name=place.name)
+
+
+@router.get(
+	"/tree/children",
+	response_model=TreeChildrenResponse,
+	summary="List what sits directly under a place in the MeSH tree",
+	description=(
+		"Returns the places directly under a tree number, each with its "
+		"descriptor, how many places sit under it, its papers (with narrower "
+		"terms, over all years), and every place its descriptor sits. Also "
+		"returns the path from the top of the branch down to the parent."
+	),
+	operation_id="get_pubmed_tree_children",
+	response_description="The children of the tree number, by tree number.",
+	responses={
+		404: {
+			"description": "No descriptor has the tree number.",
+			"content": {"application/json": {"example": {"detail": "No descriptor has tree number C04.999"}}},
+		},
+		422: {
+			"description": "A value that is not shaped like a tree number.",
+			"content": {"application/json": {"example": {"detail": "Not a tree number: 'C4'"}}},
+		},
+		**_UNAVAILABLE,
+	},
+)
+def tree_children_endpoint(
+	database: Annotated[Database, Depends(get_database)],
+	parent: Annotated[
+		str,
+		Query(description="The tree number whose children to list.", examples=["C04.588"]),
+	] = "C04",
+) -> TreeChildrenResponse:
+	database.require(*STORES)
+
+	try:
+		result = database.memo(("tree.children", parent), lambda: tree_children(database.cursor(), parent))
+	except NotFoundError as exc:
+		logger.warning("Unknown tree number: parent=%s, error=%s", parent, exc)
+		raise HTTPException(status_code=404, detail=str(exc)) from exc
+	except InvalidRequestError as exc:
+		logger.warning("Invalid request: parent=%s, error=%s", parent, exc)
+		raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+	return TreeChildrenResponse(
+		parent=_place_model(result.parent),
+		ancestors=[_place_model(place) for place in result.ancestors],
+		children=[
+			TreeNodeModel(
+				tree_number=node.tree_number,
+				ui=node.ui,
+				name=node.name,
+				child_count=node.child_count,
+				papers=node.papers,
+				tree_numbers=node.tree_numbers,
+			)
+			for node in result.children
+		],
+	)
+
+
+@router.get(
+	"/tree/locations",
+	response_model=TreeLocationsResponse,
+	summary="Find every place a term sits in the MeSH tree",
+	description=(
+		"Returns every tree number of a descriptor, each with the path from the "
+		"top of its branch down, so a tree viewer can open the tree to it."
+	),
+	operation_id="get_pubmed_tree_locations",
+	response_description="The term's places in the tree.",
+	responses={
+		404: {
+			"description": "The term is not a MeSH descriptor.",
+			"content": {"application/json": {"example": {"detail": "Not a MeSH descriptor: D999999"}}},
+		},
+		422: {
+			"description": "A value that is not a descriptor UI.",
+			"content": {"application/json": {"example": {"detail": "Not a MeSH descriptor UI: 'lung'"}}},
+		},
+		**_UNAVAILABLE,
+	},
+)
+def tree_locations_endpoint(
+	database: Annotated[Database, Depends(get_database)],
+	term: Annotated[
+		str,
+		Query(description="MeSH descriptor UI of the term.", examples=["D008175"]),
+	],
+) -> TreeLocationsResponse:
+	if not term.startswith("D") or not term[1:].isdigit():
+		raise HTTPException(status_code=422, detail=f"Not a MeSH descriptor UI: {term!r}")
+
+	database.require(*STORES)
+
+	try:
+		result = tree_locations(database.cursor(), term)
+	except NotFoundError as exc:
+		logger.warning("Unknown term: term=%s, error=%s", term, exc)
+		raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+	return TreeLocationsResponse(
+		ui=result.ui,
+		name=result.name,
+		locations=[
+			LocationModel(
+				tree_number=location.tree_number,
+				ancestors=[_place_model(place) for place in location.ancestors],
+			)
+			for location in result.locations
+		],
 	)

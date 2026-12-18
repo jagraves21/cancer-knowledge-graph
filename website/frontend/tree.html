@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Tree · Cancer Knowledge Graph</title>
+	<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+	<header class="page-header">
+		<div class="site-bar">
+			<p class="site-name">Cancer Knowledge Graph</p>
+			<nav id="site-nav" class="site-nav" aria-label="Pages"></nav>
+		</div>
+		<h1>Where terms sit in the MeSH tree</h1>
+		<p class="lead">Browse the cancer tree by tree number. Expand any place to see what sits under it, find a term to open the tree at every place it sits, and follow a term to its other places in the tree.</p>
+	</header>
+
+	<main>
+		<section class="controls" aria-label="Find a term">
+			<div class="search">
+				<label for="term-search">Find a cancer term</label>
+				<input id="term-search" type="search" autocomplete="off"
+					placeholder="e.g. lung, breast, leukemia" aria-controls="search-results">
+				<ul id="search-results" class="search-results" hidden></ul>
+			</div>
+
+			<ul id="selected-terms" class="selected-terms" aria-label="Chosen term"></ul>
+		</section>
+
+		<p id="message" class="message" role="status"></p>
+
+		<section class="tree-section" aria-label="MeSH tree">
+			<div class="tree-actions">
+				<button id="collapse-all" type="button" class="link">Collapse all</button>
+			</div>
+			<div id="tree" class="tree"></div>
+			<ul id="notes" class="notes"></ul>
+		</section>
+	</main>
+
+	<footer class="page-footer">
+		Tree numbers and names are from MeSH. Counts are papers indexed in PubMed with each term, narrower terms included.
+		<a id="api-docs" href="/docs">API documentation</a>
+	</footer>
+
+	<script src="vendor/d3/d3.min.js"></script>
+	<script src="config.js"></script>
+	<script src="js/api.js"></script>
+	<script src="js/util.js"></script>
+	<script src="js/nav.js"></script>
+	<script src="js/term-picker.js"></script>
+	<script src="js/pages/tree.js"></script>
+</body>
+</html>
