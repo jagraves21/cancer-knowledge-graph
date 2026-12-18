@@ -17,6 +17,9 @@ from ..models import (
 	SubtermSeriesModel,
 	TermYearModel,
 	EvidenceGroupModel,
+	PeriodModel,
+	TermGrowthModel,
+	TermGrowthResponse,
 	PublicationTypesPerYearResponse,
 	PapersPerYearResponse,
 	PublicationsPerYearResponse,
@@ -32,9 +35,12 @@ from ..services import (
 	publications_per_year,
 	search_terms,
 	subterm_counts,
+	term_growth,
+	term_year_counts,
 	yearly_totals,
 )
 from ..services.breakdown import DEFAULT_SUBTERMS, MAX_SUBTERMS
+from ..services.landscape import DEFAULT_MIN_PAPERS
 from ..services.pubmed import MAX_TERMS, STORES
 from ..stores import Database
 from .dependencies import get_database
@@ -477,5 +483,114 @@ def publication_types_per_year_endpoint(
 				counts=[TermYearModel(year=year, papers=papers) for year, papers in group.counts],
 			)
 			for group in result.groups
+		],
+	)
+
+
+_PERIOD = r"^\d{4}-\d{4}$"
+
+
+def _period(text):
+	if text is None:
+		return None
+
+	start, end = text.split("-")
+	return int(start), int(end)
+
+
+def _period_model(period):
+	return PeriodModel(
+		start_year=period.start_year,
+		end_year=period.end_year,
+		papers=period.papers,
+		per_year=round(period.per_year, 4),
+	)
+
+
+@router.get(
+	"/term-growth",
+	response_model=TermGrowthResponse,
+	summary="Compare every cancer term's papers in two periods",
+	description=(
+		"Returns every cancer term (under C04 Neoplasms) with its papers in an "
+		"earlier and a recent period, narrower terms included, and how they "
+		"changed: growth in average papers a year, and growth in the term's "
+		"share of cancer papers, which is 0 for a term that keeps pace with "
+		"cancer research as a whole. A term is listed only with papers in both "
+		"periods and at least min_papers in the two together. By default the "
+		"recent period is the newest five years that are not provisional, and "
+		"the earlier period the five years before."
+	),
+	operation_id="get_pubmed_term_growth",
+	response_description="Every cancer term's growth, the fastest gain in share first.",
+	responses={
+		422: {
+			"description": "A malformed period, a period that ends before it starts, or periods with no cancer papers.",
+			"content": {"application/json": {"example": {"detail": "The recent period starts after it ends: 2024-2020"}}},
+		},
+		**_UNAVAILABLE,
+	},
+)
+def term_growth_endpoint(
+	database: Annotated[Database, Depends(get_database)],
+	earlier: Annotated[
+		str | None,
+		Query(pattern=_PERIOD, description="Earlier period, first and last year.", examples=["2014-2018"]),
+	] = None,
+	recent: Annotated[
+		str | None,
+		Query(pattern=_PERIOD, description="Recent period, first and last year.", examples=["2019-2023"]),
+	] = None,
+	major_only: Annotated[
+		bool,
+		Query(description="Count papers only through headings that are major topics."),
+	] = False,
+	min_papers: Annotated[
+		int,
+		Query(ge=1, le=1_000_000, description="Fewest papers, both periods together, for a term to be listed."),
+	] = DEFAULT_MIN_PAPERS,
+) -> TermGrowthResponse:
+	database.require(*STORES)
+
+	totals = database.memo(
+		("pubmed.yearly_totals", major_only),
+		lambda: yearly_totals(database.cursor(), major_only=major_only),
+	)
+	terms = database.memo(
+		("landscape.term_year_counts", major_only),
+		lambda: term_year_counts(database.cursor(), major_only=major_only),
+	)
+
+	try:
+		result = term_growth(
+			terms,
+			totals,
+			earlier=_period(earlier),
+			recent=_period(recent),
+			major_only=major_only,
+			min_papers=min_papers,
+		)
+	except InvalidRequestError as exc:
+		logger.warning("Invalid request: earlier=%s, recent=%s, error=%s", earlier, recent, exc)
+		raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+	return TermGrowthResponse(
+		earlier=_period_model(result.earlier),
+		recent=_period_model(result.recent),
+		growth=round(result.growth, 6),
+		major_only=result.major_only,
+		min_papers=result.min_papers,
+		provisional_from=result.provisional_from,
+		excluded=result.excluded,
+		terms=[
+			TermGrowthModel(
+				ui=item.ui,
+				name=item.name,
+				earlier=_period_model(item.earlier),
+				recent=_period_model(item.recent),
+				growth=round(item.growth, 6),
+				share_growth=round(item.share_growth, 6),
+			)
+			for item in result.terms
 		],
 	)

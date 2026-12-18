@@ -10,6 +10,11 @@ from .evidence import (
 	EvidenceGroupModel,
 	PublicationTypesPerYearResponse,
 )
+from .landscape import (
+	PeriodModel,
+	TermGrowthModel,
+	TermGrowthResponse,
+)
 from .pubmed import (
 	PapersPerYearResponse,
 	PublicationsPerYearResponse,
@@ -33,6 +38,9 @@ __all__ = [
 	"SubtermSeriesModel",
 	"TermYearModel",
 	"EvidenceGroupModel",
+	"PeriodModel",
+	"TermGrowthModel",
+	"TermGrowthResponse",
 	"PublicationTypesPerYearResponse",
 	"GetStatusResponse",
 	"PapersPerYearResponse",

@@ -1,5 +1,6 @@
 from .breakdown import subterm_counts
 from .evidence import publication_types_per_year
+from .landscape import term_growth, term_year_counts
 from .pubmed import (
 	papers_per_year,
 	publications_per_year,
@@ -16,5 +17,7 @@ __all__ = [
 	"publications_per_year",
 	"search_terms",
 	"subterm_counts",
+	"term_growth",
+	"term_year_counts",
 	"yearly_totals",
 ]

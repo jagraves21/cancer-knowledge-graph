@@ -434,6 +434,85 @@ paths:
             application/json:
               example:
                 detail: 'Store ''mesh'' is unavailable: No file at data/mesh/build2026/mesh.duckdb'
+  /api/v1/pubmed/term-growth:
+    get:
+      tags:
+      - PubMed
+      summary: Compare every cancer term's papers in two periods
+      description: 'Returns every cancer term (under C04 Neoplasms) with its papers in an earlier and
+        a recent period, narrower terms included, and how they changed: growth in average papers a year,
+        and growth in the term''s share of cancer papers, which is 0 for a term that keeps pace with cancer
+        research as a whole. A term is listed only with papers in both periods and at least min_papers
+        in the two together. By default the recent period is the newest five years that are not provisional,
+        and the earlier period the five years before.'
+      operationId: get_pubmed_term_growth
+      parameters:
+      - name: earlier
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            pattern: ^\d{4}-\d{4}$
+          - type: 'null'
+          description: Earlier period, first and last year.
+          examples:
+          - 2014-2018
+          title: Earlier
+        description: Earlier period, first and last year.
+      - name: recent
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            pattern: ^\d{4}-\d{4}$
+          - type: 'null'
+          description: Recent period, first and last year.
+          examples:
+          - 2019-2023
+          title: Recent
+        description: Recent period, first and last year.
+      - name: major_only
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Count papers only through headings that are major topics.
+          default: false
+          title: Major Only
+        description: Count papers only through headings that are major topics.
+      - name: min_papers
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 1000000
+          minimum: 1
+          description: Fewest papers, both periods together, for a term to be listed.
+          default: 100
+          title: Min Papers
+        description: Fewest papers, both periods together, for a term to be listed.
+      responses:
+        '200':
+          description: Every cancer term's growth, the fastest gain in share first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TermGrowthResponse'
+        '422':
+          description: A malformed period, a period that ends before it starts, or periods with no cancer
+            papers.
+          content:
+            application/json:
+              example:
+                detail: 'The recent period starts after it ends: 2024-2020'
+        '503':
+          description: The pubmed or mesh store is not configured or could not be opened.
+          content:
+            application/json:
+              example:
+                detail: 'Store ''mesh'' is unavailable: No file at data/mesh/build2026/mesh.duckdb'
 components:
   schemas:
     BreakdownYearModel:
@@ -616,6 +695,41 @@ components:
       - provisional_from
       - counts
       title: PapersPerYearResponse
+    PeriodModel:
+      properties:
+        start_year:
+          type: integer
+          title: Start Year
+          description: First year of the period.
+          examples:
+          - 2019
+        end_year:
+          type: integer
+          title: End Year
+          description: Last year of the period.
+          examples:
+          - 2023
+        papers:
+          type: integer
+          minimum: 0.0
+          title: Papers
+          description: Papers in the period.
+          examples:
+          - 5120
+        per_year:
+          type: number
+          minimum: 0.0
+          title: Per Year
+          description: Average papers a year in the period.
+          examples:
+          - 1024.0
+      type: object
+      required:
+      - start_year
+      - end_year
+      - papers
+      - per_year
+      title: PeriodModel
     PublicationTypesPerYearResponse:
       properties:
         term:
@@ -901,6 +1015,108 @@ components:
       - fractional_total
       - counts
       title: SubtermSeriesModel
+    TermGrowthModel:
+      properties:
+        ui:
+          type: string
+          title: Ui
+          description: MeSH descriptor UI.
+          examples:
+          - D008175
+        name:
+          type: string
+          title: Name
+          description: MeSH preferred name.
+          examples:
+          - Lung Neoplasms
+        earlier:
+          $ref: '#/components/schemas/PeriodModel'
+          description: The term's papers in the earlier period, narrower terms included.
+        recent:
+          $ref: '#/components/schemas/PeriodModel'
+          description: The term's papers in the recent period, narrower terms included.
+        growth:
+          type: number
+          title: Growth
+          description: 'Change in average papers a year, recent against earlier: 0.25 is 25% more.'
+          examples:
+          - 0.25
+        share_growth:
+          type: number
+          title: Share Growth
+          description: 'Change in the term''s share of cancer papers, recent against earlier: 0 when the
+            term keeps pace with cancer research as a whole.'
+          examples:
+          - 0.08
+      type: object
+      required:
+      - ui
+      - name
+      - earlier
+      - recent
+      - growth
+      - share_growth
+      title: TermGrowthModel
+    TermGrowthResponse:
+      properties:
+        earlier:
+          $ref: '#/components/schemas/PeriodModel'
+          description: The earlier period, with all cancer papers in it.
+        recent:
+          $ref: '#/components/schemas/PeriodModel'
+          description: The recent period, with all cancer papers in it.
+        growth:
+          type: number
+          title: Growth
+          description: Change in all cancer papers' average a year, recent against earlier.
+          examples:
+          - 0.16
+        major_only:
+          type: boolean
+          title: Major Only
+          description: Whether papers were counted only through major topics.
+          examples:
+          - false
+        min_papers:
+          type: integer
+          minimum: 1.0
+          title: Min Papers
+          description: Fewest papers, both periods together, for a term to be listed.
+          examples:
+          - 100
+        provisional_from:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Provisional From
+          description: First of the newest years, whose counts are provisional; null when there are no
+            papers.
+          examples:
+          - 2025
+        excluded:
+          type: integer
+          minimum: 0.0
+          title: Excluded
+          description: 'Cancer terms with papers left out: too few, or none in one of the periods.'
+          examples:
+          - 412
+        terms:
+          items:
+            $ref: '#/components/schemas/TermGrowthModel'
+          type: array
+          title: Terms
+          description: Every cancer term listed, the fastest gain in share first.
+      type: object
+      required:
+      - earlier
+      - recent
+      - growth
+      - major_only
+      - min_papers
+      - provisional_from
+      - excluded
+      - terms
+      title: TermGrowthResponse
     TermModel:
       properties:
         ui:

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Landscape · Cancer Knowledge Graph</title>
+	<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+	<header class="page-header">
+		<div class="site-bar">
+			<p class="site-name">Cancer Knowledge Graph</p>
+			<nav id="site-nav" class="site-nav" aria-label="Pages"></nav>
+		</div>
+		<h1>Where cancer research is moving</h1>
+		<p class="lead">Every cancer term at once: which are gaining ground and which are losing it, and how the biggest topics have traded places decade by decade.</p>
+	</header>
+
+	<main>
+		<section class="controls" aria-label="Options for the whole page">
+			<div class="options">
+				<label class="checkbox" title="Count a paper only when the term is one of its main subjects, not a passing mention.">
+					<input id="major-only" type="checkbox">
+					Major topic only
+				</label>
+			</div>
+		</section>
+
+		<p id="message" class="message" role="status"></p>
+
+		<section class="growth-section" aria-labelledby="growth-title">
+			<h2 id="growth-title">Rising and falling</h2>
+			<div class="options">
+				<label>
+					Earlier
+					<input id="earlier-start" type="number" min="1000" max="9999" step="1" placeholder="auto" aria-label="Earlier period, first year">
+					to
+					<input id="earlier-end" type="number" min="1000" max="9999" step="1" placeholder="auto" aria-label="Earlier period, last year">
+				</label>
+				<label>
+					Recent
+					<input id="recent-start" type="number" min="1000" max="9999" step="1" placeholder="auto" aria-label="Recent period, first year">
+					to
+					<input id="recent-end" type="number" min="1000" max="9999" step="1" placeholder="auto" aria-label="Recent period, last year">
+				</label>
+				<label>
+					Show
+					<select id="measure">
+						<option value="share">Change in share of cancer papers</option>
+						<option value="papers">Change in papers</option>
+					</select>
+				</label>
+				<label title="Terms with fewer papers, both periods together, are left out: their growth is mostly noise.">
+					At least
+					<input id="min-papers" type="number" min="1" step="1" placeholder="100" aria-label="Fewest papers for a term to be shown">
+					papers
+				</label>
+			</div>
+			<p id="growth-summary" class="summary"></p>
+			<div id="growth-chart" class="chart scatter"></div>
+			<p id="picked" class="picked" hidden></p>
+			<ul id="growth-notes" class="notes"></ul>
+			<h3 id="growth-table-title">Cancer terms</h3>
+			<div id="growth-table" class="table-wrap"></div>
+		</section>
+
+		<section class="ranks-section" aria-labelledby="ranks-title">
+			<h2 id="ranks-title">Ranks by decade</h2>
+			<p class="lead">The subterms of one term, ranked by papers in each decade. Click a name to rank its own subterms.</p>
+			<nav id="ranks-breadcrumb" class="breadcrumb" aria-label="Where the term sits in the tree"></nav>
+			<p id="ranks-message" class="summary"></p>
+			<div id="ranks-chart" class="bump-chart"></div>
+			<ul id="ranks-notes" class="notes"></ul>
+			<h3 id="ranks-table-title">Ranks</h3>
+			<div id="ranks-table" class="table-wrap"></div>
+		</section>
+	</main>
+
+	<footer class="page-footer">
+		Counts are papers indexed in PubMed with each MeSH term, narrower terms included.
+		<a id="api-docs" href="/docs">API documentation</a>
+	</footer>
+
+	<script src="vendor/d3/d3.min.js"></script>
+	<script src="config.js"></script>
+	<script src="js/api.js"></script>
+	<script src="js/util.js"></script>
+	<script src="js/nav.js"></script>
+	<script src="js/charts/shared.js"></script>
+	<script src="js/charts/scatter.js"></script>
+	<script src="js/charts/bump.js"></script>
+	<script src="js/pages/landscape.js"></script>
+</body>
+</html>

@@ -8,7 +8,7 @@
  *   chartParts.axisTitle(frame, text)           the rotated y axis title
  *   chartParts.provisionalBand(plot, x, years, from, frame)
  *   chartParts.endLabels(plot, labels, frame)   names at the right of the plot
- *   chartParts.tooltip(container)               a hover box: {show(rows, title, px), hide()}
+ *   chartParts.tooltip(frame)                   a hover box: {show(title, rows, px, py), hide()}
  *   chartParts.truncate(text, length)
  */
 
@@ -164,16 +164,17 @@ var chartParts = (function () {
 			.text(function (d) { return truncate(d.name, 24); });
 	}
 
-	// A hover box. show(title, rows, px) lists rows of {name, color, value}
+	// A hover box. show(title, rows, px, py) lists rows of {name, color, value}
 	// (a row without a color is the gray reference) beside plot x position px,
-	// flipping to the left near the right edge.
+	// flipping to the left near the right edge. Its top is at the top of the
+	// plot, or near plot y position py when given, kept inside the chart.
 	function tooltip(frameInfo) {
 		var box = d3.select(frameInfo.container)
 			.append("div")
 			.attr("class", "tooltip")
 			.style("display", "none");
 
-		function show(title, rows, px) {
+		function show(title, rows, px, py) {
 			box.html("");
 			box.append("div").attr("class", "year").text(title);
 
@@ -191,9 +192,15 @@ var chartParts = (function () {
 				left = frameInfo.margin.left + px - 12 - size.width;
 			}
 
+			var top = frameInfo.margin.top;
+
+			if (py !== undefined) {
+				top = Math.max(0, Math.min(frameInfo.margin.top + py - size.height / 2, frameInfo.svg.attr("height") - size.height));
+			}
+
 			box
 				.style("left", left + "px")
-				.style("top", frameInfo.margin.top + "px");
+				.style("top", top + "px");
 		}
 
 		function hide() {
