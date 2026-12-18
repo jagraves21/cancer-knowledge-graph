@@ -13,7 +13,7 @@
 			<nav id="site-nav" class="site-nav" aria-label="Pages"></nav>
 		</div>
 		<h1>What kind of research a term has</h1>
-		<p class="lead">Pick a cancer term to see what its papers are: case reports, reviews, clinical trials by phase, or meta-analyses, and how the mix changes over time.</p>
+		<p class="lead">Pick a cancer term to see what its papers are (case reports, reviews, clinical trials by phase, or meta-analyses) and which drugs and techniques they study, and how both change over time.</p>
 	</header>
 
 	<main>
@@ -70,6 +70,31 @@
 			<h3 id="table-title">Kinds of research</h3>
 			<div id="table" class="table-wrap"></div>
 		</section>
+
+		<section class="topics-section" aria-labelledby="topics-title">
+			<h2 id="topics-title">Drugs and techniques</h2>
+			<div class="options">
+				<label>
+					Topics
+					<select id="branch">
+						<option value="D">Drugs and chemicals</option>
+						<option value="E">Techniques and equipment</option>
+					</select>
+				</label>
+				<label>
+					Show
+					<select id="topic-measure">
+						<option value="share">% of the term's papers</option>
+						<option value="papers">Papers</option>
+					</select>
+				</label>
+			</div>
+			<p id="topics-message" class="summary"></p>
+			<div id="topics-chart" class="heatmap"></div>
+			<ul id="topics-notes" class="notes"></ul>
+			<h3 id="topics-table-title">Topics</h3>
+			<div id="topics-table" class="table-wrap"></div>
+		</section>
 	</main>
 
 	<footer class="page-footer">
@@ -85,6 +110,7 @@
 	<script src="js/term-picker.js"></script>
 	<script src="js/charts/shared.js"></script>
 	<script src="js/charts/stacked.js"></script>
+	<script src="js/charts/heatmap.js"></script>
 	<script src="js/pages/profile.js"></script>
 </body>
 </html>

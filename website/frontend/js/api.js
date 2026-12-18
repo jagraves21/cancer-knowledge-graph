@@ -138,8 +138,32 @@ var api = (function () {
 		return get("/pubmed/term-growth", params);
 	}
 
+	// GET /api/v1/pubmed/co-topics: the drugs (branch D) or techniques (E) studied with a term.
+	function coTopics(ui, options) {
+		var params = new URLSearchParams();
+		params.set("term", ui);
+		params.set("branch", options.branch === "E" ? "E" : "D");
+		params.set("include_narrower", options.includeNarrower ? "true" : "false");
+		params.set("major_only", options.majorOnly ? "true" : "false");
+
+		if (options.startYear) {
+			params.set("start_year", String(options.startYear));
+		}
+
+		if (options.endYear) {
+			params.set("end_year", String(options.endYear));
+		}
+
+		if (options.limit) {
+			params.set("limit", String(options.limit));
+		}
+
+		return get("/pubmed/co-topics", params);
+	}
+
 	return {
 		docsUrl: DOCS_URL,
+		coTopics: coTopics,
 		termGrowth: termGrowth,
 		publicationTypesPerYear: publicationTypesPerYear,
 		subtermCounts: subtermCounts,

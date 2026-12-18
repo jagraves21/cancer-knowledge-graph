@@ -753,3 +753,53 @@ tfoot td {
 .picked strong {
 	font-weight: 600;
 }
+
+/* Heatmap: items by year. */
+
+.heatmap {
+	position: relative;
+	width: 100%;
+	margin-top: 8px;
+}
+
+.heatmap svg {
+	display: block;
+	overflow: visible;
+}
+
+.heatmap .row-label,
+.heatmap .heat-legend text,
+.heatmap .provisional-label {
+	fill: var(--text-secondary);
+	font-size: 12px;
+}
+
+.heatmap .row-label {
+	fill: var(--text-primary);
+}
+
+.heatmap .cell.blank {
+	fill: none;
+	stroke: var(--grid);
+	stroke-width: 0.5px;
+}
+
+.heatmap .heat-legend rect {
+	stroke: var(--border);
+	stroke-width: 0.5px;
+}
+
+.heatmap .provisional-rule {
+	stroke: var(--text-secondary);
+	stroke-width: 1px;
+}
+
+.heatmap .axis text {
+	fill: var(--text-secondary);
+	font-size: 12px;
+}
+
+.heatmap .axis path,
+.heatmap .axis line {
+	stroke: var(--border);
+}

@@ -9,8 +9,13 @@
  * reports. "Other papers", most original research, is left out unless
  * Include other papers is checked, since it would dwarf the rest.
  *
+ * Drugs and techniques: a heatmap of the MeSH descriptors from the drugs
+ * (D) or techniques (E) branch indexed on the most of the term's papers
+ * (co-topics), by year, shaded by their share of the term's papers or by
+ * papers.
+ *
  * The view is kept in the address bar
- * (profile.html?term=D008175&measure=share&other=1&narrower=0&major=1&from=2000&to=2020).
+ * (profile.html?term=D008175&measure=share&other=1&branch=E&tmeasure=papers&narrower=0&major=1&from=2000&to=2020).
  * Without a term, the page shows Neoplasms.
  */
 
@@ -26,6 +31,11 @@
 		"reviews": 5,
 		"case-reports": 2,
 	};
+
+	// Shares of a year with fewer of the term's papers are left blank: one paper would swing them.
+	var MIN_SHARE_PAPERS = 10;
+
+	var TOPIC_LIMIT = 20;
 
 	var PHASES = {"phase-4": -0.7, "phase-3": 0, "phase-2": 0.6, "phase-1": 1.2};
 
@@ -45,15 +55,25 @@
 		notes: document.getElementById("notes"),
 		table: document.getElementById("table"),
 		tableTitle: document.getElementById("table-title"),
+		branch: document.getElementById("branch"),
+		topicMeasure: document.getElementById("topic-measure"),
+		topicsSection: document.querySelector(".topics-section"),
+		topicsMessage: document.getElementById("topics-message"),
+		topicsChart: document.getElementById("topics-chart"),
+		topicsNotes: document.getElementById("topics-notes"),
+		topicsTable: document.getElementById("topics-table"),
+		topicsTableTitle: document.getElementById("topics-table-title"),
 	};
 
 	var state = {
 		term: TOP_TERM, // {ui, name}
 		result: null, // the last publication-types-per-year response
 		provisionalFrom: null,
+		topics: null, // the last co-topics response
 	};
 
 	var loadNumber = 0;
+	var topicsLoad = 0;
 
 	var picker = termPicker.create({
 		search: document.getElementById("term-search"),
@@ -84,8 +104,16 @@
 		elements.endYear.addEventListener("change", refresh);
 		elements.measure.addEventListener("change", redraw);
 		elements.includeOther.addEventListener("change", redraw);
+		elements.branch.addEventListener("change", refreshTopics);
+		elements.topicMeasure.addEventListener("change", function () {
+			writeAddress();
+			renderTopics();
+		});
 
-		util.onRedraw(render);
+		util.onRedraw(function () {
+			render();
+			renderTopics();
+		});
 		checkStores();
 		loadProvisional();
 		refresh();
@@ -109,6 +137,7 @@
 
 		state.provisionalFrom = body.provisional_from;
 		render();
+		renderTopics();
 	}
 
 	// ---- Loading ----
@@ -121,6 +150,8 @@
 			endYear: util.parseYear(elements.endYear.value),
 			measure: elements.measure.value === "share" ? "share" : "papers",
 			includeOther: elements.includeOther.checked,
+			branch: elements.branch.value === "E" ? "E" : "D",
+			topicMeasure: elements.topicMeasure.value === "papers" ? "papers" : "share",
 		};
 	}
 
@@ -135,6 +166,7 @@
 			return;
 		}
 
+		refreshTopics();
 		showMessage("Loading…");
 
 		try {
@@ -356,6 +388,163 @@
 		row.appendChild(cell);
 	}
 
+	// ---- Drugs and techniques ----
+
+	async function refreshTopics() {
+		writeAddress();
+
+		var chosen = options();
+		var number = ++topicsLoad;
+
+		if (chosen.startYear && chosen.endYear && chosen.startYear > chosen.endYear) {
+			return; // refresh() says so.
+		}
+
+		elements.topicsMessage.textContent = "Loading…";
+		elements.topicsMessage.classList.remove("error");
+
+		try {
+			var body = await api.coTopics(state.term.ui, {
+				branch: chosen.branch,
+				includeNarrower: chosen.includeNarrower,
+				majorOnly: chosen.majorOnly,
+				startYear: chosen.startYear,
+				endYear: chosen.endYear,
+				limit: TOPIC_LIMIT,
+			});
+		} catch (error) {
+			if (number === topicsLoad) {
+				state.topics = null;
+				renderTopics();
+				elements.topicsMessage.textContent = "Could not load the drugs and techniques: " + error.message;
+				elements.topicsMessage.classList.add("error");
+			}
+
+			return;
+		}
+
+		if (number !== topicsLoad) {
+			return;
+		}
+
+		state.topics = body;
+		renderTopics();
+	}
+
+	function renderTopics() {
+		var result = state.topics;
+
+		elements.topicsChart.innerHTML = "";
+		elements.topicsChart.style.height = "";
+		elements.topicsNotes.innerHTML = "";
+		elements.topicsTable.innerHTML = "";
+		elements.topicsSection.hidden = !result || !result.total;
+
+		if (!result || !result.total) {
+			return;
+		}
+
+		var chosen = options();
+		var share = chosen.topicMeasure === "share";
+		var name = result.term.name;
+		var kind = result.branch === "E" ? "techniques" : "drugs and chemicals";
+		var years = result.counts.map(function (item) { return item.year; });
+
+		if (!result.topics.length) {
+			elements.topicsMessage.textContent = "None of the " + name + " papers in this range are indexed with " + kind + ".";
+			return;
+		}
+
+		elements.topicsMessage.textContent =
+			util.formatPercent((100 * result.with_topic) / result.total) + " of " + name + " papers (" +
+			util.formatNumber(result.with_topic) + " of " + util.formatNumber(result.total) + ") are indexed with at least one of the " + kind +
+			" in MeSH. These are the " + result.topics.length + " on the most papers.";
+
+		function shareOf(item, index) {
+			var whole = result.counts[index].papers;
+			return whole >= MIN_SHARE_PAPERS ? (100 * item.papers) / whole : null;
+		}
+
+		var rows = result.topics.map(function (topic) {
+			return {
+				name: topic.name,
+				topic: topic,
+				values: topic.counts.map(function (item, index) {
+					return share ? shareOf(item, index) : item.papers;
+				}),
+			};
+		});
+
+		heatmapChart.draw(elements.topicsChart, years, rows, {
+			formatValue: share ? util.formatPercent : d3.format(",d"),
+			legendLabel: share ? "of the term's papers that year" : "papers that year",
+			provisionalFrom: state.provisionalFrom,
+			details: function (row, index) {
+				return [
+					{name: share ? "Papers" : "Share", value: share
+						? util.formatNumber(row.topic.counts[index].papers)
+						: (result.counts[index].papers ? util.formatPercent((100 * row.topic.counts[index].papers) / result.counts[index].papers) : "–")},
+					{name: name + " papers", value: util.formatNumber(result.counts[index].papers)},
+				];
+			},
+			label: (share ? "Share" : "Papers") + " of " + name + " papers indexed with each of the top " + kind + ", by year",
+		});
+
+		var notes = [
+			"A topic is a MeSH descriptor from the " + result.branch_name + " branch indexed on the same paper as " + name + ". Topics count as indexed, not rolled up: " +
+				(result.branch === "E" ? "Radiotherapy and Radiotherapy, Intensity-Modulated" : "Cisplatin and Platinum Compounds") +
+				" are separate rows, and a paper with several topics counts in each.",
+			share
+				? "Each cell is the share of that year's " + name + " papers indexed with the topic, so rows can be compared across years even as papers grow. Years with fewer than " + MIN_SHARE_PAPERS + " " + name + " papers are left blank, since one paper would swing them."
+				: "Each cell is papers that year. Counts grow with PubMed, so recent years are darker for most topics; switch Show to a share to compare years fairly.",
+			"Shading runs on a square-root scale, so a few dark cells do not wash out the rest.",
+		];
+
+		if (chosen.majorOnly) {
+			notes.push("Major topic only applies to " + name + ": a paper counts when the term is one of its main subjects, whatever the topic's place on the paper.");
+		}
+
+		if (chartParts.hasProvisional(years, state.provisionalFrom)) {
+			notes.push("From " + state.provisionalFrom + " on, the numbers are provisional (marked above the chart): many recent papers are not indexed yet.");
+		}
+
+		notes.forEach(function (text) {
+			var item = document.createElement("li");
+			item.textContent = text;
+			elements.topicsNotes.appendChild(item);
+		});
+
+		renderTopicsTable(result);
+	}
+
+	function renderTopicsTable(result) {
+		elements.topicsTableTitle.textContent = (result.branch === "E" ? "Techniques" : "Drugs and chemicals") + " studied with " +
+			result.term.name + ", " + result.start_year + " to " + result.end_year;
+
+		var table = document.createElement("table");
+		var head = table.createTHead().insertRow();
+
+		["Topic", "Papers", "Share of the Term"].forEach(function (text) {
+			addCell(head, "th", text);
+		});
+
+		var body = table.createTBody();
+
+		result.topics.forEach(function (topic) {
+			var row = body.insertRow();
+			addCell(row, "td", topic.name);
+			addCell(row, "td", util.formatNumber(topic.total));
+			addCell(row, "td", util.formatPercent((100 * topic.total) / result.total));
+		});
+
+		var total = table.createTFoot().insertRow();
+		addCell(total, "td", "All " + result.term.name);
+		addCell(total, "td", util.formatNumber(result.total));
+		addCell(total, "td", "100%");
+
+		elements.topicsTable.appendChild(table);
+	}
+
 	// ---- Address bar ----
 
 	function readAddress() {
@@ -368,6 +557,8 @@
 
 		elements.measure.value = params.get("measure") === "share" ? "share" : "papers";
 		elements.includeOther.checked = params.get("other") === "1";
+		elements.branch.value = params.get("branch") === "E" ? "E" : "D";
+		elements.topicMeasure.value = params.get("tmeasure") === "papers" ? "papers" : "share";
 		elements.includeNarrower.checked = params.get("narrower") !== "0";
 		elements.majorOnly.checked = params.get("major") === "1";
 		elements.startYear.value = params.get("from") || "";
@@ -386,6 +577,14 @@
 
 		if (chosen.includeOther) {
 			params.set("other", "1");
+		}
+
+		if (chosen.branch !== "D") {
+			params.set("branch", chosen.branch);
+		}
+
+		if (chosen.topicMeasure !== "share") {
+			params.set("tmeasure", chosen.topicMeasure);
 		}
 
 		if (!chosen.includeNarrower) {

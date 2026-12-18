@@ -16,6 +16,8 @@ from ..models import (
 	SubtermCountsResponse,
 	SubtermSeriesModel,
 	TermYearModel,
+	CoTopicsResponse,
+	TopicSeriesModel,
 	EvidenceGroupModel,
 	PeriodModel,
 	TermGrowthModel,
@@ -30,6 +32,7 @@ from ..models import (
 	YearTotalsModel,
 )
 from ..services import (
+	co_topics,
 	papers_per_year,
 	publication_types_per_year,
 	publications_per_year,
@@ -40,6 +43,7 @@ from ..services import (
 	yearly_totals,
 )
 from ..services.breakdown import DEFAULT_SUBTERMS, MAX_SUBTERMS
+from ..services.cotopics import BRANCHES, DEFAULT_TOPICS, MAX_TOPICS
 from ..services.landscape import DEFAULT_MIN_PAPERS
 from ..services.pubmed import MAX_TERMS, STORES
 from ..stores import Database
@@ -592,5 +596,112 @@ def term_growth_endpoint(
 				share_growth=round(item.share_growth, 6),
 			)
 			for item in result.terms
+		],
+	)
+
+
+@router.get(
+	"/co-topics",
+	response_model=CoTopicsResponse,
+	summary="Find the drugs or techniques studied with a term",
+	description=(
+		"Returns the MeSH descriptors from one branch, D (Chemicals and Drugs) "
+		"or E (Analytical, Diagnostic and Therapeutic Techniques, and "
+		"Equipment), indexed on the most of the term's papers, with papers per "
+		"year for each and for the term. A co-topic counts as indexed, on any "
+		"heading, without rolling up to broader descriptors. The term is "
+		"matched with narrower terms unless include_narrower is false, and "
+		"only as a major topic when major_only is true."
+	),
+	operation_id="get_pubmed_co_topics",
+	response_description="The co-topics on the most of the term's papers, per year.",
+	responses={
+		404: {
+			"description": "The term is not a MeSH descriptor.",
+			"content": {"application/json": {"example": {"detail": "Not a MeSH descriptor: D999999"}}},
+		},
+		422: {
+			"description": "A malformed UI, an unknown branch, start_year after end_year, or a limit out of range.",
+			"content": {"application/json": {"example": {"detail": "start_year (2020) is after end_year (2010)"}}},
+		},
+		**_UNAVAILABLE,
+	},
+)
+def co_topics_endpoint(
+	database: Annotated[Database, Depends(get_database)],
+	term: Annotated[
+		str,
+		Query(
+			description="MeSH descriptor UI of the term.",
+			examples=["D008175"],
+		),
+	],
+	branch: Annotated[
+		str,
+		Query(pattern="^[DE]$", description="D for chemicals and drugs, E for techniques and equipment."),
+	] = "D",
+	include_narrower: Annotated[
+		bool,
+		Query(description="Also count papers indexed with narrower terms."),
+	] = True,
+	major_only: Annotated[
+		bool,
+		Query(description="Match the term only when it is a major topic of the paper."),
+	] = False,
+	start_year: Annotated[
+		int | None,
+		Query(ge=1000, le=9999, description="First year to count."),
+	] = None,
+	end_year: Annotated[
+		int | None,
+		Query(ge=1000, le=9999, description="Last year to count."),
+	] = None,
+	limit: Annotated[
+		int,
+		Query(ge=1, le=MAX_TOPICS, description="Most co-topics to return."),
+	] = DEFAULT_TOPICS,
+) -> CoTopicsResponse:
+	if not term.startswith("D") or not term[1:].isdigit():
+		raise HTTPException(status_code=422, detail=f"Not a MeSH descriptor UI: {term!r}")
+
+	database.require(*STORES)
+
+	try:
+		result = co_topics(
+			database.cursor(),
+			term,
+			branch=branch,
+			include_narrower=include_narrower,
+			major_only=major_only,
+			start_year=start_year,
+			end_year=end_year,
+			limit=limit,
+		)
+	except NotFoundError as exc:
+		logger.warning("Unknown term: term=%s, error=%s", term, exc)
+		raise HTTPException(status_code=404, detail=str(exc)) from exc
+	except InvalidRequestError as exc:
+		logger.warning("Invalid request: term=%s, start_year=%s, end_year=%s, error=%s", term, start_year, end_year, exc)
+		raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+	return CoTopicsResponse(
+		term=NamedTermModel(ui=result.ui, name=result.name),
+		branch=result.branch,
+		branch_name=BRANCHES[result.branch],
+		start_year=result.start_year,
+		end_year=result.end_year,
+		include_narrower=result.include_narrower,
+		major_only=result.major_only,
+		total=result.total,
+		with_topic=result.with_topic,
+		counts=[TermYearModel(year=year, papers=papers) for year, papers in result.counts],
+		topics=[
+			TopicSeriesModel(
+				ui=topic.ui,
+				name=topic.name,
+				total=topic.total,
+				counts=[TermYearModel(year=year, papers=papers) for year, papers in topic.counts],
+			)
+			for topic in result.topics
 		],
 	)
