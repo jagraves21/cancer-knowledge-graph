@@ -326,15 +326,9 @@
 		var links = document.createElement("span");
 		links.className = "term-links";
 
-		nav.pages
-			.filter(function (page) { return page.id === "trends" || page.id === "breakdown" || page.id === "profile"; })
-			.forEach(function (page) {
-				var link = document.createElement("a");
-				link.href = page.href + "?term=" + encodeURIComponent(node.ui);
-				link.textContent = page.title;
-				link.title = page.description + ": " + node.name;
-				links.appendChild(link);
-			});
+		nav.termLinks(node, {pages: ["trends", "breakdown", "profile"]}).forEach(function (link) {
+			links.appendChild(link);
+		});
 
 		return links;
 	}

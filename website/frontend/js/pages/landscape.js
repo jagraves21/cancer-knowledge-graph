@@ -316,7 +316,7 @@
 			scatterChart.formatRatio(1 + term.share_growth) + " in share, " + scatterChart.formatRatio(1 + term.growth) + " in papers."
 		));
 
-		termLinks(term).forEach(function (link) {
+		nav.termLinks(term).forEach(function (link) {
 			elements.picked.appendChild(link);
 		});
 
@@ -329,19 +329,6 @@
 			elements.ranksSection.scrollIntoView({behavior: "smooth"});
 		});
 		elements.picked.appendChild(rank);
-	}
-
-	// Links to a term on the pages that show one term.
-	function termLinks(term) {
-		return nav.pages
-			.filter(function (page) { return page.id === "trends" || page.id === "breakdown" || page.id === "profile"; })
-			.map(function (page) {
-				var link = document.createElement("a");
-				link.href = page.href + "?term=" + encodeURIComponent(term.ui);
-				link.textContent = page.title;
-				link.title = page.description + ": " + term.name;
-				return link;
-			});
 	}
 
 	function renderGrowthNotes(body, chosen) {
@@ -394,7 +381,7 @@
 
 			var actions = document.createElement("td");
 			actions.className = "actions";
-			termLinks(term).forEach(function (link) { actions.appendChild(link); });
+			nav.termLinks(term).forEach(function (link) { actions.appendChild(link); });
 			row.appendChild(actions);
 		});
 
@@ -568,6 +555,7 @@
 
 		elements.mapBreadcrumb.innerHTML = "";
 		elements.mapBreadcrumb.appendChild(list);
+		elements.mapBreadcrumb.appendChild(nav.treeLink({at: state.mapPath}));
 	}
 
 	function renderMapLegend() {
@@ -609,7 +597,7 @@
 			scatterChart.formatRatio(1 + term.share_growth) + " in share, " + scatterChart.formatRatio(1 + term.growth) + " in papers."
 		));
 
-		termLinks(term).forEach(function (link) {
+		nav.termLinks(term, {at: picked ? picked.number : state.mapPath}).forEach(function (link) {
 			elements.mapPicked.appendChild(link);
 		});
 	}
@@ -694,6 +682,7 @@
 
 		elements.ranksBreadcrumb.innerHTML = "";
 		elements.ranksBreadcrumb.appendChild(list);
+		elements.ranksBreadcrumb.appendChild(nav.treeLink({ui: state.ranksTerm.ui}));
 	}
 
 	// Decades as {start, end, label}, oldest first, the newest MAX_DECADES with papers.
@@ -848,7 +837,7 @@
 
 			var actions = document.createElement("td");
 			actions.className = "actions";
-			termLinks(s).forEach(function (link) { actions.appendChild(link); });
+			nav.termLinks(s).forEach(function (link) { actions.appendChild(link); });
 			row.appendChild(actions);
 		});
 

@@ -204,6 +204,7 @@
 
 		elements.breadcrumb.innerHTML = "";
 		elements.breadcrumb.appendChild(list);
+		elements.breadcrumb.appendChild(nav.treeLink({ui: state.term.ui}));
 	}
 
 	// A button that breaks a term down.
@@ -593,10 +594,9 @@
 					actions.appendChild(termButton(series, "Break down"));
 				}
 
-				var trends = document.createElement("a");
-				trends.href = "./?term=" + encodeURIComponent(series.ui);
-				trends.textContent = "Trends";
-				actions.appendChild(trends);
+				nav.termLinks(series, {pages: ["trends", "tree"]}).forEach(function (link) {
+					actions.appendChild(link);
+				});
 			}
 
 			row.appendChild(actions);
