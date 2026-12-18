@@ -4,7 +4,7 @@ Generic utilities shared by CKG sources. Nothing in this package knows about a s
 
 | Subpackage | What it provides |
 |---|---|
-| `ckg_utils.http` | `HTTPTransport`: GET/POST, streaming and file downloads with rate limiting, retries with exponential backoff, and a `User-Agent` header. `HTTPError`, `TransportError`. |
+| `ckg_utils.http` | `HTTPTransport`: GET/POST (form or JSON bodies, and `post_json`), streaming and file downloads with rate limiting, retries with exponential backoff, and a `User-Agent` header. `HTTPError`, `TransportError`. |
 | `ckg_utils.xml` | Typed accessors for `xml.etree.ElementTree` elements: `get`/`find` (required/optional) for elements, strings, ints, floats, bools and attributes; `element_text`; `pretty_xml`. |
 | `ckg_utils.xml.view` | Lazy, read-only object views over XML elements: `XmlView`, `TextView`, `CollectionView`, and the `child` / `attribute` descriptors. Generated view classes (see `ckg_dtd.codegen`) build on these. |
 | `ckg_utils.io` | `open_input` / `read_input`: open a path, bytes or stream, detecting gzip from the content. |
