@@ -6,6 +6,10 @@ from .breakdown import (
 	SubtermSeriesModel,
 	TermYearModel,
 )
+from .cotopics import (
+	CoTopicsResponse,
+	TopicSeriesModel,
+)
 from .evidence import (
 	EvidenceGroupModel,
 	PublicationTypesPerYearResponse,
@@ -37,6 +41,8 @@ __all__ = [
 	"SubtermCountsResponse",
 	"SubtermSeriesModel",
 	"TermYearModel",
+	"CoTopicsResponse",
+	"TopicSeriesModel",
 	"EvidenceGroupModel",
 	"PeriodModel",
 	"TermGrowthModel",

@@ -513,6 +513,117 @@ paths:
             application/json:
               example:
                 detail: 'Store ''mesh'' is unavailable: No file at data/mesh/build2026/mesh.duckdb'
+  /api/v1/pubmed/co-topics:
+    get:
+      tags:
+      - PubMed
+      summary: Find the drugs or techniques studied with a term
+      description: Returns the MeSH descriptors from one branch, D (Chemicals and Drugs) or E (Analytical,
+        Diagnostic and Therapeutic Techniques, and Equipment), indexed on the most of the term's papers,
+        with papers per year for each and for the term. A co-topic counts as indexed, on any heading,
+        without rolling up to broader descriptors. The term is matched with narrower terms unless include_narrower
+        is false, and only as a major topic when major_only is true.
+      operationId: get_pubmed_co_topics
+      parameters:
+      - name: term
+        in: query
+        required: true
+        schema:
+          type: string
+          description: MeSH descriptor UI of the term.
+          examples:
+          - D008175
+          title: Term
+        description: MeSH descriptor UI of the term.
+      - name: branch
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: ^[DE]$
+          description: D for chemicals and drugs, E for techniques and equipment.
+          default: D
+          title: Branch
+        description: D for chemicals and drugs, E for techniques and equipment.
+      - name: include_narrower
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Also count papers indexed with narrower terms.
+          default: true
+          title: Include Narrower
+        description: Also count papers indexed with narrower terms.
+      - name: major_only
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Match the term only when it is a major topic of the paper.
+          default: false
+          title: Major Only
+        description: Match the term only when it is a major topic of the paper.
+      - name: start_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: First year to count.
+          title: Start Year
+        description: First year to count.
+      - name: end_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: Last year to count.
+          title: End Year
+        description: Last year to count.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 50
+          minimum: 1
+          description: Most co-topics to return.
+          default: 20
+          title: Limit
+        description: Most co-topics to return.
+      responses:
+        '200':
+          description: The co-topics on the most of the term's papers, per year.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoTopicsResponse'
+        '404':
+          description: The term is not a MeSH descriptor.
+          content:
+            application/json:
+              example:
+                detail: 'Not a MeSH descriptor: D999999'
+        '422':
+          description: A malformed UI, an unknown branch, start_year after end_year, or a limit out of
+            range.
+          content:
+            application/json:
+              example:
+                detail: start_year (2020) is after end_year (2010)
+        '503':
+          description: The pubmed or mesh store is not configured or could not be opened.
+          content:
+            application/json:
+              example:
+                detail: 'Store ''mesh'' is unavailable: No file at data/mesh/build2026/mesh.duckdb'
 components:
   schemas:
     BreakdownYearModel:
@@ -543,6 +654,91 @@ components:
       - papers
       - fractional
       title: BreakdownYearModel
+    CoTopicsResponse:
+      properties:
+        term:
+          $ref: '#/components/schemas/NamedTermModel'
+          description: The term counted.
+        branch:
+          type: string
+          title: Branch
+          description: D for chemicals and drugs, E for techniques and equipment.
+          examples:
+          - D
+        branch_name:
+          type: string
+          title: Branch Name
+          description: The MeSH name of the branch.
+          examples:
+          - Chemicals and Drugs
+        start_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Start Year
+          description: First year counted; null when the term has no papers.
+          examples:
+          - 1990
+        end_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: End Year
+          description: Last year counted; null when the term has no papers.
+          examples:
+          - 2026
+        include_narrower:
+          type: boolean
+          title: Include Narrower
+          description: Whether papers indexed with narrower terms were counted.
+          examples:
+          - true
+        major_only:
+          type: boolean
+          title: Major Only
+          description: Whether the term was matched only as a major topic.
+          examples:
+          - false
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          description: The term's papers over the whole year range.
+          examples:
+          - 52100
+        with_topic:
+          type: integer
+          minimum: 0.0
+          title: With Topic
+          description: Of those, the papers indexed with at least one descriptor from the branch.
+          examples:
+          - 30400
+        counts:
+          items:
+            $ref: '#/components/schemas/TermYearModel'
+          type: array
+          title: Counts
+          description: The term's papers per year, the base for shares.
+        topics:
+          items:
+            $ref: '#/components/schemas/TopicSeriesModel'
+          type: array
+          title: Topics
+          description: The co-topics on the most of the term's papers, most first, up to limit.
+      type: object
+      required:
+      - term
+      - branch
+      - branch_name
+      - start_year
+      - end_year
+      - include_narrower
+      - major_only
+      - total
+      - with_topic
+      - counts
+      - topics
+      title: CoTopicsResponse
     EvidenceGroupModel:
       properties:
         id:
@@ -1209,6 +1405,40 @@ components:
       - year
       - papers
       title: TermYearModel
+    TopicSeriesModel:
+      properties:
+        ui:
+          type: string
+          title: Ui
+          description: MeSH descriptor UI of the co-topic.
+          examples:
+          - D002945
+        name:
+          type: string
+          title: Name
+          description: MeSH preferred name of the co-topic.
+          examples:
+          - Cisplatin
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          description: The term's papers indexed with this co-topic, over the whole year range.
+          examples:
+          - 1820
+        counts:
+          items:
+            $ref: '#/components/schemas/TermYearModel'
+          type: array
+          title: Counts
+          description: One entry per year from start_year to end_year, zeros included.
+      type: object
+      required:
+      - ui
+      - name
+      - total
+      - counts
+      title: TopicSeriesModel
     ValidationError:
       properties:
         loc:

@@ -1,4 +1,5 @@
 from .breakdown import subterm_counts
+from .cotopics import co_topics
 from .evidence import publication_types_per_year
 from .landscape import term_growth, term_year_counts
 from .pubmed import (
@@ -11,6 +12,7 @@ from .status import get_status
 
 
 __all__ = [
+	"co_topics",
 	"get_status",
 	"papers_per_year",
 	"publication_types_per_year",
