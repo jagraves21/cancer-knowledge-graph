@@ -345,6 +345,95 @@ paths:
             application/json:
               example:
                 detail: 'Store ''mesh'' is unavailable: No file at data/mesh/build2026/mesh.duckdb'
+  /api/v1/pubmed/publication-types-per-year:
+    get:
+      tags:
+      - PubMed
+      summary: Count a term's papers per year by kind of research
+      description: 'Returns the term''s papers per year split into groups of MeSH publication types, in
+        priority order from the strongest evidence: meta-analyses and systematic reviews, phase IV, III,
+        II, and I trials, other randomized controlled trials, other clinical trials, reviews, case reports,
+        and other papers. A paper with several types counts once, in the first group it belongs to, so
+        the groups add up to the term''s papers.'
+      operationId: get_pubmed_publication_types_per_year
+      parameters:
+      - name: term
+        in: query
+        required: true
+        schema:
+          type: string
+          description: MeSH descriptor UI of the term to count.
+          examples:
+          - D009369
+          title: Term
+        description: MeSH descriptor UI of the term to count.
+      - name: include_narrower
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Also count papers indexed with narrower terms.
+          default: true
+          title: Include Narrower
+        description: Also count papers indexed with narrower terms.
+      - name: major_only
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Count papers only through headings that are major topics.
+          default: false
+          title: Major Only
+        description: Count papers only through headings that are major topics.
+      - name: start_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: First year to count.
+          title: Start Year
+        description: First year to count.
+      - name: end_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: Last year to count.
+          title: End Year
+        description: Last year to count.
+      responses:
+        '200':
+          description: The term's papers per year, by publication type group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicationTypesPerYearResponse'
+        '404':
+          description: The term is not a MeSH descriptor.
+          content:
+            application/json:
+              example:
+                detail: 'Not a MeSH descriptor: D999999'
+        '422':
+          description: A malformed UI or start_year after end_year.
+          content:
+            application/json:
+              example:
+                detail: start_year (2020) is after end_year (2010)
+        '503':
+          description: The pubmed or mesh store is not configured or could not be opened.
+          content:
+            application/json:
+              example:
+                detail: 'Store ''mesh'' is unavailable: No file at data/mesh/build2026/mesh.duckdb'
 components:
   schemas:
     BreakdownYearModel:
@@ -375,6 +464,50 @@ components:
       - papers
       - fractional
       title: BreakdownYearModel
+    EvidenceGroupModel:
+      properties:
+        id:
+          type: string
+          title: Id
+          description: 'Stable group id: meta-analyses, phase-4, phase-3, phase-2, phase-1, randomized,
+            other-trials, reviews, case-reports, or other.'
+          examples:
+          - phase-3
+        name:
+          type: string
+          title: Name
+          description: Display name of the group.
+          examples:
+          - Phase III trials
+        types:
+          items:
+            type: string
+          type: array
+          title: Types
+          description: The MeSH publication types in the group; empty for other papers.
+          examples:
+          - - Clinical Trial, Phase III
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          description: Papers in the group over the whole year range.
+          examples:
+          - 812
+        counts:
+          items:
+            $ref: '#/components/schemas/TermYearModel'
+          type: array
+          title: Counts
+          description: One entry per year from start_year to end_year, zeros included.
+      type: object
+      required:
+      - id
+      - name
+      - types
+      - total
+      - counts
+      title: EvidenceGroupModel
     GetStatusResponse:
       properties:
         stores:
@@ -483,6 +616,70 @@ components:
       - provisional_from
       - counts
       title: PapersPerYearResponse
+    PublicationTypesPerYearResponse:
+      properties:
+        term:
+          $ref: '#/components/schemas/NamedTermModel'
+          description: The term counted.
+        start_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Start Year
+          description: First year counted; null when the term has no papers.
+          examples:
+          - 1990
+        end_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: End Year
+          description: Last year counted; null when the term has no papers.
+          examples:
+          - 2026
+        include_narrower:
+          type: boolean
+          title: Include Narrower
+          description: Whether papers indexed with narrower terms were counted.
+          examples:
+          - true
+        major_only:
+          type: boolean
+          title: Major Only
+          description: Whether papers were counted only through major topics.
+          examples:
+          - false
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          description: The term's papers over the whole year range.
+          examples:
+          - 52100
+        counts:
+          items:
+            $ref: '#/components/schemas/TermYearModel'
+          type: array
+          title: Counts
+          description: The term's papers per year; the groups add up to these.
+        groups:
+          items:
+            $ref: '#/components/schemas/EvidenceGroupModel'
+          type: array
+          title: Groups
+          description: The groups in priority order, strongest evidence first, with other papers last.
+            Each paper counts once, in the first group it belongs to.
+      type: object
+      required:
+      - term
+      - start_year
+      - end_year
+      - include_narrower
+      - major_only
+      - total
+      - counts
+      - groups
+      title: PublicationTypesPerYearResponse
     PublicationsPerYearResponse:
       properties:
         start_year:

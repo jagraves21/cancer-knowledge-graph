@@ -6,6 +6,10 @@ from .breakdown import (
 	SubtermSeriesModel,
 	TermYearModel,
 )
+from .evidence import (
+	EvidenceGroupModel,
+	PublicationTypesPerYearResponse,
+)
 from .pubmed import (
 	PapersPerYearResponse,
 	PublicationsPerYearResponse,
@@ -28,6 +32,8 @@ __all__ = [
 	"SubtermCountsResponse",
 	"SubtermSeriesModel",
 	"TermYearModel",
+	"EvidenceGroupModel",
+	"PublicationTypesPerYearResponse",
 	"GetStatusResponse",
 	"PapersPerYearResponse",
 	"PublicationsPerYearResponse",
