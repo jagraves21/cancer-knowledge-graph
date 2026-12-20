@@ -4,22 +4,22 @@
 
 The project uses RePORTER for **a DuckDB file** of NIH's awards and the papers that list them. Its `project_publications` table joins to PubMed on `pmid`, which is how a paper's funding is found. The website does not read it yet, so this guide is only needed to work with the funding data.
 
-RePORTER needs nothing from the other guides, and nothing outside Python. See [`sources/reporter/README.md`](../../sources/reporter/README.md) for every option and every column.
+RePORTER needs nothing from the other guides, and nothing outside Python. See [`sources/reporter/README.md`](../../sources/reporter/README.md) for every option and every column, including how to take a sample of the projects.
 
 There are two ways through this guide:
 
-- **[A Quick Build](#a-quick-build)** takes under a minute and keeps no copy of NIH's files: 10% of the FY2024 awards, about 8,300 rows, and the whole FY2024 link table.
-- **[A 10% Sample](#a-10-sample)** downloads every ExPORTER project file and link table (about 1.3 GB), keeps 10% of the projects and every link (about 180 MB on disk), and adds the newest fiscal years from the API. It takes about 15 minutes.
+- **[A Quick Build](#a-quick-build)** takes under a minute and keeps no copy of NIH's files: every FY2024 award, about 83,000 rows, and the 2024 link table.
+- **[A Full Build](#a-full-build)** downloads every ExPORTER project file and link table (about 1.2 GB on disk, plus about 620 MB for the build), adds the newest fiscal years from the API, and builds all of it. It takes about 10 minutes.
 
 ## What You End Up With
 
 | Path | What It Holds | Used By |
 |---|---|---|
-| `data/reporter/raw-10/` | The 10% Sample of ExPORTER's Files and the API's Newest Years (10% only) | The build |
-| `data/reporter/build-10/` | Parquet Files and `build.json` | The DuckDB step |
-| `data/reporter/build-10/reporter.duckdb` | The `projects`, `project_publications`, and `database_info` Tables | Queries, and the webapp later |
+| `data/reporter/raw/` | A Copy of ExPORTER's Files and the API's Newest Years (full build only) | The build |
+| `data/reporter/build/` | Parquet Files and `build.json` | The DuckDB step |
+| `data/reporter/build/reporter.duckdb` | The `projects`, `project_publications`, and `database_info` Tables | Queries, and the webapp later |
 
-The quick build has the same files in `data/reporter/build-quick/` and has no `raw` directory. Folder names are up to you; these say the share of projects, and are the paths this guide uses. Every command runs from the repository root.
+The quick build has the same files in `data/reporter/build-quick/` and has no `raw` directory. Folder names are up to you; these are the paths this guide uses. Every command runs from the repository root.
 
 The build directory holds:
 
@@ -35,10 +35,10 @@ The build directory holds:
 
 ```bash
 uv run sources/reporter/scripts/build.py --in https://reporter.nih.gov/ \
-	--out data/reporter/build-quick --rate 0.1 --first-year 2024 --last-year 2024
+	--out data/reporter/build-quick --first-year 2024 --last-year 2024
 ```
 
-This downloads the FY2024 project file and the 2024 link table from NIH (about 70 MB) into a temporary directory inside `--out`, keeps 10% of the projects, builds, and deletes the downloads.
+This downloads the FY2024 project file and the 2024 link table from NIH (about 70 MB) into a temporary directory inside `--out`, builds, and deletes the downloads.
 
 ### 2. Build the DuckDB File
 
@@ -52,76 +52,64 @@ uv run libs/ckg_duckdb/scripts/load.py data/reporter/build-quick --out data/repo
 uv run python -c "
 import duckdb
 db = duckdb.connect('data/reporter/build-quick/reporter.duckdb', read_only=True)
-print(db.sql('SELECT projects, core_projects, min_fiscal_year, max_fiscal_year, publications, sample FROM database_info'))
+print(db.sql('SELECT projects, core_projects, min_fiscal_year, max_fiscal_year, publications FROM database_info'))
 print(db.sql(\"SELECT fiscal_year, round(sum(total_cost) / 1e9, 2) AS cancer_billions FROM projects WHERE list_contains(spending_categories, 'Cancer') GROUP BY ALL ORDER BY ALL\"))
 "
 ```
 
-The first table shows about 8,300 projects from FY2024 and the sample settings. The second shows about $0.6 billion of cancer research in the sample, close to a tenth of the roughly $7 billion NIH spends on cancer a year.
+The first table shows 83,314 projects from FY2024. The second shows about $7.0 billion of cancer research, NIH's yearly cancer spending.
 
-## A 10% Sample
+## A Full Build
 
-### 1. Download a 10% Sample
+### 1. Download ExPORTER's Files
 
 ```bash
-uv run sources/reporter/scripts/fetch.py --out data/reporter/raw-10 --rate 0.1
+uv run sources/reporter/scripts/fetch.py --out data/reporter/raw
 ```
 
-This downloads every project file (FY1985 onward), the corrected funding for FY1985 to FY1999, and every link table, and writes 10% of the projects and every link. It can be stopped and run again: it picks up where it stopped, and later runs fetch only the files NIH has added or rebuilt. A directory remembers its rate and salt, so a different `--rate` there is an error.
+This downloads every project file (FY1985 onward), the corrected funding for FY1985 to FY1999, and every link table, about 1.2 GB in all. It takes 2 to 4 minutes. It can be stopped and run again: it picks up where it stopped, and later runs fetch only the files NIH has added or rebuilt.
 
 ### 2. Add the Newest Fiscal Years
 
 ```bash
-uv run sources/reporter/scripts/fetch_recent.py --out data/reporter/raw-10 --rate 0.1
+uv run sources/reporter/scripts/fetch_recent.py --out data/reporter/raw
 ```
 
-This pulls every fiscal year after the newest ExPORTER project file, through the current one, from the RePORTER API, and writes each into the directory as one more project file. NIH asks for at most one request a second, so a full year takes about 5 minutes. Give it the directory's `--rate` and `--salt`. Run it again to refresh those years; once ExPORTER publishes a year, `fetch.py` fetches it and the build uses it instead of the API's copy. The API gives no paper links, so the newest years have projects but few papers.
+This pulls every fiscal year after the newest ExPORTER project file, through the current one, from the RePORTER API, and writes each into the directory as one more project file. NIH asks for at most one request a second, so a full year takes about 5 minutes. Run it again to refresh those years; once ExPORTER publishes a year, `fetch.py` fetches it and the build uses it instead of the API's copy. The API gives no paper links, so the newest years have projects but few papers.
 
-### 3. Serve the Sample as a Mirror
+### 3. Serve the Copy as a Mirror
 
-In its own terminal:
+This step is optional. In its own terminal:
 
 ```bash
-uv run sources/reporter/scripts/serve.py --root data/reporter/raw-10
+uv run sources/reporter/scripts/serve.py --root data/reporter/raw
 ```
 
-This serves the sample at `http://127.0.0.1:8002/`, with the same paths as RePORTER, until you press Ctrl+C. Anything that reads ExPORTER from a URL can then read the sample instead, for example `fetch.py --base-url` on another machine. This step is optional: the build can read `data/reporter/raw-10` directly, as the [Summary](#summary) does.
+This serves the copy at `http://127.0.0.1:8002/`, with the same paths as RePORTER, until you press Ctrl+C. Anything that reads ExPORTER from a URL can then read the copy instead, for example `fetch.py --base-url` on another machine. The build can read `data/reporter/raw` directly, as the next step does.
 
 ### 4. Build the Parquet Files
 
 ```bash
-uv run sources/reporter/scripts/build.py --in http://127.0.0.1:8002/ --out data/reporter/build-10
+uv run sources/reporter/scripts/build.py --in data/reporter/raw --out data/reporter/build
 ```
 
-The build reads every file again on each run; it takes under a minute. After fetching again, run it again.
+The build reads every file again on each run; it takes about a minute and a half. After fetching again, run it again.
 
 ### 5. Build the DuckDB File
 
 ```bash
-uv run libs/ckg_duckdb/scripts/load.py data/reporter/build-10 --out data/reporter/build-10/reporter.duckdb --overwrite
+uv run libs/ckg_duckdb/scripts/load.py data/reporter/build --out data/reporter/build/reporter.duckdb --overwrite
 ```
 
 ### 6. Check the Result
 
-Run the check from the quick build with `build-quick` changed to `build-10`. It shows fiscal years from 1985 through the current one, and about $0.6 billion of cancer research a year in recent years.
-
-## Sampling Again from a Sample
-
-Sampling keeps a project when a hash of its core project number, with the salt, falls below the rate, and the rate is always a share of all of NIH's projects. All the years of a project are kept or dropped together, and link tables are always kept whole. Samples with the same salt nest: taking `--rate 0.1` again from `raw-10` with the same salt keeps all of it. For 1% of the projects from the 10% sample, use the same salt with the smaller rate (exactly the 1% inside the 10%), or a different salt with the same rate (an independent 10% of the 10%), through the mirror:
-
-```bash
-uv run sources/reporter/scripts/build.py --in http://127.0.0.1:8002/ --out data/reporter/build-1 --rate 0.01
-uv run sources/reporter/scripts/build.py --in http://127.0.0.1:8002/ --out data/reporter/build-1b --rate 0.1 --salt b
-```
-
-`build.py` records the `--rate` and `--salt` it was given, not what share of NIH's projects a build holds. Name build folders with that in mind.
+Run the check from the quick build with `build-quick` changed to `build`. It shows about 3 million projects from FY1985 through the current fiscal year, and $6 billion to $7 billion of cancer research a year since FY2020.
 
 ## Troubleshooting
 
 - **`HTTP request failed`, timeouts, or `did not send a ZIP file`.** RePORTER is busy or down for maintenance. Run the same command again later; it resumes.
-- **A sample mismatch error.** The directory was made with another `--rate` or `--salt`. Use the same ones, or a new directory.
 - **`The API listed N projects but returned M` from `fetch_recent.py`.** NIH changed records while the year was being pulled. Run it again.
-- **`serve.py` says the address is in use.** Another mirror is already running on port 8002; stop it, or add `--port 8003` and use that port in the build's `--in`.
+- **`serve.py` says the address is in use.** Another mirror is already running on port 8002; stop it, or add `--port 8003`.
 - **The newest fiscal year has few papers.** The link tables cover papers through the end of the calendar year before each release, and the API's years have none. This is expected.
 
 See [Troubleshooting](../../sources/reporter/README.md#troubleshooting) in the source's README for the rest.
@@ -133,26 +121,26 @@ Every step above, in order, from the repository root. Each command can be run ag
 The quick build:
 
 ```bash
-uv run sources/reporter/scripts/build.py --in https://reporter.nih.gov/ --out data/reporter/build-quick --rate 0.1 --first-year 2024 --last-year 2024
+uv run sources/reporter/scripts/build.py --in https://reporter.nih.gov/ --out data/reporter/build-quick --first-year 2024 --last-year 2024
 uv run libs/ckg_duckdb/scripts/load.py data/reporter/build-quick --out data/reporter/build-quick/reporter.duckdb --overwrite
 ```
 
-The 10% sample, building from the download directly instead of through the mirror:
+The full build:
 
 ```bash
-uv run sources/reporter/scripts/fetch.py --out data/reporter/raw-10 --rate 0.1
-uv run sources/reporter/scripts/fetch_recent.py --out data/reporter/raw-10 --rate 0.1
-uv run sources/reporter/scripts/build.py --in data/reporter/raw-10 --out data/reporter/build-10
-uv run libs/ckg_duckdb/scripts/load.py data/reporter/build-10 --out data/reporter/build-10/reporter.duckdb --overwrite
+uv run sources/reporter/scripts/fetch.py --out data/reporter/raw
+uv run sources/reporter/scripts/fetch_recent.py --out data/reporter/raw
+uv run sources/reporter/scripts/build.py --in data/reporter/raw --out data/reporter/build
+uv run libs/ckg_duckdb/scripts/load.py data/reporter/build --out data/reporter/build/reporter.duckdb --overwrite
 ```
 
-The check (for the 10% sample, change `build-quick` to `build-10`):
+The check (for the full build, change `build-quick` to `build`):
 
 ```bash
 uv run python -c "
 import duckdb
 db = duckdb.connect('data/reporter/build-quick/reporter.duckdb', read_only=True)
-print(db.sql('SELECT projects, core_projects, min_fiscal_year, max_fiscal_year, publications, sample FROM database_info'))
+print(db.sql('SELECT projects, core_projects, min_fiscal_year, max_fiscal_year, publications FROM database_info'))
 print(db.sql(\"SELECT fiscal_year, round(sum(total_cost) / 1e9, 2) AS cancer_billions FROM projects WHERE list_contains(spending_categories, 'Cancer') GROUP BY ALL ORDER BY ALL\"))
 "
 ```
