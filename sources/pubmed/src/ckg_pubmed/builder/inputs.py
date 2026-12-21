@@ -95,15 +95,23 @@ def remote_inputs(client, *, limit=None):
 	E-utilities pulls only exist locally, so ``recent/`` is not read.
 	``limit`` keeps only the lowest-numbered ``limit`` files of each
 	directory, as ``fetch.py --limit`` does.
+
+	Only the bulk directories listed on the root page are read. A local
+	mirror that ``fetch.py`` is still filling may have no
+	``updatefiles/`` yet; its baseline is then read on its own.
 	"""
 	_check_limit(limit)
 
 	if not isinstance(client, BulkClient):
 		raise TypeError("client must be a BulkClient")
 
+	listed = {entry.name.rstrip("/") for entry in client.list_directory() if entry.name.endswith("/")}
 	inputs = []
 
 	for directory in DIRECTORIES:
+		if directory not in listed:
+			continue
+
 		files = client.list_files(directory)
 
 		for file in files if limit is None else files[:limit]:
