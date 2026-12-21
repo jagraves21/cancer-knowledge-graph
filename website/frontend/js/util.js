@@ -14,6 +14,19 @@ var util = (function () {
 		return (value === 0 ? "0" : d3.format(".3r")(value)) + "%";
 	}
 
+	// Dollars with three significant digits and B, M, or K: $1.23B, $456M, $12.3K.
+	function formatDollars(value) {
+		var sizes = [[1e9, "B"], [1e6, "M"], [1e3, "K"]];
+
+		for (var i = 0; i < sizes.length; i++) {
+			if (Math.abs(value) >= sizes[i][0]) {
+				return "$" + d3.format(".3~r")(value / sizes[i][0]) + sizes[i][1];
+			}
+		}
+
+		return "$" + d3.format(",d")(value);
+	}
+
 	// A four-digit year typed in a field, or null.
 	function parseYear(text) {
 		var year = parseInt(text, 10);
@@ -76,6 +89,7 @@ var util = (function () {
 	return {
 		checkStores: checkStores,
 		colorFor: colorFor,
+		formatDollars: formatDollars,
 		formatNumber: formatNumber,
 		formatPercent: formatPercent,
 		onRedraw: onRedraw,

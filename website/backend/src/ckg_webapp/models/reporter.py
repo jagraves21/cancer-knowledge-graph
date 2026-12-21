@@ -3,6 +3,8 @@ from pydantic import (
 	Field,
 )
 
+from .breakdown import NamedTermModel
+
 
 class YearDollarsModel(BaseModel):
 	fiscal_year: int = Field(
@@ -71,4 +73,60 @@ class DollarsPerYearResponse(BaseModel):
 		ge=0,
 		description="How many other institutes paid for awards in the range.",
 		examples=[52],
+	)
+
+
+class TermYearDollarsModel(YearDollarsModel):
+	projects: int = Field(
+		ge=0,
+		description="Projects whose dollars that year go in part to the term.",
+		examples=[2140],
+	)
+
+
+class TermDollarsResponse(BaseModel):
+	term: NamedTermModel = Field(
+		description="The term.",
+	)
+
+	start_year: int | None = Field(
+		description="First fiscal year; null when the term has no dollars.",
+		examples=[1985],
+	)
+
+	end_year: int | None = Field(
+		description="Last fiscal year; null when the term has no dollars.",
+		examples=[2026],
+	)
+
+	include_narrower: bool = Field(
+		description="Whether the term's dollars include those of its narrower terms.",
+		examples=[True],
+	)
+
+	major_only: bool = Field(
+		description="Whether a paper's cancer terms were only its major topics.",
+		examples=[False],
+	)
+
+	total: int = Field(
+		ge=0,
+		description="The term's dollars over the whole range.",
+		examples=[9120000000],
+	)
+
+	papers: int = Field(
+		ge=0,
+		description="The term's papers that at least one project lists, of any year.",
+		examples=[48200],
+	)
+
+	projects: int = Field(
+		ge=0,
+		description="Projects with dollars for the term in the range.",
+		examples=[9310],
+	)
+
+	dollars: list[TermYearDollarsModel] = Field(
+		description="The term's dollars per fiscal year, zeros included.",
 	)

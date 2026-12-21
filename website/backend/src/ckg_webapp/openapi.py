@@ -24,7 +24,9 @@ Counts come from the PubMed build the server was given.
 ## RePORTER
 
 Use `GET /api/v1/reporter/dollars-per-year` for the dollars NIH awarded
-each fiscal year, in all and by institute.
+each fiscal year, in all and by institute, and
+`GET /api/v1/reporter/term-dollars?term=D008175` for the dollars that
+go to a cancer term, traced through the papers projects list.
 """
 
 OPENAPI_TAGS = [

@@ -180,6 +180,36 @@ var api = (function () {
 		return get("/pubmed/funding", params);
 	}
 
+	// GET /api/v1/reporter/dollars-per-year: NIH's dollars per fiscal year, in all and by institute.
+	function dollarsPerYear(options) {
+		var params = new URLSearchParams();
+		options = options || {};
+
+		if (options.limit) {
+			params.set("limit", String(options.limit));
+		}
+
+		return get("/reporter/dollars-per-year", params);
+	}
+
+	// GET /api/v1/reporter/term-dollars: NIH's dollars for a term per fiscal year, through papers.
+	function termDollars(ui, options) {
+		var params = new URLSearchParams();
+		params.set("term", ui);
+		params.set("include_narrower", options.includeNarrower ? "true" : "false");
+		params.set("major_only", options.majorOnly ? "true" : "false");
+
+		if (options.startYear) {
+			params.set("start_year", String(options.startYear));
+		}
+
+		if (options.endYear) {
+			params.set("end_year", String(options.endYear));
+		}
+
+		return get("/reporter/term-dollars", params);
+	}
+
 	// GET /api/v1/pubmed/tree/children: what sits directly under a tree number.
 	function treeChildren(parent) {
 		var params = new URLSearchParams();
@@ -201,6 +231,8 @@ var api = (function () {
 		treeChildren: treeChildren,
 		treeLocations: treeLocations,
 		funding: funding,
+		dollarsPerYear: dollarsPerYear,
+		termDollars: termDollars,
 		coTopics: coTopics,
 		termGrowth: termGrowth,
 		publicationTypesPerYear: publicationTypesPerYear,
