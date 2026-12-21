@@ -858,11 +858,13 @@
 			yLabel: share ? "% of NIH dollars" : "NIH dollars per fiscal year",
 			formatAxis: share ? function (v) { return d3.format("~g")(v) + "%"; } : util.formatDollars,
 			formatValue: share ? util.formatPercent : util.formatDollars,
+			provisionalFrom: state.provisionalFrom,
 		});
 
 		var notes = [
 			"A project has no MeSH terms of its own, so its dollars are traced through its papers. Each fiscal year, a project's dollars are shared equally among the papers it lists, whatever their year, and each paper's share among its cancer terms. " + name + " gets the part that falls on it" + (chosen.includeNarrower ? " and its narrower terms." : ", not on its narrower terms."),
-			"Dollars reach a term only through papers, so a project that has not published yet adds nothing, and the newest fiscal years show less than they will.",
+			"Dollars reach a term only through papers, so a project that has not published yet adds nothing, and the newest fiscal years show less than they will." +
+				(state.provisionalFrom ? " From FY" + state.provisionalFrom + " on they are shaded, as the papers' provisional years are above." : ""),
 			"Dollars are NIH's alone, in the dollars of each year (not adjusted for inflation). Years are NIH fiscal years, October to September: FY2024 began in October 2023.",
 		];
 
