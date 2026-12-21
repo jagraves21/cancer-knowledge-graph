@@ -19,7 +19,7 @@ from ..models import (
 	YearDollarsModel,
 )
 from ..services import dollars_per_year, term_dollars
-from ..services.reporter import DEFAULT_INSTITUTES, MAX_INSTITUTES, STORES, TERM_STORES
+from ..services.reporter import DEFAULT_INSTITUTES, MAX_INSTITUTES, STORES, TERM_STORES, cancer_descriptors
 from ..stores import Database
 from .dependencies import get_database
 
@@ -168,14 +168,18 @@ def term_dollars_endpoint(
 
 	database.require(*TERM_STORES)
 
+	cursor = database.cursor()
+	cancer = database.memo(("cancer_descriptors",), lambda: cancer_descriptors(cursor))
+
 	try:
 		result = term_dollars(
-			database.cursor(),
+			cursor,
 			term,
 			include_narrower=include_narrower,
 			major_only=major_only,
 			start_year=start_year,
 			end_year=end_year,
+			cancer=cancer,
 		)
 	except NotFoundError as exc:
 		logger.warning("Unknown term: term=%s, error=%s", term, exc)

@@ -161,7 +161,33 @@ class TermDollars:
 	dollars: list[tuple[int, int, int]]  # fiscal year, dollars, projects
 
 
-def term_dollars(cursor, ui, *, include_narrower=True, major_only=False, start_year=None, end_year=None):
+def cancer_descriptors(cursor):
+	"""Every cancer descriptor's UI, sorted: at or below any tree number of a term under C04.
+
+	This is the same explosion a term's papers use, so Adenocarcinoma of
+	Lung, which sits only under Lung Neoplasms' place in C08, counts. It
+	depends only on the MeSH store, so callers keep it (``Database.memo``).
+	"""
+	rows = cursor.execute(
+		"""
+		WITH cancer_terms AS (
+			SELECT DISTINCT ui FROM mesh.tree_numbers
+			WHERE tree_number = $root OR starts_with(tree_number, $root || '.')
+		)
+		SELECT DISTINCT n.ui
+		FROM mesh.tree_numbers AS t
+		JOIN cancer_terms USING (ui)
+		JOIN mesh.tree_numbers AS n
+			ON n.tree_number = t.tree_number OR starts_with(n.tree_number, t.tree_number || '.')
+		ORDER BY n.ui
+		""",
+		{"root": CANCER_TREE},
+	).fetchall()
+
+	return [ui for (ui,) in rows]
+
+
+def term_dollars(cursor, ui, *, include_narrower=True, major_only=False, start_year=None, end_year=None, cancer=None):
 	"""NIH's dollars for a cancer term per fiscal year, traced through the papers projects list.
 
 	Dollars are rounded to whole dollars per year after sharing. Every
@@ -169,7 +195,8 @@ def term_dollars(cursor, ui, *, include_narrower=True, major_only=False, start_y
 	included; without them the range is the first to the last year the
 	term has dollars. With ``major_only``, a paper's cancer terms are only
 	its major topics, for the term and for the split alike. A term outside
-	the cancer tree gets no dollars.
+	the cancer tree gets no dollars. ``cancer`` is ``cancer_descriptors``,
+	worked out here when not given.
 
 	Raises:
 		InvalidRequestError: ``start_year`` is after ``end_year``.
@@ -185,22 +212,15 @@ def term_dollars(cursor, ui, *, include_narrower=True, major_only=False, start_y
 
 	params = {"uis": [ui], "root": CANCER_TREE, "major_only": major_only, "start": start_year, "end": end_year}
 
+	if cancer is None:
+		cancer = cancer_descriptors(cursor)
+
 	# Each paper's weight: the part of its cancer terms that falls on the term.
 	cursor.execute(
 		f"""
 		CREATE OR REPLACE TEMP TABLE term_weights AS
 		WITH expanded AS ({narrower_terms_sql(include_narrower)}),
-		cancer_terms AS (
-			SELECT DISTINCT ui FROM mesh.tree_numbers
-			WHERE tree_number = $root OR starts_with(tree_number, $root || '.')
-		),
-		cancer_descriptors AS (
-			SELECT DISTINCT n.ui
-			FROM mesh.tree_numbers AS t
-			JOIN cancer_terms USING (ui)
-			JOIN mesh.tree_numbers AS n
-				ON n.tree_number = t.tree_number OR starts_with(n.tree_number, t.tree_number || '.')
-		),
+		cancer_descriptors AS (SELECT unnest($cancer) AS ui),
 		term_headings AS (
 			SELECT DISTINCT e.narrower AS ui
 			FROM expanded AS e
@@ -220,7 +240,7 @@ def term_dollars(cursor, ui, *, include_narrower=True, major_only=False, start_y
 		WHERE NOT $major_only OR a.major
 		GROUP BY h.pmid, h.hits
 		""",
-		{"uis": [ui], "root": CANCER_TREE, "major_only": major_only},
+		{"uis": [ui], "cancer": cancer, "major_only": major_only},
 	)
 
 	try:
