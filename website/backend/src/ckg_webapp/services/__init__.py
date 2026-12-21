@@ -9,12 +9,14 @@ from .pubmed import (
 	search_terms,
 	yearly_totals,
 )
+from .reporter import dollars_per_year
 from .tree import tree_children, tree_locations
 from .status import get_status
 
 
 __all__ = [
 	"co_topics",
+	"dollars_per_year",
 	"funding",
 	"get_status",
 	"papers_per_year",

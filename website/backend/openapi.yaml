@@ -24,6 +24,11 @@ info:
     for papers per year for each term.
 
     Counts come from the PubMed build the server was given.
+
+    ## RePORTER
+
+    Use `GET /api/v1/reporter/dollars-per-year` for the dollars NIH awarded
+    each fiscal year, in all and by institute.
   version: 0.1.0
 paths:
   /api/v1/status:
@@ -824,6 +829,70 @@ paths:
             application/json:
               example:
                 detail: 'Store ''mesh'' is unavailable: No file at data/mesh/build2026/mesh.duckdb'
+  /api/v1/reporter/dollars-per-year:
+    get:
+      tags:
+      - RePORTER
+      summary: Sum NIH's dollars per fiscal year, and by institute
+      description: Returns the dollars NIH awarded each fiscal year, and the number of awards, with the
+        institutes and centers that paid the most and their dollars per year. The parts of center grants
+        are not counted on their own, since their parent's dollars include them.
+      operationId: get_reporter_dollars_per_year
+      parameters:
+      - name: start_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: First fiscal year to sum.
+          title: Start Year
+        description: First fiscal year to sum.
+      - name: end_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: Last fiscal year to sum.
+          title: End Year
+        description: Last fiscal year to sum.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 30
+          minimum: 1
+          description: Most institutes to return.
+          default: 8
+          title: Limit
+        description: Most institutes to return.
+      responses:
+        '200':
+          description: NIH's dollars per fiscal year, in all and by institute.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DollarsPerYearResponse'
+        '422':
+          description: start_year after end_year, or a limit out of range.
+          content:
+            application/json:
+              example:
+                detail: start_year (2020) is after end_year (2010)
+        '503':
+          description: The reporter store is not configured or could not be opened.
+          content:
+            application/json:
+              example:
+                detail: 'Store ''reporter'' is unavailable: No file at data/reporter/build/reporter.duckdb'
 components:
   schemas:
     BreakdownYearModel:
@@ -939,6 +1008,60 @@ components:
       - counts
       - topics
       title: CoTopicsResponse
+    DollarsPerYearResponse:
+      properties:
+        start_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Start Year
+          description: First fiscal year; null when the store has no awards.
+          examples:
+          - 1985
+        end_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: End Year
+          description: Last fiscal year; null when the store has no awards.
+          examples:
+          - 2026
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          description: Dollars over the whole range.
+          examples:
+          - 1100000000000
+        dollars:
+          items:
+            $ref: '#/components/schemas/YearAwardsModel'
+          type: array
+          title: Dollars
+          description: Dollars and awards per fiscal year, zeros included.
+        institutes:
+          items:
+            $ref: '#/components/schemas/InstituteSeriesModel'
+          type: array
+          title: Institutes
+          description: The institutes that paid the most, most first, up to limit. An award several institutes
+            pay for counts its share for each.
+        other_institutes:
+          type: integer
+          minimum: 0.0
+          title: Other Institutes
+          description: How many other institutes paid for awards in the range.
+          examples:
+          - 52
+      type: object
+      required:
+      - start_year
+      - end_year
+      - total
+      - dollars
+      - institutes
+      - other_institutes
+      title: DollarsPerYearResponse
     EvidenceGroupModel:
       properties:
         id:
@@ -1146,6 +1269,33 @@ components:
           title: Detail
       type: object
       title: HTTPValidationError
+    InstituteSeriesModel:
+      properties:
+        name:
+          type: string
+          title: Name
+          description: The institute or center, by acronym.
+          examples:
+          - NCI
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          description: Its dollars over the whole range.
+          examples:
+          - 7224000000
+        dollars:
+          items:
+            $ref: '#/components/schemas/YearDollarsModel'
+          type: array
+          title: Dollars
+          description: One entry per fiscal year from start_year to end_year, zeros included.
+      type: object
+      required:
+      - name
+      - total
+      - dollars
+      title: InstituteSeriesModel
     LocationModel:
       properties:
         tree_number:
@@ -1965,6 +2115,34 @@ components:
       - msg
       - type
       title: ValidationError
+    YearAwardsModel:
+      properties:
+        fiscal_year:
+          type: integer
+          title: Fiscal Year
+          description: 'NIH fiscal year, October to September: FY2024 began in October 2023.'
+          examples:
+          - 2024
+        dollars:
+          type: integer
+          minimum: 0.0
+          title: Dollars
+          description: Dollars awarded that fiscal year.
+          examples:
+          - 47081000000
+        awards:
+          type: integer
+          minimum: 0.0
+          title: Awards
+          description: Awards that fiscal year, not counting the parts of center grants.
+          examples:
+          - 73120
+      type: object
+      required:
+      - fiscal_year
+      - dollars
+      - awards
+      title: YearAwardsModel
     YearCountModel:
       properties:
         year:
@@ -1985,6 +2163,26 @@ components:
       - year
       - papers
       title: YearCountModel
+    YearDollarsModel:
+      properties:
+        fiscal_year:
+          type: integer
+          title: Fiscal Year
+          description: 'NIH fiscal year, October to September: FY2024 began in October 2023.'
+          examples:
+          - 2024
+        dollars:
+          type: integer
+          minimum: 0.0
+          title: Dollars
+          description: Dollars awarded that fiscal year.
+          examples:
+          - 47081000000
+      type: object
+      required:
+      - fiscal_year
+      - dollars
+      title: YearDollarsModel
     YearTotalsModel:
       properties:
         year:
@@ -2028,3 +2226,5 @@ tags:
   description: Which data stores are up.
 - name: PubMed
   description: Find cancer terms and count papers per year.
+- name: RePORTER
+  description: NIH's awards and the dollars behind them.

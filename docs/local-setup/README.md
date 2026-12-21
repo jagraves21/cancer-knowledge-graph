@@ -42,7 +42,7 @@ flowchart LR
 
 ## Other Sources
 
-These guides build sources the website does not read yet. Each needs nothing from the steps above, and nothing outside Python.
+These guides build sources the website can do without for now. Each needs nothing from the steps above, and nothing outside Python. The API reads RePORTER for NIH's dollars, but no page shows them yet.
 
 | Guide | What It Does | What It Makes |
 |---|---|---|

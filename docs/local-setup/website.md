@@ -2,7 +2,7 @@
 
 The website has two parts, both in [`website/`](../../website/):
 
-- **The API** ([`website/backend/`](../../website/backend/)) is a [FastAPI](https://fastapi.tiangolo.com/) app run by [Uvicorn](https://www.uvicorn.org/). It reads the MeSH and PubMed DuckDB files and answers under `/api/v1`, for example `/api/v1/pubmed/publications-per-year?term=D008175` for papers per year about Lung Neoplasms.
+- **The API** ([`website/backend/`](../../website/backend/)) is a [FastAPI](https://fastapi.tiangolo.com/) app run by [Uvicorn](https://www.uvicorn.org/). It reads the MeSH, PubMed, and RePORTER DuckDB files and answers under `/api/v1`, for example `/api/v1/pubmed/publications-per-year?term=D008175` for papers per year about Lung Neoplasms.
 - **The frontend** ([`website/frontend/`](../../website/frontend/)) is plain HTML, CSS, and JavaScript with no build step. The browser loads it and gets all its data from the API.
 
 Each part has a config file. The API's says where the databases are, and the frontend's says where the API is. This guide shows two ways to run them:
@@ -20,17 +20,20 @@ Do these guides first. The website reads the DuckDB file each one makes:
 |---|---|---|
 | [Setting Up MeSH](mesh.md) | `data/mesh/build2026/mesh.duckdb` | Term names and the MeSH tree |
 | [Setting Up PubMed](pubmed.md) | `data/pubmed/build2026-quick/pubmed.duckdb` or `data/pubmed/build2026-10/pubmed.duckdb` | Papers, their years, and their MeSH terms |
+| [Setting Up RePORTER](reporter.md) | `data/reporter/build-quick/reporter.duckdb` or `data/reporter/build/reporter.duckdb` | NIH's awards and their dollars |
+
+RePORTER is optional for now: no page uses it yet, and without it only the API's `/api/v1/reporter` routes answer `503`.
 
 The website does not use Fuseki yet, so it does not need to be running.
 
 ## Configuring the API
 
-The API's config file says where each database is. [`website/backend/examples/`](../../website/backend/examples/) has one for each PubMed build in [Setting Up PubMed](pubmed.md), so there is nothing to edit:
+The API's config file says where each database is. [`website/backend/examples/`](../../website/backend/examples/) has one for each PubMed build in [Setting Up PubMed](pubmed.md), each paired with a RePORTER build, so there is nothing to edit:
 
-| Config | PubMed | MeSH |
-|---|---|---|
-| `build2026-quick.toml` | `data/pubmed/build2026-quick/pubmed.duckdb` | `data/mesh/build2026/mesh.duckdb` |
-| `build2026-10.toml` | `data/pubmed/build2026-10/pubmed.duckdb` | `data/mesh/build2026/mesh.duckdb` |
+| Config | PubMed | MeSH | RePORTER |
+|---|---|---|---|
+| `build2026-quick.toml` | `data/pubmed/build2026-quick/pubmed.duckdb` | `data/mesh/build2026/mesh.duckdb` | `data/reporter/build-quick/reporter.duckdb` |
+| `build2026-10.toml` | `data/pubmed/build2026-10/pubmed.duckdb` | `data/mesh/build2026/mesh.duckdb` | `data/reporter/build/reporter.duckdb` |
 
 The commands below use `build2026-quick.toml`. If you built the 10% sample, use `build2026-10.toml` instead. Paths in them are relative to the directory the server starts in, which is the repository root here.
 

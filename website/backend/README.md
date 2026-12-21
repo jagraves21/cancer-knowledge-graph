@@ -9,6 +9,7 @@ flowchart LR
     C --> D["stores.Database"]
     D --> E["pubmed.duckdb"]
     D --> F["mesh.duckdb"]
+    D --> G["reporter.duckdb"]
 ```
 
 ## Running it
@@ -42,7 +43,7 @@ path = "data/pubmed/build2026-quick/pubmed.duckdb"
 
 - **`kind`** is `duckdb` for now. A SPARQL store such as Fuseki will be another kind with an `endpoint` instead of a `path`.
 - **`path`** is relative to the directory the server is started from.
-- **The name** is how services refer to the store. DuckDB stores are attached read-only to one connection under their names, so a query can join them: `pubmed.article_mesh` to `mesh.tree_numbers`.
+- **The name** is how services refer to the store. DuckDB stores are attached read-only to one connection under their names, so a query can join them: `pubmed.article_mesh` to `mesh.tree_numbers`, or `reporter.project_publications` to `pubmed.articles` on `pmid`.
 - **A missing or unreadable store** does not stop the server. It shows as unavailable in `/api/v1/status`, the server logs why, and routes that need it answer `503` with the reason.
 
 ## API
@@ -397,12 +398,39 @@ curl 'http://127.0.0.1:8080/api/v1/pubmed/tree/locations?term=D008175'
 
 - **Every branch**, not only C04, in tree number order. A term with no tree numbers has an empty `locations`. `404` when `term` is not a descriptor.
 
+### `GET /api/v1/reporter/dollars-per-year`
+
+NIH's dollars and awards per fiscal year, and the institutes that paid the most, from the RePORTER store. The denominators for a term's share of NIH's money, as `papers-per-year` is for papers.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `start_year`, `end_year` | first and last fiscal year in the database | Fiscal years to sum. |
+| `limit` | `8` | Most institutes to return, 1 to 30. |
+
+```bash
+curl 'http://127.0.0.1:8080/api/v1/reporter/dollars-per-year?start_year=2020&end_year=2021&limit=1'
+```
+
+```json
+{
+  "start_year": 2020, "end_year": 2021, "total": 2100,
+  "dollars": [{"fiscal_year": 2020, "dollars": 1600, "awards": 2}, {"fiscal_year": 2021, "dollars": 500, "awards": 1}],
+  "institutes": [{"name": "NCI", "total": 1200,
+                  "dollars": [{"fiscal_year": 2020, "dollars": 1200}, {"fiscal_year": 2021, "dollars": 0}]}],
+  "other_institutes": 2
+}
+```
+
+- **Fiscal years** run from October to September: FY2024 began in October 2023.
+- **Each dollar counts once.** The parts of a center grant (rows with a `subproject_id`) are left out, since their parent's `total_cost` and `funding_ics` already include them. `dollars` sums `total_cost`, and `awards` counts the awards left.
+- **Institutes** are by acronym, such as `NCI`, as the RePORTER build names them. An award several institutes pay for counts each one's share for it, so the institutes add up to the year's dollars, give or take a few awards NIH lists without their shares.
+
 ### Errors
 
 | Status | When |
 | --- | --- |
 | `404` | A `term` is not a MeSH descriptor. |
-| `422` | The request is invalid: no `term`, more than 10, a value that is not a descriptor UI (`D` and digits), `start_year` after `end_year`, or a `limit` out of range. |
+| `422` | The request is invalid: no `term` where one is needed, more than 10, a value that is not a descriptor UI (`D` and digits), `start_year` after `end_year`, or a `limit` out of range. |
 | `503` | A store the route needs is not configured or could not be opened. |
 
 ## OpenAPI
