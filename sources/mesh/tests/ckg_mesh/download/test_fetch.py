@@ -45,6 +45,26 @@ def test_url_paths_match_nlm():
 	assert client.descriptor_url(2027) == (
 		"https://nlmpubs.nlm.nih.gov/projects/mesh/MESH_FILES/xmlmesh/desc2027.gz"
 	)
+	assert client.archive_url(2026) == "https://nlmpubs.nlm.nih.gov/projects/mesh/2026/xmlmesh/desc2026.gz"
+
+
+def test_fetches_a_past_year_from_its_own_folder(tmp_path):
+	# /projects/mesh/ as NLM lays it out once 2027 is current: MESH_FILES
+	# has only 2027, and 2026's files are in a folder named for the year.
+	mesh = tmp_path / "mesh"
+	current = mesh / "MESH_FILES" / "xmlmesh"
+	past = mesh / "2026" / "xmlmesh"
+	current.mkdir(parents=True)
+	past.mkdir(parents=True)
+	(current / "desc2027.gz").write_bytes(gzip.compress(SAMPLE.read_bytes()))
+	(past / "desc2026.gz").write_bytes(gzip.compress(SAMPLE.read_bytes()))
+
+	with MirrorServer(mesh, prefix="/projects/mesh/") as server:
+		client = MeshClient(server.url + "MESH_FILES/", HTTPTransport(min_request_interval=0, max_retries=0))
+		year, path = fetch_descriptors(client, tmp_path / "out", year=2026)
+
+	assert (year, path) == (2026, tmp_path / "out" / "xmlmesh" / "desc2026.gz")
+	assert path.read_bytes() == (past / "desc2026.gz").read_bytes()
 
 
 def test_fetches_the_newest_year(client, site, tmp_path):

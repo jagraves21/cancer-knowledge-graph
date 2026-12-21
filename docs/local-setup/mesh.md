@@ -31,7 +31,7 @@ uv run sources/mesh/scripts/fetch.py --out data/mesh/raw --year 2026
 This writes `data/mesh/raw/xmlmesh/desc2026.gz`. Running it again does nothing if the file is already there; add `--overwrite` to fetch NLM's latest refresh of it.
 
 - **Which year.** Choose the MeSH year that matches the PubMed records you will build, so the descriptor UIs in the papers are in your tree. The current PubMed baseline is 2026 (files `pubmed26n…`), indexed with MeSH 2026. When NLM publishes the 2027 baseline (`pubmed27n…`), move both to 2027 together. Without `--year`, `fetch.py` gets the newest year NLM lists, which from about November is next year's, so always give `--year`.
-- **File size.** `desc2026.gz` is about 17 MB. NLM sometimes lists a year's `.gz` before serving it, as with 2027 in December 2026; `fetch.py` then downloads the plain `.xml` (about 315 MB) and gzips it on the way to disk, so the local file is `desc{year}.gz` either way.
+- **File size.** `desc2026.gz` is about 17 MB. NLM sometimes lists a year's `.gz` before serving it, as with 2027 in December 2026; `fetch.py` then downloads the plain `.xml` (about 315 MB) and gzips it on the way to disk, so the local file is `desc{year}.gz` either way. Once a year is no longer current, as 2026 was not by December 2026, NLM moves its files to a folder named for the year, and `fetch.py` gets them from there.
 - **Offline.** `uv run sources/mesh/scripts/serve.py --root data/mesh/raw` serves a downloaded copy at NLM's URL paths, and `fetch.py --base-url` can copy from it, for example onto another machine.
 
 If you use another year, replace `2026` in every path in this guide and in `website/backend/webapp.toml`.
