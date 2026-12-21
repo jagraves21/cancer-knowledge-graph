@@ -11,12 +11,34 @@ from contextlib import contextmanager
 from ckg_utils.http import HTTPTransport
 from ckg_utils.parquet import ParquetWriter
 from ckg_utils.rdf import NTriplesWriter
+from ckg_utils.xml.view import XmlViewError
 
 from ..models import PubmedArticle
-from ..parse import iter_records
+from ..parse import PubMedParseError, iter_records
 from ..sample import keep_pmid
 from .rows import DELETED_COLUMNS, PART_COLUMNS, article_row
 from .triples import article_triples
+
+
+class RecordError(PubMedParseError):
+	"""Raised when a record in an input does not match the PubMed DTD.
+
+	The message names the input file, the record's PMID and position,
+	and what the record is missing.
+	"""
+
+
+@contextmanager
+def _record_context(item, position, record):
+	"""Turn an ``XmlViewError`` from reading ``record`` into a ``RecordError`` that says where it is."""
+	try:
+		yield
+	except XmlViewError as error:
+		pmid = record.element.findtext("MedlineCitation/PMID") or "unknown"
+
+		raise RecordError(
+			f"{item.name}: PMID {pmid} (record {position}) does not match the PubMed DTD: {error}"
+		) from error
 
 
 @contextmanager
@@ -52,7 +74,8 @@ def write_parts(item, articles_path, deleted_path, rate=None, salt=""):
 	):
 		for position, record in enumerate(iter_records(source)):
 			if isinstance(record, PubmedArticle):
-				row = article_row(record)
+				with _record_context(item, position, record):
+					row = article_row(record)
 
 				if rate is not None and not keep_pmid(row["pmid"], rate, salt):
 					continue
@@ -79,7 +102,8 @@ def write_rdf(item, positions, path):
 	with NTriplesWriter(path) as writer, open_source(item) as source:
 		for position, record in enumerate(iter_records(source)):
 			if position in positions:
-				writer.write_all(article_triples(record))
+				with _record_context(item, position, record):
+					writer.write_all(article_triples(record))
 				remaining -= 1
 
 				if remaining == 0:
