@@ -46,4 +46,4 @@ These guides build sources the website does not read yet. Each needs nothing fro
 
 | Guide | What It Does | What It Makes |
 |---|---|---|
-| [Setting Up RePORTER](reporter.md) | Builds NIH's funded projects and the papers that list them. Has a quick build of under a minute and a 10% sample that takes about 15 minutes. | `data/reporter/build-quick/` or `data/reporter/build-10/`, each with `reporter.duckdb` |
+| [Setting Up RePORTER](reporter.md) | Builds NIH's funded projects and the papers that list them. Has a quick build of under a minute and a full build that takes about 10 minutes. | `data/reporter/build-quick/` or `data/reporter/build/`, each with `reporter.duckdb` |
