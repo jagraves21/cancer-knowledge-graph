@@ -33,6 +33,7 @@ from pathlib import Path
 from ckg_utils.io import write_text_atomic
 
 from ..download.manifest import MANIFEST_NAME, Manifest
+from .institutes import INSTITUTE_NAMES
 
 
 STATE_NAME = "build.json"
@@ -359,9 +360,19 @@ def _list(column, separator):
 
 def _funding_ics(column):
 	# "NCI:166666\NIAAA:99000\" or "GM:320000\NR:321638": institute and amount.
-	return (
+	# Each institute gets today's acronym (INSTITUTE_NAMES), and an institute
+	# named twice in one award, such as "CA" and "NCI", is listed once, where
+	# it first appears, with its amounts added up.
+	names = "MAP {" + ", ".join(f"'{_sql_text(old)}': '{_sql_text(new)}'" for old, new in sorted(INSTITUTE_NAMES.items())) + "}"
+	items = (
 		f"list_transform(list_filter(string_split(coalesce({column}, ''), '\\'), lambda item: trim(item) <> ''), "
-		f"lambda item: {{'ic': trim(split_part(item, ':', 1)), 'amount': TRY_CAST(round(TRY_CAST(trim(split_part(item, ':', 2)) AS DOUBLE)) AS BIGINT)}})"
+		f"lambda item: {{'ic': coalesce({names}[trim(split_part(item, ':', 1))], trim(split_part(item, ':', 1))), "
+		f"'amount': TRY_CAST(round(TRY_CAST(trim(split_part(item, ':', 2)) AS DOUBLE)) AS BIGINT)}})"
+	)
+
+	return (
+		f"list_transform(list_filter({items}, lambda first, i: list_position(list_transform({items}, lambda x: x.ic), first.ic) = i), "
+		f"lambda first: {{'ic': first.ic, 'amount': list_sum(list_transform(list_filter({items}, lambda x: x.ic = first.ic), lambda x: x.amount))::BIGINT}})"
 	)
 
 

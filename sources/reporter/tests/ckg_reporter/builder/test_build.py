@@ -23,6 +23,7 @@ NEW_HEADER = '"APPLICATION_ID","ACTIVITY","ADMINISTERING_IC","ARRA_FUNDED","AWAR
 NEW_ROWS = (
 	'"201","R01","CA","N","2024-06-03","R01CA000001","PAR-24-001","5R01CA000001-35","CA:300\\","Research Projects","2024","Cancer;Lung;","9999","UNIV A","444;111 (contact)","ROE, R;SMITH, JOHN (contact)","Line one\r\nline two","200","100","300",\r\n'
 	'"202","U01","CA","N",,"U01CA000003",,"5U01CA000003-02",,"Research Projects","2024",,,"UNIV C","555","LONE, PI","Sub",,,,"50"\r\n'
+	'"203","R01","CA","N",,"R01CA000004",,"5R01CA000004-02","DCT:40\\NCCAM:10\\CA:60\\XYZ:5\\","Research Projects","2024",,,"UNIV D","666","SOLO, PI","Names",,,"115",\r\n'
 )
 
 FUNDING = "APPLICATION_ID,FULL_PROJECT_NUM,FUNDING_ICS,FY,ORG_DUNS,SUBPROJECT_ID,TOTAL_COST,TOTAL_COST_SUB_PROJECT\r\n101,1R01CA000001-01,NCI:1200\\,1990,123456789,,1200,\r\n"
@@ -56,7 +57,7 @@ def test_projects(source, tmp_path):
 	result = build(source, tmp_path / "out")
 	projects = {row["application_id"]: row for row in rows(tmp_path / "out" / PROJECTS_NAME, "application_id")}
 
-	assert (result.projects, result.min_fiscal_year, result.max_fiscal_year) == (4, 1990, 2024)
+	assert (result.projects, result.min_fiscal_year, result.max_fiscal_year) == (5, 1990, 2024)
 	assert list(projects[101]) == list(PROJECT_COLUMNS)
 
 	old = projects[101]
@@ -74,7 +75,7 @@ def test_projects(source, tmp_path):
 	assert projects[102]["pi_ids"] == ["222", "333"] and projects[102]["contact_pi_id"] is None
 
 	new = projects[201]
-	assert new["funding_ics"] == [{"ic": "CA", "amount": 300}]
+	assert new["funding_ics"] == [{"ic": "NCI", "amount": 300}]
 	assert (new["direct_cost"], new["indirect_cost"], new["total_cost"]) == (200, 100, 300)
 	assert new["spending_categories"] == ["Cancer", "Lung"]
 	assert new["pi_ids"] == ["444", "111"] and new["contact_pi_id"] == "111"
@@ -84,6 +85,16 @@ def test_projects(source, tmp_path):
 
 	assert projects[202]["total_cost"] is None and projects[202]["total_cost_sub_project"] == 50
 	assert projects[202]["funding_ics"] == [] and projects[202]["contact_pi_id"] == "555"
+
+
+def test_one_name_per_institute(source, tmp_path):
+	build(source, tmp_path / "out")
+	project = rows(tmp_path / "out" / PROJECTS_NAME, "application_id")[-1]
+
+	# A division and a code become the institute's acronym and are added up
+	# where the institute first appears; a former name becomes today's; an
+	# unknown name is kept.
+	assert project["funding_ics"] == [{"ic": "NCI", "amount": 100}, {"ic": "NCCIH", "amount": 10}, {"ic": "XYZ", "amount": 5}]
 
 
 def test_corrected_funding_replaces_old_costs(source, tmp_path):
@@ -111,8 +122,8 @@ def test_build_json(source, tmp_path):
 	state = json.loads((tmp_path / "out" / STATE_NAME).read_text())
 
 	summary = state["summary"]
-	assert summary["projects"] == 4 and summary["core_projects"] == 3  # R01CA000001 runs in 1990 and 2024
-	assert summary["total_cost"] == 1200 + 750 + 300
+	assert summary["projects"] == 5 and summary["core_projects"] == 4  # R01CA000001 runs in 1990 and 2024
+	assert summary["total_cost"] == 1200 + 750 + 300 + 115
 	assert summary["publications"] == 3 and summary["project_publications"] == 3
 	assert summary["newest_source_created"] == "2025-07-07T14:50:33"
 	assert summary["sample"] is None
@@ -139,7 +150,7 @@ def test_row_count_mismatch_is_an_error(source, tmp_path):
 	manifest.files["files/EXPPRJ/RePORTER_PRJ_C_FY2024.zip"]["rows"] = 5
 	manifest.save()
 
-	with pytest.raises(ValueError, match="read 2 rows, but the manifest records 5"):
+	with pytest.raises(ValueError, match="read 3 rows, but the manifest records 5"):
 		build(source, tmp_path / "out")
 
 
