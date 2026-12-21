@@ -117,7 +117,7 @@ uv run sources/pubmed/scripts/build.py --in http://127.0.0.1:8000/pubmed/ \
 	--mesh-filter data/mesh/build2026/neoplasms.txt
 ```
 
-Every paper goes into `articles.parquet`; only the cancer papers, those with a descriptor in `neoplasms.txt`, go into the RDF. After fetching new update files, run it again: only the files that changed are read.
+Every paper goes into `articles.parquet`; only the cancer papers, those with a descriptor in `neoplasms.txt`, go into the RDF. After fetching new update files, run it again: only the files that changed are read. It also works while `fetch.py` is still on the baseline: it reads the files fetched so far, and the update files once they arrive.
 
 ### 4. Build the DuckDB File
 

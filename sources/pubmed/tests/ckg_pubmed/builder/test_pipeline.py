@@ -294,6 +294,18 @@ def test_changing_the_rate_reads_every_file_again(pubmed_dir, tmp_path):
 	assert build(local_inputs(pubmed_dir), out).parsed == 3
 
 
+def test_build_from_a_mirror_with_no_update_files_yet(pubmed_dir, tmp_path):
+	for path in (pubmed_dir / "updatefiles").iterdir():
+		path.unlink()
+
+	(pubmed_dir / "updatefiles").rmdir()
+
+	with MirrorServer(pubmed_dir) as server:
+		inputs = remote_inputs(BulkClient(server.url, HTTPTransport(min_request_interval=0, timeout=5)))
+
+	assert [item.name for item in inputs] == ["baseline/pubmed26n0001.xml.gz", "baseline/pubmed26n0002.xml.gz"]
+
+
 def test_rate_out_of_range(pubmed_dir, tmp_path):
 	with pytest.raises(ValueError):
 		build(local_inputs(pubmed_dir), tmp_path / "out", rate=1.5)
