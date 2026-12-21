@@ -19,8 +19,12 @@
  * line each. A paper listing several funders counts for each, so they are
  * lines, never stacked.
  *
+ * NIH dollars: the dollars NIH spent on the term each fiscal year, traced
+ * through the papers its projects list (term-dollars), as dollars or as a
+ * share of all of NIH's dollars that year (dollars-per-year).
+ *
  * The view is kept in the address bar
- * (profile.html?term=D008175&measure=share&other=1&branch=E&tmeasure=papers&funders=country&fmeasure=papers&narrower=0&major=1&from=2000&to=2020).
+ * (profile.html?term=D008175&measure=share&other=1&branch=E&tmeasure=papers&funders=country&fmeasure=papers&dmeasure=share&narrower=0&major=1&from=2000&to=2020).
  * Without a term, the page shows Neoplasms.
  */
 
@@ -77,6 +81,12 @@
 		fundingNotes: document.getElementById("funding-notes"),
 		fundingTable: document.getElementById("funding-table"),
 		fundingTableTitle: document.getElementById("funding-table-title"),
+		dollarsMeasure: document.getElementById("dollars-measure"),
+		dollarsMessage: document.getElementById("dollars-message"),
+		dollarsChart: document.getElementById("dollars-chart"),
+		dollarsNotes: document.getElementById("dollars-notes"),
+		dollarsTable: document.getElementById("dollars-table"),
+		dollarsTableTitle: document.getElementById("dollars-table-title"),
 	};
 
 	var state = {
@@ -85,11 +95,14 @@
 		provisionalFrom: null,
 		topics: null, // the last co-topics response
 		funding: null, // the last funding response
+		dollars: null, // the last term-dollars response
+		nihDollars: null, // NIH's dollars by fiscal year, from dollars-per-year
 	};
 
 	var loadNumber = 0;
 	var topicsLoad = 0;
 	var fundingLoad = 0;
+	var dollarsLoad = 0;
 
 	var picker = termPicker.create({
 		search: document.getElementById("term-search"),
@@ -131,14 +144,20 @@
 			writeAddress();
 			renderFunding();
 		});
+		elements.dollarsMeasure.addEventListener("change", function () {
+			writeAddress();
+			renderDollars();
+		});
 
 		util.onRedraw(function () {
 			render();
 			renderTopics();
 			renderFunding();
+			renderDollars();
 		});
 		checkStores();
 		loadProvisional();
+		loadNihDollars();
 		refresh();
 	}
 
@@ -164,6 +183,19 @@
 		renderFunding();
 	}
 
+	// NIH's dollars per fiscal year, for the term's share of them; they do not depend on the term.
+	async function loadNihDollars() {
+		try {
+			var body = await api.dollarsPerYear({limit: 1});
+		} catch (error) {
+			return; // The dollars still show; only their share of NIH's cannot.
+		}
+
+		state.nihDollars = {};
+		body.dollars.forEach(function (item) { state.nihDollars[item.fiscal_year] = item.dollars; });
+		renderDollars();
+	}
+
 	// ---- Loading ----
 
 	function options() {
@@ -178,6 +210,7 @@
 			topicMeasure: elements.topicMeasure.value === "papers" ? "papers" : "share",
 			fundersBy: elements.fundersBy.value === "country" ? "country" : "agency",
 			fundingMeasure: elements.fundingMeasure.value === "papers" ? "papers" : "share",
+			dollarsMeasure: elements.dollarsMeasure.value === "share" ? "share" : "dollars",
 		};
 	}
 
@@ -194,6 +227,7 @@
 
 		refreshTopics();
 		refreshFunding();
+		refreshDollars();
 		showMessage("Loading…");
 
 		try {
@@ -741,6 +775,139 @@
 		elements.fundingTable.appendChild(table);
 	}
 
+	// ---- NIH dollars ----
+
+	async function refreshDollars() {
+		var chosen = options();
+		var number = ++dollarsLoad;
+
+		if (chosen.startYear && chosen.endYear && chosen.startYear > chosen.endYear) {
+			return; // refresh() says so.
+		}
+
+		elements.dollarsMessage.textContent = "Loading…";
+		elements.dollarsMessage.classList.remove("error");
+
+		try {
+			var body = await api.termDollars(state.term.ui, chosen);
+		} catch (error) {
+			if (number === dollarsLoad) {
+				state.dollars = null;
+				renderDollars();
+				elements.dollarsMessage.textContent = "Could not load NIH dollars: " + error.message;
+				elements.dollarsMessage.classList.add("error");
+			}
+
+			return;
+		}
+
+		if (number !== dollarsLoad) {
+			return;
+		}
+
+		state.dollars = body;
+		renderDollars();
+	}
+
+	// The term's share of NIH's dollars in a fiscal year, or null when NIH's are not known.
+	function nihShare(item) {
+		var whole = state.nihDollars && state.nihDollars[item.fiscal_year];
+		return whole ? (100 * item.dollars) / whole : null;
+	}
+
+	function renderDollars() {
+		var result = state.dollars;
+
+		elements.dollarsChart.innerHTML = "";
+		elements.dollarsNotes.innerHTML = "";
+		elements.dollarsTable.innerHTML = "";
+
+		if (!result) {
+			return;
+		}
+
+		var name = result.term.name;
+
+		if (!result.total) {
+			elements.dollarsMessage.textContent = "No NIH project lists a " + name + " paper in these years.";
+			return;
+		}
+
+		var chosen = options();
+		var share = chosen.dollarsMeasure === "share" && state.nihDollars !== null;
+		var nihTotal = 0;
+
+		if (state.nihDollars) {
+			result.dollars.forEach(function (item) { nihTotal += state.nihDollars[item.fiscal_year] || 0; });
+		}
+
+		elements.dollarsMessage.textContent =
+			"NIH spent " + util.formatDollars(result.total) + " on " + name + " from FY" + result.start_year + " to FY" + result.end_year +
+			(nihTotal ? ", " + util.formatPercent((100 * result.total) / nihTotal) + " of all its dollars," : "") +
+			" through " + util.formatNumber(result.projects) + " projects that list " + util.formatNumber(result.papers) + " of its papers.";
+
+		var line = {
+			name: name,
+			color: util.colorFor(1),
+			values: result.dollars.map(function (item) {
+				return {year: item.fiscal_year, value: share ? nihShare(item) : item.dollars};
+			}),
+		};
+
+		lineChart.draw(elements.dollarsChart, [line], {
+			yLabel: share ? "% of NIH dollars" : "NIH dollars per fiscal year",
+			formatAxis: share ? function (v) { return d3.format("~g")(v) + "%"; } : util.formatDollars,
+			formatValue: share ? util.formatPercent : util.formatDollars,
+		});
+
+		var notes = [
+			"A project has no MeSH terms of its own, so its dollars are traced through its papers. Each fiscal year, a project's dollars are shared equally among the papers it lists, whatever their year, and each paper's share among its cancer terms. " + name + " gets the part that falls on it" + (chosen.includeNarrower ? " and its narrower terms." : ", not on its narrower terms."),
+			"Dollars reach a term only through papers, so a project that has not published yet adds nothing, and the newest fiscal years show less than they will.",
+			"Dollars are NIH's alone, in the dollars of each year (not adjusted for inflation). Years are NIH fiscal years, October to September: FY2024 began in October 2023.",
+		];
+
+		if (chosen.dollarsMeasure === "share" && state.nihDollars === null) {
+			notes.push("NIH's dollars per year could not be loaded, so the chart shows dollars.");
+		}
+
+		if (chosen.majorOnly) {
+			notes.push("Major topic only takes a paper's cancer terms to be its major topics, for " + name + " and for the split alike.");
+		}
+
+		notes.forEach(function (text) {
+			var item = document.createElement("li");
+			item.textContent = text;
+			elements.dollarsNotes.appendChild(item);
+		});
+
+		renderDollarsTable(result);
+	}
+
+	function renderDollarsTable(result) {
+		elements.dollarsTableTitle.textContent = "NIH dollars for " + result.term.name + ", FY" + result.start_year + " to FY" + result.end_year;
+
+		var table = document.createElement("table");
+		var head = table.createTHead().insertRow();
+
+		["Fiscal Year", "Dollars", "% of NIH Dollars", "Projects"].forEach(function (text) {
+			addCell(head, "th", text);
+		});
+
+		var body = table.createTBody();
+
+		result.dollars.slice().reverse().forEach(function (item) {
+			var row = body.insertRow();
+			var part = nihShare(item);
+
+			addCell(row, "td", "FY" + item.fiscal_year);
+			addCell(row, "td", util.formatDollars(item.dollars));
+			addCell(row, "td", part === null ? "" : util.formatPercent(part));
+			addCell(row, "td", util.formatNumber(item.projects));
+		});
+
+		elements.dollarsTable.appendChild(table);
+	}
+
 	// ---- Address bar ----
 
 	function readAddress() {
@@ -757,6 +924,7 @@
 		elements.topicMeasure.value = params.get("tmeasure") === "papers" ? "papers" : "share";
 		elements.fundersBy.value = params.get("funders") === "country" ? "country" : "agency";
 		elements.fundingMeasure.value = params.get("fmeasure") === "papers" ? "papers" : "share";
+		elements.dollarsMeasure.value = params.get("dmeasure") === "share" ? "share" : "dollars";
 		elements.includeNarrower.checked = params.get("narrower") !== "0";
 		elements.majorOnly.checked = params.get("major") === "1";
 		elements.startYear.value = params.get("from") || "";
@@ -791,6 +959,10 @@
 
 		if (chosen.fundingMeasure !== "share") {
 			params.set("fmeasure", chosen.fundingMeasure);
+		}
+
+		if (chosen.dollarsMeasure !== "dollars") {
+			params.set("dmeasure", chosen.dollarsMeasure);
 		}
 
 		if (!chosen.includeNarrower) {
