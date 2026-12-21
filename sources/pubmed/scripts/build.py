@@ -17,6 +17,14 @@ from NCBI with no local copy. The sample recorded in build.json is
 
 Run it again after fetching new update files: only what changed is redone.
 
+Articles that do not match the PubMed DTD, such as ones with an empty
+PublicationTypeList, are left out and printed as warnings. Every run
+writes logs/build_YYYY-MM-DD_HH-MM-SS.log in the output directory, named
+by the local time it started, with a header about the run and a table of
+the articles left out (from every input, not only the ones read this
+run). The log is written even when nothing was left out or the build
+failed.
+
 Examples:
 
 	uv run sources/pubmed/scripts/build.py --in data/pubmed/raw2026-10 --out data/pubmed/build2026-10 \
@@ -29,14 +37,24 @@ Examples:
 """
 
 import argparse
+import logging
 import os
 import sys
+from datetime import datetime
 from pathlib import Path
 
 from ckg_utils.http import HTTPError, HTTPTransport
 from ckg_utils.progress import TqdmProgress
 
-from ckg_pubmed.builder import BuildInputError, build, load_mesh_filter, local_inputs, remote_inputs
+from ckg_pubmed.builder import (
+	BuildInputError,
+	build,
+	load_mesh_filter,
+	local_inputs,
+	log_path,
+	remote_inputs,
+	write_build_log,
+)
 from ckg_pubmed.download import BulkClient, Manifest
 from ckg_pubmed.parse import PubMedParseError
 
@@ -61,8 +79,28 @@ def parse_args():
 	return parser.parse_args()
 
 
+def options(args):
+	"""The options of this run, as they would be typed."""
+	parts = [f"--workers {args.workers}"]
+
+	for flag, value in (
+		("--limit", args.limit),
+		("--rate", args.rate),
+		("--salt", args.salt or None),
+		("--mesh-filter", args.mesh_filter),
+	):
+		if value is not None:
+			parts.append(f"{flag} {value}")
+
+	return " ".join(parts)
+
+
 def main():
 	args = parse_args()
+	logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+	started = datetime.now().astimezone()
+	result = None
+	error = None
 
 	try:
 		if args.source.startswith(("http://", "https://")):
@@ -84,14 +122,38 @@ def main():
 			workers=args.workers,
 			progress=TqdmProgress(disable=args.no_progress),
 		)
-	except (BuildInputError, HTTPError, PubMedParseError, ValueError, OSError) as error:
-		sys.exit(f"Error: {error}")
+	except (BuildInputError, HTTPError, PubMedParseError, ValueError, OSError) as caught:
+		error = caught
+
+	header = [("Input", args.source), ("Output", str(args.out)), ("Options", options(args))]
+
+	if result is None:
+		header.append(("Result", f"failed: {error}"))
+	else:
+		header += [
+			("Result", "finished"),
+			("Files read", f"{result.parsed:,} ({result.parse_skipped:,} unchanged)"),
+			("Articles", f"{result.articles:,} ({result.rdf_articles:,} in the RDF)"),
+		]
+
+	log = write_build_log(
+		log_path(args.out, started),
+		started=started,
+		finished=datetime.now().astimezone(),
+		header=header,
+		invalid=result.invalid if result else None,
+	)
+
+	if result is None:
+		sys.exit(f"Error: {error}\nLog: {log}")
 
 	print(
 		f"{result.articles:,} articles in {args.out / 'articles.parquet'}; "
 		f"{result.rdf_articles:,} in the RDF.\n"
 		f"Read {result.parsed} files ({result.parse_skipped} unchanged); "
-		f"wrote {result.rdf_written} RDF files ({result.rdf_skipped} unchanged, {result.rdf_removed} removed)."
+		f"wrote {result.rdf_written} RDF files ({result.rdf_skipped} unchanged, {result.rdf_removed} removed).\n"
+		f"Left out {len(result.invalid):,} articles that do not match the PubMed DTD.\n"
+		f"Log: {log}"
 	)
 
 

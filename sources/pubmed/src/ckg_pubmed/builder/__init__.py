@@ -6,8 +6,11 @@
   ``article_mesh.parquet``, and writes
   ``rdf/*.nt.gz`` for the articles that pass the MeSH filter.
 - ``article_triples`` and ``article_row`` map one article.
+- ``write_build_log`` writes the log of one run, with the articles
+  left out because they do not match the PubMed DTD.
 """
 
+from .build_log import log_path, write_build_log
 from .files import RecordError
 from .inputs import BuildInputError, InputFile, local_inputs, remote_inputs
 from .mesh_filter import load_mesh_filter
@@ -31,5 +34,7 @@ __all__ = [
 	"build",
 	"load_mesh_filter",
 	"local_inputs",
+	"log_path",
 	"remote_inputs",
+	"write_build_log",
 ]

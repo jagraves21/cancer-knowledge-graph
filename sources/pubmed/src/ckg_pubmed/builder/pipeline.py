@@ -4,6 +4,8 @@ The output directory holds:
 
 - ``parts/{stem}.articles.parquet`` and ``parts/{stem}.deleted.parquet``:
   every record of each input, as read.
+- ``parts/{stem}.invalid.json``: the articles of each input that do not
+  match the PubMed DTD and were left out (see ``files.write_parts``).
 - ``articles.parquet``: one row per PMID from its newest input, with
   deleted PMIDs dropped. ``source_file`` says which input won.
 - ``article_mesh.parquet``: one row per article and MeSH descriptor
@@ -21,6 +23,7 @@ The output directory holds:
 
 import hashlib
 import json
+import logging
 import multiprocessing
 import os
 from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -34,6 +37,8 @@ from ckg_utils.progress import Progress
 from ..sample import keep_pmid
 from .files import write_parts, write_rdf
 
+
+logger = logging.getLogger(__name__)
 
 # Bump when the triples for the same record change, to rewrite every RDF part.
 MAPPING_VERSION = 1
@@ -57,6 +62,7 @@ class BuildResult:
 	rdf_skipped: int
 	rdf_removed: int
 	rdf_articles: int
+	invalid: tuple = ()
 
 
 def build(inputs, out, *, sample=None, rate=None, salt="", mesh_filter=None, workers=1, progress=None):
@@ -84,6 +90,11 @@ def build(inputs, out, *, sample=None, rate=None, salt="", mesh_filter=None, wor
 			puts every article in.
 		workers: Processes for the per-file passes.
 		progress: A ``ckg_utils.progress.Progress``.
+
+	Articles that do not match the PubMed DTD are left out of every
+	output. Each one is logged as a warning, and ``BuildResult.invalid``
+	lists them all, from every input, including inputs that a rerun did
+	not read again.
 
 	Returns:
 		A ``BuildResult``.
@@ -114,18 +125,33 @@ def build(inputs, out, *, sample=None, rate=None, salt="", mesh_filter=None, wor
 		or not _deleted_part(out, item).is_file()
 	]
 
+	# A file read again gets a new list; drop the old one so a failed read leaves none behind.
+	for item in todo:
+		_invalid_part(out, item).unlink(missing_ok=True)
+
 	def parsed(item, _result):
 		state["parts"][item.stem] = part_key(item)
 		_save_state(out, state)
 
 	_run(
 		write_parts,
-		[(item, (item, _articles_part(out, item), _deleted_part(out, item), rate, salt)) for item in todo],
+		[
+			(item, (item, _articles_part(out, item), _deleted_part(out, item), _invalid_part(out, item), rate, salt))
+			for item in todo
+		],
 		workers,
 		progress,
 		"Reading",
 		parsed,
 	)
+
+	invalid = _invalid_records(out, inputs)
+
+	for record in invalid:
+		logger.warning(
+			"Left out %s: PMID %s (record %s) does not match the PubMed DTD: %s",
+			record["file"], record["pmid"], record["position"], record["error"],
+		)
 
 	# Consolidate: the newest record of each PMID, deletions applied.
 	progress.begin(1, "step", name="Consolidating")
@@ -195,6 +221,7 @@ def build(inputs, out, *, sample=None, rate=None, salt="", mesh_filter=None, wor
 		rdf_skipped=rdf_total - written,
 		rdf_removed=removed,
 		rdf_articles=rdf_articles,
+		invalid=tuple(invalid),
 	)
 
 
@@ -386,7 +413,7 @@ def _remove_stale(out, state, by_stem):
 			if stem not in by_stem:
 				del state[kind][stem]
 
-	for path in (out / PARTS).glob("*.parquet"):
+	for path in (out / PARTS).glob("*.*"):
 		if path.name.split(".", 1)[0] not in by_stem:
 			path.unlink()
 
@@ -403,6 +430,23 @@ def _articles_part(out, item):
 
 def _deleted_part(out, item):
 	return out / PARTS / f"{item.stem}.deleted.parquet"
+
+
+def _invalid_part(out, item):
+	return out / PARTS / f"{item.stem}.invalid.json"
+
+
+def _invalid_records(out, inputs):
+	"""The articles left out of every input, in input order; an input with no list has none."""
+	records = []
+
+	for item in inputs:
+		path = _invalid_part(out, item)
+
+		if path.is_file():
+			records.extend(json.loads(path.read_text(encoding="utf-8")))
+
+	return records
 
 
 def _rdf_part(out, item):

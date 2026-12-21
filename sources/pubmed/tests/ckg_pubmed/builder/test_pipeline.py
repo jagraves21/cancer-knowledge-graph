@@ -11,7 +11,7 @@ import pytest
 from ckg_utils.http import HTTPTransport
 from ckg_utils.mirror import MirrorServer
 
-from ckg_pubmed.builder import MAPPING_VERSION, BuildInputError, RecordError, build, local_inputs, remote_inputs
+from ckg_pubmed.builder import MAPPING_VERSION, BuildInputError, build, local_inputs, remote_inputs
 from ckg_pubmed.download import BulkClient, Manifest
 from ckg_pubmed.sample import keep_pmid
 
@@ -314,33 +314,79 @@ def empty_publication_types(pubmed_dir):
 	write_file(pubmed_dir, "baseline/pubmed26n0002.xml.gz", xml.encode(), datetime(2026, 1, 29, 19, 49, tzinfo=timezone.utc))
 
 
-def test_a_record_that_breaks_the_dtd_names_its_file_and_pmid(pubmed_dir, tmp_path):
+LEFT_OUT = {
+	"file": "baseline/pubmed26n0002.xml.gz",
+	"pmid": 99000001,
+	"position": 0,
+	"error": "Required element missing: <PublicationTypeList>/<PublicationType>",
+}
+
+
+def test_an_article_that_breaks_the_dtd_is_left_out(pubmed_dir, tmp_path, caplog):
+	build(local_inputs(pubmed_dir), tmp_path / "clean")
+	empty_publication_types(pubmed_dir)
+	out = tmp_path / "out"
+
+	result = build(local_inputs(pubmed_dir), out)
+
+	assert result.invalid == (LEFT_OUT,)
+	assert set(articles(out)) == set(articles(tmp_path / "clean")) - {99000001}
+	assert "Left out baseline/pubmed26n0002.xml.gz: PMID 99000001 (record 0)" in caplog.text
+
+	# A rerun reads nothing again but still reports it.
+	rerun = build(local_inputs(pubmed_dir), out)
+
+	assert rerun.parsed == 0
+	assert rerun.invalid == (LEFT_OUT,)
+
+
+def test_a_left_out_article_outside_the_sample_is_not_listed(pubmed_dir, tmp_path):
 	empty_publication_types(pubmed_dir)
 
-	with pytest.raises(RecordError) as caught:
-		build(local_inputs(pubmed_dir), tmp_path / "out")
+	assert build(local_inputs(pubmed_dir), tmp_path / "out", rate=0).invalid == ()
 
-	assert str(caught.value) == (
-		"baseline/pubmed26n0002.xml.gz: PMID 99000001 (record 0) does not match the PubMed DTD: "
-		"Required element missing: <PublicationTypeList>/<PublicationType>"
+
+def test_script_writes_a_log_every_run(pubmed_dir, tmp_path):
+	out = tmp_path / "out"
+	command = [sys.executable, str(SCRIPT), "--in", str(pubmed_dir), "--out", str(out), "--workers", "2", "--no-progress"]
+
+	clean = subprocess.run(command, check=True, capture_output=True, text=True)
+	(log,) = (out / "logs").glob("build_*.log")
+
+	assert re.fullmatch(r"build_\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d\.log", log.name)
+	assert f"Log: {log}" in clean.stdout
+	assert log.read_text().endswith("Papers left out: 0\n\nfile\tpmid\tposition\terror\n")
+
+	log.unlink()
+	empty_publication_types(pubmed_dir)
+	result = subprocess.run(command, check=True, capture_output=True, text=True)
+	(log,) = (out / "logs").glob("build_*.log")
+	text = log.read_text()
+
+	assert "Traceback" not in result.stderr
+	assert "WARNING Left out baseline/pubmed26n0002.xml.gz: PMID 99000001" in result.stderr
+	assert "Left out 1 articles that do not match the PubMed DTD." in result.stdout
+	assert f"Input:           {pubmed_dir}\n" in text
+	assert "Result:          finished\n" in text
+	assert text.endswith(
+		"Papers left out: 1\n\nfile\tpmid\tposition\terror\n"
+		"baseline/pubmed26n0002.xml.gz\t99000001\t0\t"
+		"Required element missing: <PublicationTypeList>/<PublicationType>\n"
 	)
 
 
-def test_script_reports_a_record_that_breaks_the_dtd(pubmed_dir, tmp_path):
-	empty_publication_types(pubmed_dir)
-
+def test_script_writes_a_log_when_the_build_fails(tmp_path):
+	out = tmp_path / "out"
 	result = subprocess.run(
-		[sys.executable, str(SCRIPT), "--in", str(pubmed_dir), "--out", str(tmp_path / "out"), "--workers", "2", "--no-progress"],
+		[sys.executable, str(SCRIPT), "--in", str(tmp_path / "missing"), "--out", str(out), "--no-progress"],
 		capture_output=True,
 		text=True,
 	)
+	(log,) = (out / "logs").glob("build_*.log")
 
 	assert result.returncode == 1
-	assert "Traceback" not in result.stderr
-	assert result.stderr.strip() == (
-		"Error: baseline/pubmed26n0002.xml.gz: PMID 99000001 (record 0) does not match the PubMed DTD: "
-		"Required element missing: <PublicationTypeList>/<PublicationType>"
-	)
+	assert f"Log: {log}" in result.stderr
+	assert log.read_text().splitlines()[-1].startswith("Result:   failed: No manifest.json")
 
 
 def test_rate_out_of_range(pubmed_dir, tmp_path):

@@ -35,6 +35,7 @@ The build directory holds:
 | `latest.parquet` | Paper | Which input file and record each paper's newest version came from |
 | `rdf/*.nt.gz` | Input File | The cancer papers as gzipped N-Triples |
 | `parts/` | Input File | Every record as read, so a rerun skips unchanged files |
+| `logs/` | Run | `build_YYYY-MM-DD_HH-MM-SS.log`: the run's settings and result, and the papers left out because they break the PubMed DTD |
 | `build.json` | Build | What each part was made from, and a `summary` that becomes `database_info` |
 
 ## A Quick Build
@@ -117,7 +118,7 @@ uv run sources/pubmed/scripts/build.py --in http://127.0.0.1:8000/pubmed/ \
 	--mesh-filter data/mesh/build2026/neoplasms.txt
 ```
 
-Every paper goes into `articles.parquet`; only the cancer papers, those with a descriptor in `neoplasms.txt`, go into the RDF. After fetching new update files, run it again: only the files that changed are read. It also works while `fetch.py` is still on the baseline: it reads the files fetched so far, and the update files once they arrive.
+Every paper goes into `articles.parquet`; only the cancer papers, those with a descriptor in `neoplasms.txt`, go into the RDF. After fetching new update files, run it again: only the files that changed are read. It also works while `fetch.py` is still on the baseline: it reads the files fetched so far, and the update files once they arrive. A few papers in NLM's files break the PubMed DTD, for example with an empty `PublicationTypeList`. The build leaves them out, prints a warning for each, and lists them in the run's log in `logs/`.
 
 ### 4. Build the DuckDB File
 

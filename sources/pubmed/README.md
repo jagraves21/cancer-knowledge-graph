@@ -159,6 +159,8 @@ ESearch lists at most 10,000 PMIDs per query, so the range is split in half unti
 
 Reads every input once into Parquet parts, keeps the newest record of each PMID, drops deleted PMIDs, and writes `articles.parquet`, `article_mesh.parquet`, and `rdf/*.nt.gz` (see [Outputs](#outputs)). Running it again after fetching new files only redoes what changed: unchanged inputs are not read again, and only RDF files whose chosen records changed are rewritten. Records from `fetch_recent.py` count as the newest. `--limit` reads only the lowest-numbered files of `baseline/` and `updatefiles/`, and `--rate` and `--salt` keep only the PMIDs `fetch.py` would keep, as each file is read; together they make a small build straight from NCBI with no local copy. `build.json` records `--rate` and `--salt` when they are given, and otherwise, when `--in` is a directory, the sample rate and salt from its `manifest.json`. Changing `--rate` or `--salt` makes the next run read every file again. When NLM publishes a new year's baseline, start a new directory: the build refuses to mix baseline years.
 
+Some papers in NLM's files break the PubMed DTD, such as PMIDs 27266424 to 27266433 in `pubmed26n0870`, whose `PublicationTypeList` is empty. The build leaves these papers out of every output, prints a warning for each, and lists them in `parts/{stem}.invalid.json`. Every run also writes `logs/build_YYYY-MM-DD_HH-MM-SS.log`, named by the local time it started, even when nothing was left out or the build failed. The log has a header about the run (times, input, output, options, result, and counts) and a tab-separated table of every paper left out of the build, from every input, not only the ones read in that run. DuckDB never sees the logs.
+
 | Option | Default | Meaning |
 |---|---|---|
 | `--in` | required | A directory from `fetch.py`, or a PubMed root URL (NCBI or a mirror) read as a stream. |
@@ -219,7 +221,8 @@ data/pubmed/sample1/
 | `article_mesh.parquet` | One row per article and MeSH descriptor: `pmid`, `ui`, `major`. The `mesh` column of `articles.parquet`, unnested, for joins on the descriptor UI. |
 | `latest.parquet` | PMID to the input file and record that won. |
 | `rdf/{input}.nt.gz` | Gzipped N-Triples for the articles whose newest record is in that input and that pass `--mesh-filter`. |
-| `parts/` | Every record of every input, as read. Lets a rerun skip unchanged inputs. |
+| `parts/` | Every record of every input, as read, and the papers each input left out. Lets a rerun skip unchanged inputs. |
+| `logs/` | One log per run, `build_YYYY-MM-DD_HH-MM-SS.log`, with the papers left out because they break the DTD. |
 | `build.json` | What each part was made from, and a summary of the build (below). |
 
 The `summary` in `build.json` describes the finished files, so a loader never has to read the fetch directory: `built_utc`, `mapping_version`, `articles`, `min_year`, `max_year`, `newest_source_modified`, and `sample` (`{"rate": ..., "salt": ...}`, or `null` for a full copy, or a build read from a URL without `--rate`). Times are ISO 8601 in UTC.
