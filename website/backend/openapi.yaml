@@ -28,7 +28,9 @@ info:
     ## RePORTER
 
     Use `GET /api/v1/reporter/dollars-per-year` for the dollars NIH awarded
-    each fiscal year, in all and by institute.
+    each fiscal year, in all and by institute, and
+    `GET /api/v1/reporter/term-dollars?term=D008175` for the dollars that
+    go to a cancer term, traced through the papers projects list.
   version: 0.1.0
 paths:
   /api/v1/status:
@@ -893,6 +895,94 @@ paths:
             application/json:
               example:
                 detail: 'Store ''reporter'' is unavailable: No file at data/reporter/build/reporter.duckdb'
+  /api/v1/reporter/term-dollars:
+    get:
+      tags:
+      - RePORTER
+      summary: Trace NIH's dollars to a cancer term through papers, per fiscal year
+      description: Returns the dollars NIH spent on a cancer term each fiscal year. A project has no MeSH
+        terms, so its dollars each year are shared equally among the papers it lists in the PubMed store,
+        and each paper's share among its cancer terms; the term gets the part that falls on it, or with
+        include_narrower on it and its narrower terms. A term outside the cancer tree gets none.
+      operationId: get_reporter_term_dollars
+      parameters:
+      - name: term
+        in: query
+        required: true
+        schema:
+          type: string
+          description: MeSH descriptor UI of the term.
+          examples:
+          - D008175
+          title: Term
+        description: MeSH descriptor UI of the term.
+      - name: include_narrower
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Also count the term's narrower terms.
+          default: true
+          title: Include Narrower
+        description: Also count the term's narrower terms.
+      - name: major_only
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Take only a paper's major topics as its cancer terms.
+          default: false
+          title: Major Only
+        description: Take only a paper's major topics as its cancer terms.
+      - name: start_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: First fiscal year to sum.
+          title: Start Year
+        description: First fiscal year to sum.
+      - name: end_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: Last fiscal year to sum.
+          title: End Year
+        description: Last fiscal year to sum.
+      responses:
+        '200':
+          description: The term's dollars per fiscal year.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TermDollarsResponse'
+        '404':
+          description: The term is not a MeSH descriptor.
+          content:
+            application/json:
+              example:
+                detail: 'Not a MeSH descriptor: D999999'
+        '422':
+          description: A malformed UI, or start_year after end_year.
+          content:
+            application/json:
+              example:
+                detail: start_year (2020) is after end_year (2010)
+        '503':
+          description: The pubmed, mesh, or reporter store is not configured or could not be opened.
+          content:
+            application/json:
+              example:
+                detail: 'Store ''reporter'' is unavailable: No file at data/reporter/build/reporter.duckdb'
 components:
   schemas:
     BreakdownYearModel:
@@ -1748,6 +1838,78 @@ components:
       - fractional_total
       - counts
       title: SubtermSeriesModel
+    TermDollarsResponse:
+      properties:
+        term:
+          $ref: '#/components/schemas/NamedTermModel'
+          description: The term.
+        start_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Start Year
+          description: First fiscal year; null when the term has no dollars.
+          examples:
+          - 1985
+        end_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: End Year
+          description: Last fiscal year; null when the term has no dollars.
+          examples:
+          - 2026
+        include_narrower:
+          type: boolean
+          title: Include Narrower
+          description: Whether the term's dollars include those of its narrower terms.
+          examples:
+          - true
+        major_only:
+          type: boolean
+          title: Major Only
+          description: Whether a paper's cancer terms were only its major topics.
+          examples:
+          - false
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          description: The term's dollars over the whole range.
+          examples:
+          - 9120000000
+        papers:
+          type: integer
+          minimum: 0.0
+          title: Papers
+          description: The term's papers that at least one project lists, of any year.
+          examples:
+          - 48200
+        projects:
+          type: integer
+          minimum: 0.0
+          title: Projects
+          description: Projects with dollars for the term in the range.
+          examples:
+          - 9310
+        dollars:
+          items:
+            $ref: '#/components/schemas/TermYearDollarsModel'
+          type: array
+          title: Dollars
+          description: The term's dollars per fiscal year, zeros included.
+      type: object
+      required:
+      - term
+      - start_year
+      - end_year
+      - include_narrower
+      - major_only
+      - total
+      - papers
+      - projects
+      - dollars
+      title: TermDollarsResponse
     TermGrowthModel:
       properties:
         ui:
@@ -1932,6 +2094,34 @@ components:
       - total
       - counts
       title: TermSeriesModel
+    TermYearDollarsModel:
+      properties:
+        fiscal_year:
+          type: integer
+          title: Fiscal Year
+          description: 'NIH fiscal year, October to September: FY2024 began in October 2023.'
+          examples:
+          - 2024
+        dollars:
+          type: integer
+          minimum: 0.0
+          title: Dollars
+          description: Dollars awarded that fiscal year.
+          examples:
+          - 47081000000
+        projects:
+          type: integer
+          minimum: 0.0
+          title: Projects
+          description: Projects whose dollars that year go in part to the term.
+          examples:
+          - 2140
+      type: object
+      required:
+      - fiscal_year
+      - dollars
+      - projects
+      title: TermYearDollarsModel
     TermYearModel:
       properties:
         year:

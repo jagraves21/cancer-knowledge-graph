@@ -8,15 +8,18 @@ from fastapi import (
 	Query,
 )
 
-from ..exceptions import InvalidRequestError
+from ..exceptions import InvalidRequestError, NotFoundError
 from ..models import (
 	DollarsPerYearResponse,
 	InstituteSeriesModel,
+	NamedTermModel,
+	TermDollarsResponse,
+	TermYearDollarsModel,
 	YearAwardsModel,
 	YearDollarsModel,
 )
-from ..services import dollars_per_year
-from ..services.reporter import DEFAULT_INSTITUTES, MAX_INSTITUTES, STORES
+from ..services import dollars_per_year, term_dollars
+from ..services.reporter import DEFAULT_INSTITUTES, MAX_INSTITUTES, STORES, TERM_STORES
 from ..stores import Database
 from .dependencies import get_database
 
@@ -98,4 +101,100 @@ def dollars_per_year_endpoint(
 			for institute in result.institutes
 		],
 		other_institutes=result.other_institutes,
+	)
+
+
+@router.get(
+	"/term-dollars",
+	response_model=TermDollarsResponse,
+	summary="Trace NIH's dollars to a cancer term through papers, per fiscal year",
+	description=(
+		"Returns the dollars NIH spent on a cancer term each fiscal year. A "
+		"project has no MeSH terms, so its dollars each year are shared "
+		"equally among the papers it lists in the PubMed store, and each "
+		"paper's share among its cancer terms; the term gets the part that "
+		"falls on it, or with include_narrower on it and its narrower terms. "
+		"A term outside the cancer tree gets none."
+	),
+	operation_id="get_reporter_term_dollars",
+	response_description="The term's dollars per fiscal year.",
+	responses={
+		404: {
+			"description": "The term is not a MeSH descriptor.",
+			"content": {"application/json": {"example": {"detail": "Not a MeSH descriptor: D999999"}}},
+		},
+		422: {
+			"description": "A malformed UI, or start_year after end_year.",
+			"content": {"application/json": {"example": {"detail": "start_year (2020) is after end_year (2010)"}}},
+		},
+		503: {
+			"description": "The pubmed, mesh, or reporter store is not configured or could not be opened.",
+			"content": {
+				"application/json": {
+					"example": {"detail": "Store 'reporter' is unavailable: No file at data/reporter/build/reporter.duckdb"},
+				},
+			},
+		},
+	},
+)
+def term_dollars_endpoint(
+	database: Annotated[Database, Depends(get_database)],
+	term: Annotated[
+		str,
+		Query(
+			description="MeSH descriptor UI of the term.",
+			examples=["D008175"],
+		),
+	],
+	include_narrower: Annotated[
+		bool,
+		Query(description="Also count the term's narrower terms."),
+	] = True,
+	major_only: Annotated[
+		bool,
+		Query(description="Take only a paper's major topics as its cancer terms."),
+	] = False,
+	start_year: Annotated[
+		int | None,
+		Query(ge=1000, le=9999, description="First fiscal year to sum."),
+	] = None,
+	end_year: Annotated[
+		int | None,
+		Query(ge=1000, le=9999, description="Last fiscal year to sum."),
+	] = None,
+) -> TermDollarsResponse:
+	if not term.startswith("D") or not term[1:].isdigit():
+		raise HTTPException(status_code=422, detail=f"Not a MeSH descriptor UI: {term!r}")
+
+	database.require(*TERM_STORES)
+
+	try:
+		result = term_dollars(
+			database.cursor(),
+			term,
+			include_narrower=include_narrower,
+			major_only=major_only,
+			start_year=start_year,
+			end_year=end_year,
+		)
+	except NotFoundError as exc:
+		logger.warning("Unknown term: term=%s, error=%s", term, exc)
+		raise HTTPException(status_code=404, detail=str(exc)) from exc
+	except InvalidRequestError as exc:
+		logger.warning("Invalid request: term=%s, start_year=%s, end_year=%s, error=%s", term, start_year, end_year, exc)
+		raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+	return TermDollarsResponse(
+		term=NamedTermModel(ui=result.ui, name=result.name),
+		start_year=result.start_year,
+		end_year=result.end_year,
+		include_narrower=result.include_narrower,
+		major_only=result.major_only,
+		total=result.total,
+		papers=result.papers,
+		projects=result.projects,
+		dollars=[
+			TermYearDollarsModel(fiscal_year=year, dollars=dollars, projects=projects)
+			for year, dollars, projects in result.dollars
+		],
 	)
