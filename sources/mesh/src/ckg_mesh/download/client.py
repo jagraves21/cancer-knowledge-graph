@@ -9,9 +9,15 @@ folder is refreshed on weekdays. There are no checksum files.
 A listed file is not always served: in December 2026 the page listed
 ``desc2027.gz`` and ``.zip`` while both redirected (302, then 200) to
 NLM's "URL Not Found" page; only ``desc2027.xml`` was served.
+
+Once a year's files leave ``MESH_FILES``, NLM keeps them in a folder
+named for the year beside it: ``/projects/mesh/2026/xmlmesh/desc2026.gz``.
+In December 2026, ``MESH_FILES`` had only 2027, and 2026's files were
+there.
 """
 
 import re
+from urllib.parse import urljoin
 
 from ckg_utils.http import HTTPTransport
 
@@ -53,6 +59,14 @@ class MeshClient:
 	def descriptor_url(self, year):
 		"""URL of a year's gzipped descriptor file."""
 		return self.url(self.descriptor_path(year))
+
+	def archive_url(self, year):
+		"""URL of a past year's gzipped descriptor file in NLM's folder for that year.
+
+		The folder sits beside ``MESH_FILES``, such as
+		``/projects/mesh/2026/xmlmesh/desc2026.gz``.
+		"""
+		return urljoin(self.base_url, f"../{int(year)}/{XMLMESH}/{descriptor_file_name(year)}")
 
 	def descriptor_xml_url(self, year):
 		"""URL of a year's uncompressed descriptor file (``desc{year}.xml``).

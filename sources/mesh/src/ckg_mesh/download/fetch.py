@@ -35,7 +35,10 @@ def fetch_descriptors(client, root, *, year=None, overwrite=False, progress=None
 
 	If the ``.gz`` is not served (NLM lists next year's before it serves
 	it), ``desc{year}.xml`` is downloaded instead and gzipped on the way
-	to disk, so the local file is ``desc{year}.gz`` either way.
+	to disk. If neither is served (a past year, which NLM has moved out of
+	``MESH_FILES``), the ``.gz`` comes from NLM's folder for that year
+	(``MeshClient.archive_url``). The local file is
+	``xmlmesh/desc{year}.gz`` either way.
 
 	Args:
 		client: A ``MeshClient`` for NLM or for a mirror.
@@ -74,7 +77,20 @@ def fetch_descriptors(client, root, *, year=None, overwrite=False, progress=None
 			except (HTTPError, NotDescriptorFileError) as error:
 				# NLM lists next year's .gz before serving it; the .xml comes first.
 				logger.info("%s; trying %s", error, client.descriptor_xml_url(year))
-				_download_xml_as_gz(client, year, unchecked, progress)
+
+				try:
+					_download_xml_as_gz(client, year, unchecked, progress)
+				except (HTTPError, NotDescriptorFileError) as xml_error:
+					# A past year has moved to NLM's folder for that year.
+					logger.info("%s; trying %s", xml_error, client.archive_url(year))
+
+					try:
+						_download_gz(client, year, unchecked, progress, url=client.archive_url(year))
+					except HTTPError as archive_error:
+						# Not there either: the year's own folder is only a fallback,
+						# so report why MESH_FILES did not serve it.
+						logger.info("%s", archive_error)
+						raise xml_error from archive_error
 
 			os.replace(unchecked, path)
 		finally:
@@ -117,8 +133,8 @@ def check_descriptor_file(path, url=None):
 		raise NotDescriptorFileError(f"{source} does not hold a MeSH DescriptorRecordSet")
 
 
-def _download_gz(client, year, target, progress):
-	url = client.descriptor_url(year)
+def _download_gz(client, year, target, progress, url=None):
+	url = url or client.descriptor_url(year)
 
 	download_file(client.transport, url, target, overwrite=True, progress=progress.item_update)
 	check_descriptor_file(target, url)
