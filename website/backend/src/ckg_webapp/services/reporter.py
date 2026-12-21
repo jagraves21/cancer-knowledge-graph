@@ -210,8 +210,6 @@ def term_dollars(cursor, ui, *, include_narrower=True, major_only=False, start_y
 	if row is None:
 		raise NotFoundError(f"Not a MeSH descriptor: {ui}")
 
-	params = {"uis": [ui], "root": CANCER_TREE, "major_only": major_only, "start": start_year, "end": end_year}
-
 	if cancer is None:
 		cancer = cancer_descriptors(cursor)
 
