@@ -1,5 +1,6 @@
 import gzip
 import json
+import re
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -10,7 +11,7 @@ import pytest
 from ckg_utils.http import HTTPTransport
 from ckg_utils.mirror import MirrorServer
 
-from ckg_pubmed.builder import MAPPING_VERSION, BuildInputError, build, local_inputs, remote_inputs
+from ckg_pubmed.builder import MAPPING_VERSION, BuildInputError, RecordError, build, local_inputs, remote_inputs
 from ckg_pubmed.download import BulkClient, Manifest
 from ckg_pubmed.sample import keep_pmid
 
@@ -304,6 +305,42 @@ def test_build_from_a_mirror_with_no_update_files_yet(pubmed_dir, tmp_path):
 		inputs = remote_inputs(BulkClient(server.url, HTTPTransport(min_request_interval=0, timeout=5)))
 
 	assert [item.name for item in inputs] == ["baseline/pubmed26n0001.xml.gz", "baseline/pubmed26n0002.xml.gz"]
+
+
+def empty_publication_types(pubmed_dir):
+	"""Give PMID 99000001 in pubmed26n0002 an empty PublicationTypeList, which the DTD forbids."""
+	xml = (FIXTURES / "modern_article.xml").read_text()
+	xml = re.sub(r"<PublicationTypeList>.*?</PublicationTypeList>", "<PublicationTypeList/>", xml, count=1, flags=re.DOTALL)
+	write_file(pubmed_dir, "baseline/pubmed26n0002.xml.gz", xml.encode(), datetime(2026, 1, 29, 19, 49, tzinfo=timezone.utc))
+
+
+def test_a_record_that_breaks_the_dtd_names_its_file_and_pmid(pubmed_dir, tmp_path):
+	empty_publication_types(pubmed_dir)
+
+	with pytest.raises(RecordError) as caught:
+		build(local_inputs(pubmed_dir), tmp_path / "out")
+
+	assert str(caught.value) == (
+		"baseline/pubmed26n0002.xml.gz: PMID 99000001 (record 0) does not match the PubMed DTD: "
+		"Required element missing: <PublicationTypeList>/<PublicationType>"
+	)
+
+
+def test_script_reports_a_record_that_breaks_the_dtd(pubmed_dir, tmp_path):
+	empty_publication_types(pubmed_dir)
+
+	result = subprocess.run(
+		[sys.executable, str(SCRIPT), "--in", str(pubmed_dir), "--out", str(tmp_path / "out"), "--workers", "2", "--no-progress"],
+		capture_output=True,
+		text=True,
+	)
+
+	assert result.returncode == 1
+	assert "Traceback" not in result.stderr
+	assert result.stderr.strip() == (
+		"Error: baseline/pubmed26n0002.xml.gz: PMID 99000001 (record 0) does not match the PubMed DTD: "
+		"Required element missing: <PublicationTypeList>/<PublicationType>"
+	)
 
 
 def test_rate_out_of_range(pubmed_dir, tmp_path):

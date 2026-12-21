@@ -8,6 +8,7 @@
 - ``article_triples`` and ``article_row`` map one article.
 """
 
+from .files import RecordError
 from .inputs import BuildInputError, InputFile, local_inputs, remote_inputs
 from .mesh_filter import load_mesh_filter
 from .pipeline import ARTICLE_MESH_NAME, ARTICLES_NAME, LATEST_NAME, MAPPING_VERSION, BuildResult, build
@@ -24,6 +25,7 @@ __all__ = [
 	"BuildInputError",
 	"BuildResult",
 	"InputFile",
+	"RecordError",
 	"article_row",
 	"article_triples",
 	"build",
