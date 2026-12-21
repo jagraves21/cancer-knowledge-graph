@@ -2,7 +2,7 @@
 
 [NIH RePORTER](https://reporter.nih.gov/) is NIH's database of the research it funds: every award since FY1985, with its cost, the institutes that paid for it, the organization that received it, its principal investigators, and NIH's spending categories, such as `Cancer` and `Lung`. Each award has a **core project number**, such as `R01CA123456`, which stays the same across the years of a project. NIH publishes all of it for download through [ExPORTER](https://reporter.nih.gov/exporter) as zipped CSV files, one per fiscal year, along with link tables that say which papers (PMIDs) each project lists. ExPORTER lags a year or more behind, so the newest fiscal years come from the [RePORTER API](https://api.reporter.nih.gov/) instead.
 
-The project uses RePORTER for **a DuckDB file** of NIH's awards and the papers that list them. Its `project_publications` table joins to PubMed on `pmid`, which is how a paper's funding is found. The website does not read it yet, so this guide is only needed to work with the funding data.
+The project uses RePORTER for **a DuckDB file** of NIH's awards and the papers that list them. Its `project_publications` table joins to PubMed on `pmid`, which is how a paper's funding is found. The website's API reads it for NIH's dollars per year (the configs in [Running the Website](website.md) point at both builds), but no page shows them yet, so the website runs without it.
 
 RePORTER needs nothing from the other guides, and nothing outside Python. See [`sources/reporter/README.md`](../../sources/reporter/README.md) for every option and every column, including how to take a sample of the projects.
 
@@ -17,7 +17,7 @@ There are two ways through this guide:
 |---|---|---|
 | `data/reporter/raw/` | A Copy of ExPORTER's Files and the API's Newest Years (full build only) | The build |
 | `data/reporter/build/` | Parquet Files and `build.json` | The DuckDB step |
-| `data/reporter/build/reporter.duckdb` | The `projects`, `project_publications`, and `database_info` Tables | Queries, and the webapp later |
+| `data/reporter/build/reporter.duckdb` | The `projects`, `project_publications`, and `database_info` Tables | Queries, and the webapp |
 
 The quick build has the same files in `data/reporter/build-quick/` and has no `raw` directory. Folder names are up to you; these are the paths this guide uses. Every command runs from the repository root.
 

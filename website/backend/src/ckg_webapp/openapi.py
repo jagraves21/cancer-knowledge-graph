@@ -20,6 +20,11 @@ descriptors under C04 Neoplasms), then
 for papers per year for each term.
 
 Counts come from the PubMed build the server was given.
+
+## RePORTER
+
+Use `GET /api/v1/reporter/dollars-per-year` for the dollars NIH awarded
+each fiscal year, in all and by institute.
 """
 
 OPENAPI_TAGS = [
@@ -30,5 +35,9 @@ OPENAPI_TAGS = [
 	{
 		"name": "PubMed",
 		"description": "Find cancer terms and count papers per year.",
+	},
+	{
+		"name": "RePORTER",
+		"description": "NIH's awards and the dollars behind them.",
 	},
 ]

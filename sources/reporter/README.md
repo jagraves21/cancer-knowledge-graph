@@ -51,7 +51,7 @@ sources/reporter/
 |---|---|
 | `ckg_reporter.download` | `ExporterClient` (RePORTER's site or a mirror) and `ExporterFile`, `fetch_mirror` (copy or sample the files locally, with a `manifest.json`), `ExporterMirrorServer` (serve that copy at RePORTER's paths), and `ApiClient` and `fetch_recent` (the newest fiscal years from the RePORTER API). |
 | `ckg_reporter.sample` | `keep_project` and `core_project_num`: deterministic project-hash sampling with a salt, through `ckg_utils.sample`; `sample_zip` writes a sampled copy of a zipped CSV file. |
-| `ckg_reporter.builder` | `build`: a local directory into `projects.parquet`, `project_publications.parquet`, and `build.json`; `PROJECT_COLUMNS` lists the table's columns and types. |
+| `ckg_reporter.builder` | `build`: a local directory into `projects.parquet`, `project_publications.parquet`, and `build.json`; `PROJECT_COLUMNS` lists the table's columns and types; `INSTITUTE_NAMES` maps ExPORTER's codes and former names of institutes to today's acronyms. |
 
 ## How ExPORTER's Data Is Organised
 
@@ -199,7 +199,7 @@ Files keep NIH's names. A sampled file keeps the same CSV members, header, and r
 | `subproject_id` | `VARCHAR` | Set on a part of a center grant; its parent award has the same core number and no `subproject_id`. |
 | `activity`, `application_type`, `funding_mechanism` | `VARCHAR` | Such as `R01`, `5` (a continuing year), and `Research Projects`. |
 | `administering_ic`, `ic_name` | `VARCHAR` | The institute that runs the award, such as `CA` and `National Cancer Institute`. |
-| `funding_ics` | `STRUCT(ic, amount)[]` | Each institute's share of the money. NIH names institutes by acronym (`NCI`) in most years and by code (`CA`) in others. |
+| `funding_ics` | `STRUCT(ic, amount)[]` | Each institute's share of the money, by the acronym NIH uses today, such as `NCI`. ExPORTER writes codes (`CA`) in FY2013 to FY2018, mixed with acronyms, and older files name former divisions (`DCT`) and former names (`NCCAM`); the build maps them all, as the RePORTER API pairs codes with acronyms (`ckg_reporter.builder.INSTITUTE_NAMES`), and adds up an institute listed twice in one award. Names it does not know are kept as written. On a subproject it is the subproject's own share, which its parent's already includes. |
 | `total_cost` | `BIGINT` | Dollars awarded this year. `NULL` on subprojects: their parent's total already includes them, so summing `total_cost` counts each dollar once. |
 | `direct_cost`, `indirect_cost` | `BIGINT` | The split of `total_cost`, from FY2006 on. |
 | `total_cost_sub_project` | `BIGINT` | A subproject's own share. |

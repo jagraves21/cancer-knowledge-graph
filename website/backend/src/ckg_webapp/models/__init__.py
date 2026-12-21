@@ -33,6 +33,12 @@ from .pubmed import (
 	YearCountModel,
 	YearTotalsModel,
 )
+from .reporter import (
+	DollarsPerYearResponse,
+	InstituteSeriesModel,
+	YearAwardsModel,
+	YearDollarsModel,
+)
 from .tree import (
 	LocationModel,
 	PlaceModel,
@@ -56,6 +62,10 @@ __all__ = [
 	"CoTopicsResponse",
 	"TopicSeriesModel",
 	"EvidenceGroupModel",
+	"DollarsPerYearResponse",
+	"InstituteSeriesModel",
+	"YearAwardsModel",
+	"YearDollarsModel",
 	"FunderSeriesModel",
 	"FundingResponse",
 	"FundingYearModel",
