@@ -27,7 +27,9 @@
  *
  * Papers and their NIH grants (term-papers): the term's papers that NIH
  * projects list, newest first, a page at a time, each with its PubMed
- * link and the projects that list it.
+ * link and the projects that list it. Clicking a project's number opens
+ * its grant panel (reporter/projects): its title, people, organization,
+ * dates, dollars per fiscal year, and papers, with a link to RePORTER.
  *
  * The view is kept in the address bar
  * (profile.html?term=D008175&measure=share&other=1&branch=E&tmeasure=papers&funders=country&fmeasure=papers&dby=institute&dmeasure=share&narrower=0&major=1&from=2000&to=2020).
@@ -125,6 +127,18 @@
 		papersNext: document.getElementById("papers-next"),
 		papersPage: document.getElementById("papers-page"),
 		papersNotes: document.getElementById("papers-notes"),
+		grantPanel: document.getElementById("grant-panel"),
+		grantTitle: document.getElementById("grant-title"),
+		grantClose: document.getElementById("grant-close"),
+		grantMessage: document.getElementById("grant-message"),
+		grantDetails: document.getElementById("grant-details"),
+		grantLinks: document.getElementById("grant-links"),
+		grantYears: document.getElementById("grant-years"),
+		grantPapersTitle: document.getElementById("grant-papers-title"),
+		grantPapers: document.getElementById("grant-papers"),
+		grantPrevious: document.getElementById("grant-previous"),
+		grantNext: document.getElementById("grant-next"),
+		grantPage: document.getElementById("grant-page"),
 	};
 
 	var state = {
@@ -138,6 +152,8 @@
 		nihDollars: null, // NIH's dollars by fiscal year, from dollars-per-year
 		papers: null, // the last term-papers response
 		papersOffset: 0,
+		grant: null, // core project number of the open grant panel
+		grantBody: null, // the last projects response
 	};
 
 	var loadNumber = 0;
@@ -145,6 +161,9 @@
 	var fundingLoad = 0;
 	var dollarsLoad = 0;
 	var papersLoad = 0;
+	var grantLoad = 0;
+
+	var REPORTER_URL = "https://reporter.nih.gov/project-details/";
 
 	// Papers per page of Papers and their NIH grants.
 	var PAPERS_PER_PAGE = 25;
@@ -204,6 +223,13 @@
 		});
 		elements.papersNext.addEventListener("click", function () {
 			refreshPapers(state.papersOffset + PAPERS_PER_PAGE);
+		});
+		elements.grantClose.addEventListener("click", closeGrant);
+		elements.grantPrevious.addEventListener("click", function () {
+			openGrant(state.grant, Math.max(0, state.grantBody.offset - PAPERS_PER_PAGE));
+		});
+		elements.grantNext.addEventListener("click", function () {
+			openGrant(state.grant, state.grantBody.offset + PAPERS_PER_PAGE);
 		});
 
 		util.onRedraw(function () {
@@ -640,9 +666,13 @@
 	// One project: its number and title, then its activity code, institute, organization, years, and dollars.
 	function grantItem(grant) {
 		var item = document.createElement("li");
-		var number = document.createElement("strong");
+		var number = document.createElement("button");
 
+		number.type = "button";
+		number.className = "link";
 		number.textContent = grant.core_project_num;
+		number.title = "Show this grant's years, dollars, and papers";
+		number.addEventListener("click", function () { openGrant(grant.core_project_num, 0); });
 		item.appendChild(number);
 
 		if (grant.title) {
@@ -664,6 +694,178 @@
 		}
 
 		return item;
+	}
+
+	// ---- Grant panel ----
+
+	async function openGrant(number, offset) {
+		var load = ++grantLoad;
+		var scroll = state.grant !== number;
+
+		state.grant = number;
+		elements.grantPanel.hidden = false;
+		elements.grantTitle.textContent = number;
+		elements.grantMessage.textContent = "Loading…";
+		elements.grantMessage.classList.remove("error");
+
+		if (scroll) {
+			clearGrant();
+			elements.grantPanel.scrollIntoView({behavior: "smooth", block: "start"});
+		}
+
+		try {
+			var body = await api.project(number, {limit: PAPERS_PER_PAGE, offset: offset});
+		} catch (error) {
+			if (load === grantLoad) {
+				clearGrant();
+				elements.grantMessage.textContent = "Could not load the grant: " + error.message;
+				elements.grantMessage.classList.add("error");
+			}
+
+			return;
+		}
+
+		if (load !== grantLoad) {
+			return;
+		}
+
+		state.grantBody = body;
+		renderGrant();
+	}
+
+	function closeGrant() {
+		++grantLoad;
+		state.grant = null;
+		state.grantBody = null;
+		elements.grantPanel.hidden = true;
+	}
+
+	function clearGrant() {
+		elements.grantDetails.innerHTML = "";
+		elements.grantLinks.innerHTML = "";
+		elements.grantYears.innerHTML = "";
+		elements.grantPapers.innerHTML = "";
+		elements.grantPage.textContent = "";
+		elements.grantPrevious.hidden = true;
+		elements.grantNext.hidden = true;
+	}
+
+	function renderGrant() {
+		var body = state.grantBody;
+
+		clearGrant();
+		elements.grantTitle.textContent = body.core_project_num + (body.title ? ": " + body.title : "");
+
+		var years = body.years.length
+			? (body.years.length === 1 ? "FY" + body.years[0].fiscal_year : "FY" + body.years[0].fiscal_year + "–FY" + body.years[body.years.length - 1].fiscal_year)
+			: null;
+
+		elements.grantMessage.textContent = body.years.length
+			? "NIH awarded " + util.formatDollars(body.total) + " to this project in " + years + "."
+			: "The RePORTER store has papers for this project but no awards.";
+
+		var place = [body.city, body.state, body.country].filter(function (part) { return part; }).join(", ");
+		var dates = body.project_start || body.project_end
+			? (body.project_start || "?") + " to " + (body.project_end || "?")
+			: null;
+
+		[
+			["Activity code", body.activity],
+			["Institute", body.institute],
+			["Organization", body.organization ? body.organization + (place ? " (" + place + ")" : "") : null],
+			["Investigators", body.investigators.length ? body.investigators.join("; ") : null],
+			["Project dates", dates],
+		].forEach(function (pair) {
+			if (!pair[1]) {
+				return;
+			}
+
+			var term = document.createElement("dt");
+			var value = document.createElement("dd");
+
+			term.textContent = pair[0];
+			value.textContent = pair[1];
+			elements.grantDetails.appendChild(term);
+			elements.grantDetails.appendChild(value);
+		});
+
+		if (body.application_id !== null) {
+			var link = document.createElement("a");
+			link.href = REPORTER_URL + body.application_id;
+			link.textContent = "Open in NIH RePORTER";
+			link.target = "_blank";
+			link.rel = "noopener";
+			elements.grantLinks.appendChild(link);
+		}
+
+		renderGrantYears(body);
+		renderGrantPapers(body);
+	}
+
+	function renderGrantYears(body) {
+		if (!body.years.length) {
+			return;
+		}
+
+		var table = document.createElement("table");
+		var head = table.createTHead().insertRow();
+
+		["Fiscal Year", "Award", "NIH Dollars"].forEach(function (text) { addCell(head, "th", text); });
+
+		var rows = table.createTBody();
+
+		body.years.slice().reverse().forEach(function (item) {
+			var row = rows.insertRow();
+			addCell(row, "td", "FY" + item.fiscal_year);
+			addCell(row, "td", item.award || "–");
+			addCell(row, "td", util.formatDollars(item.dollars));
+		});
+
+		var total = table.createTFoot().insertRow();
+		addCell(total, "td", "Total");
+		addCell(total, "td", "");
+		addCell(total, "td", util.formatDollars(body.total));
+
+		elements.grantYears.appendChild(table);
+	}
+
+	function renderGrantPapers(body) {
+		elements.grantPapersTitle.textContent = "Papers (" + util.formatNumber(body.papers_total) + ")";
+
+		if (!body.papers.length) {
+			return;
+		}
+
+		var table = document.createElement("table");
+		table.className = "papers";
+		var head = table.createTHead().insertRow();
+
+		["Paper", "Year", "Journal"].forEach(function (text) { addCell(head, "th", text); });
+
+		var rows = table.createTBody();
+
+		body.papers.forEach(function (paper) {
+			var row = rows.insertRow();
+			var cell = document.createElement("td");
+			var link = document.createElement("a");
+
+			link.href = PUBMED_URL + paper.pmid + "/";
+			link.textContent = "PMID " + paper.pmid;
+			link.title = "Open the paper on PubMed";
+			cell.appendChild(link);
+			row.appendChild(cell);
+
+			addCell(row, "td", paper.year === null ? "–" : String(paper.year));
+			addCell(row, "td", paper.journal || "–");
+		});
+
+		elements.grantPapers.appendChild(table);
+
+		var last = body.offset + body.papers.length;
+
+		elements.grantPage.textContent = util.formatNumber(body.offset + 1) + "–" + util.formatNumber(last) + " of " + util.formatNumber(body.papers_total);
+		elements.grantPrevious.hidden = body.offset === 0;
+		elements.grantNext.hidden = last >= body.papers_total;
 	}
 
 	// ---- Drugs and techniques ----

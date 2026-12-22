@@ -276,6 +276,16 @@ var api = (function () {
 		return get("/reporter/term-papers", params);
 	}
 
+	// GET /api/v1/reporter/projects/{core_project_num}: one NIH project, with a page of its papers.
+	function project(number, options) {
+		var params = new URLSearchParams();
+		options = options || {};
+		params.set("limit", String(options.limit || 25));
+		params.set("offset", String(options.offset || 0));
+
+		return get("/reporter/projects/" + encodeURIComponent(number), params);
+	}
+
 	// GET /api/v1/pubmed/tree/children: what sits directly under a tree number.
 	function treeChildren(parent) {
 		var params = new URLSearchParams();
@@ -302,6 +312,7 @@ var api = (function () {
 		termDollars: termDollars,
 		termDollarsBy: termDollarsBy,
 		termPapers: termPapers,
+		project: project,
 		coTopics: coTopics,
 		termGrowth: termGrowth,
 		cancerTermDollars: cancerTermDollars,

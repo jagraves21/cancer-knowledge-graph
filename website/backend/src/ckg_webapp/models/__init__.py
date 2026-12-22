@@ -42,6 +42,11 @@ from .papers import (
 	TermPaperModel,
 	TermPapersResponse,
 )
+from .projects import (
+	ProjectPaperModel,
+	ProjectResponse,
+	ProjectYearModel,
+)
 from .reporter import (
 	CancerTermDollarsResponse,
 	DollarGroupModel,
@@ -68,6 +73,9 @@ from .status import (
 
 
 __all__ = [
+	"ProjectPaperModel",
+	"ProjectResponse",
+	"ProjectYearModel",
 	"PaperGrantModel",
 	"TermPaperModel",
 	"TermPapersResponse",

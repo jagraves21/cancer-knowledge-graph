@@ -30,7 +30,8 @@ go to a cancer term, traced through the papers projects list.
 `GET /api/v1/reporter/cancer-categories` gives the dollars in NIH's own
 cancer spending categories, and
 `GET /api/v1/reporter/term-papers?term=D008175` lists a term's papers
-with the NIH projects that list them.
+with the NIH projects that list them, and
+`GET /api/v1/reporter/projects/R01CA288849` describes one project.
 """
 
 OPENAPI_TAGS = [
