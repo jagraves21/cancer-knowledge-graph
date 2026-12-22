@@ -4,11 +4,19 @@ from datetime import date
 import duckdb
 import pytest
 
-from ckg_reporter.builder import PROJECT_COLUMNS, PROJECT_PUBLICATIONS_NAME, PROJECTS_NAME, STATE_NAME, build
+from ckg_reporter.builder import (
+	CLINICAL_STUDIES_NAME,
+	PATENTS_NAME,
+	PROJECT_COLUMNS,
+	PROJECT_PUBLICATIONS_NAME,
+	PROJECTS_NAME,
+	STATE_NAME,
+	build,
+)
 from ckg_reporter.download import ExporterClient, ExporterMirrorServer, Manifest, fetch_mirror
 from ckg_utils.http import HTTPTransport
 
-from ..conftest import Site, entry
+from ..conftest import PATENT_CSV, STUDY_CSV, Site, entry
 
 
 # FY1990 in the older layout: FOA_NUMBER, no direct or indirect costs, dates as 9/15/1990.
@@ -43,6 +51,8 @@ def source(tmp_path):
 	)
 	site.add(entry("LINK", "EXPPL", 2023, "RePORTER_PUBLNK_C_2023.zip"), {"RePORTER_PUBLNK_C_2023.csv": LINKS_A})
 	site.add(entry("LINK", "EXPPL", 2024, "RePORTER_PUBLNK_C_2024.zip"), {"RePORTER_PUBLNK_C_2024.csv": LINKS_B})
+	site.add_whole("CLINICALSTUDY", STUDY_CSV)
+	site.add_whole("PATENT", PATENT_CSV)
 
 	return site.root
 
@@ -117,6 +127,39 @@ def test_project_publications_without_duplicates(source, tmp_path):
 	assert result.project_publications == 3
 
 
+def test_clinical_studies(source, tmp_path):
+	result = build(source, tmp_path / "out")
+
+	# The repeat and the row without a project are left out; the rest is as NIH wrote it.
+	assert rows(tmp_path / "out" / CLINICAL_STUDIES_NAME, "nct_id") == [
+		{"core_project_num": "R01CA000001", "nct_id": "NCT00000102", "study_title": 'A "quoted" study', "study_status": "COMPLETED"},
+		{"core_project_num": "P01HL000002", "nct_id": "NCT00000104", "study_title": "Two lines\nof title", "study_status": "RECRUITING"},
+	]
+	assert result.clinical_studies == 2
+
+
+def test_patents(source, tmp_path):
+	result = build(source, tmp_path / "out")
+
+	# A patent can name several projects; an ID loses the tab NIH wrote before it.
+	assert rows(tmp_path / "out" / PATENTS_NAME, "patent_id, core_project_num") == [
+		{"patent_id": "1148459", "core_project_num": "R01CA000001", "patent_title": "FORMULATIONS", "patent_org_name": "OHIO STATE UNIVERSITY"},
+		{"patent_id": "9446125", "core_project_num": "P01HL000002", "patent_title": "ANTIBODIES", "patent_org_name": "UNIV, A"},
+		{"patent_id": "9446125", "core_project_num": "R01CA000001", "patent_title": "ANTIBODIES", "patent_org_name": "UNIV, A"},
+	]
+	assert result.patents == 3
+
+
+def test_without_clinical_studies_or_patents(tmp_path):
+	site = Site(tmp_path / "site")
+	site.add(entry("PROJECT", "EXPPRJ", 2024, "P.zip"), {"P.csv": NEW_HEADER + NEW_ROWS})
+	result = build(site.root, tmp_path / "out")
+
+	assert (result.clinical_studies, result.patents) == (0, 0)
+	assert rows(tmp_path / "out" / PATENTS_NAME, "patent_id") == []
+	assert duckdb.sql(f"DESCRIBE SELECT * FROM read_parquet('{tmp_path / 'out' / CLINICAL_STUDIES_NAME}')").fetchall()[1][0] == "nct_id"
+
+
 def test_build_json(source, tmp_path):
 	build(source, tmp_path / "out")
 	state = json.loads((tmp_path / "out" / STATE_NAME).read_text())
@@ -128,7 +171,10 @@ def test_build_json(source, tmp_path):
 	assert summary["newest_source_created"] == "2025-07-07T14:50:33"
 	assert summary["sample"] is None
 	assert set(state["files"]) == set(Manifest.load(source).files)
-	assert sorted(path.name for path in (tmp_path / "out").iterdir()) == [STATE_NAME, PROJECT_PUBLICATIONS_NAME, PROJECTS_NAME]
+	assert (summary["clinical_studies"], summary["nct_ids"], summary["patents"], summary["patent_ids"]) == (2, 2, 3, 2)
+	assert sorted(path.name for path in (tmp_path / "out").iterdir()) == sorted(
+		[STATE_NAME, PROJECT_PUBLICATIONS_NAME, PROJECTS_NAME, CLINICAL_STUDIES_NAME, PATENTS_NAME]
+	)
 
 
 def test_build_of_a_sample(tmp_path, site):

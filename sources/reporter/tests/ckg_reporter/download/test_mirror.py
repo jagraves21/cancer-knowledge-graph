@@ -7,7 +7,7 @@ from ckg_reporter.download import ExporterClient, ExporterMirrorServer, Manifest
 from ckg_reporter.sample import keep_project
 from ckg_reporter.sample.files import UnexpectedFileError
 
-from ..conftest import entry, project_csv
+from ..conftest import PATENT_CSV, STUDY_CSV, entry, project_csv
 
 
 def client(server):
@@ -119,3 +119,43 @@ def test_a_web_page_in_place_of_a_zip_is_refused(site, tmp_path):
 		fetch_mirror(client(server), tmp_path / "out", groups=("LINK",))
 
 	assert not list((tmp_path / "out").rglob("*.zip*"))
+
+
+def test_clinical_studies_and_patents_are_copied_whole(site, tmp_path):
+	site.add_whole("CLINICALSTUDY", STUDY_CSV)
+	site.add_whole("PATENT", PATENT_CSV)
+
+	with ExporterMirrorServer(site.root) as server:
+		result = fetch_mirror(client(server), tmp_path / "out", rate=0.25, first_year=2024)
+
+	for path in ("files/EXPCS/ClinicalStudies.csv", "files/EXPPAT/Patents.csv"):
+		assert path in result.written
+		assert (tmp_path / "out" / path).read_bytes() == (site.root / path).read_bytes()
+
+	record = Manifest.load(tmp_path / "out").files["files/EXPPAT/Patents.csv"]
+	assert (record["group"], record["key"], record["created"]) == ("PATENT", "1", "2026-12-20T19:30:35.309Z")
+	assert "rows" not in record
+
+
+def test_a_whole_file_is_fetched_again_when_nih_rewrites_it(site, tmp_path):
+	site.add_whole("PATENT", PATENT_CSV)
+
+	with ExporterMirrorServer(site.root) as server:
+		fetch_mirror(client(server), tmp_path / "out", groups=("PATENT",))
+		assert fetch_mirror(client(server), tmp_path / "out", groups=("PATENT",)).skipped == ("files/EXPPAT/Patents.csv",)
+
+	site.add_whole("PATENT", PATENT_CSV, created="2026-12-21T19:30:35.309Z")
+
+	with ExporterMirrorServer(site.root) as server:
+		result = fetch_mirror(client(server), tmp_path / "out", groups=("PATENT",))
+
+	assert result.written == result.updated == ("files/EXPPAT/Patents.csv",)
+
+
+def test_a_whole_file_without_its_header_is_an_error(site, tmp_path):
+	site.add_whole("PATENT", "<html>Not found</html>\n")
+
+	with ExporterMirrorServer(site.root) as server, pytest.raises(UnexpectedFileError, match="expected CSV"):
+		fetch_mirror(client(server), tmp_path / "out", groups=("PATENT",))
+
+	assert not (tmp_path / "out" / "files/EXPPAT/Patents.csv").exists()
