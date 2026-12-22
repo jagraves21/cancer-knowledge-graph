@@ -19,15 +19,16 @@ def test_reads_stores(tmp_path):
 	assert settings.stores["pubmed"].path == Path("data/pubmed.duckdb")
 
 
-@pytest.mark.parametrize(("name", "reporter"), [("build2026-quick", "build-quick"), ("build2026-10", "build")])
-def test_example_configs_are_valid(name, reporter):
-	example = Path(__file__).parents[2] / "examples" / f"{name}.toml"
+@pytest.mark.parametrize(("reporter", "reporter_build"), [("quick", "build-quick"), ("full", "build")])
+@pytest.mark.parametrize(("pubmed", "pubmed_build"), [("quick", "build2026-quick"), ("10", "build2026-10")])
+def test_example_configs_are_valid(pubmed, pubmed_build, reporter, reporter_build):
+	example = Path(__file__).parents[2] / "examples" / f"2026-pubmed-{pubmed}-reporter-{reporter}.toml"
 	stores = load_settings(example).stores
 
 	assert set(stores) == {"pubmed", "mesh", "reporter"}
-	assert stores["pubmed"].path == Path(f"data/pubmed/{name}/pubmed.duckdb")
+	assert stores["pubmed"].path == Path(f"data/pubmed/{pubmed_build}/pubmed.duckdb")
 	assert stores["mesh"].path == Path("data/mesh/build2026/mesh.duckdb")
-	assert stores["reporter"].path == Path(f"data/reporter/{reporter}/reporter.duckdb")
+	assert stores["reporter"].path == Path(f"data/reporter/{reporter_build}/reporter.duckdb")
 
 
 def test_no_stores_is_allowed():

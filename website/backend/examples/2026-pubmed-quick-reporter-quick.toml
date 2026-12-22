@@ -1,0 +1,26 @@
+# The webapp's databases for these builds from docs/local-setup/:
+#
+#	MeSH:     2026 (mesh.md)
+#	PubMed:   the 2026 quick build (pubmed.md)
+#	RePORTER: the quick build (reporter.md)
+#
+# Copy this file to website/backend/webapp.toml. There is nothing to edit
+# if you used the paths in the guides:
+#
+#	cp website/backend/examples/2026-pubmed-quick-reporter-quick.toml \
+#		website/backend/webapp.toml
+#
+# Paths are relative to the directory the server starts in: the
+# repository root.
+
+[stores.pubmed]
+kind = "duckdb"
+path = "data/pubmed/build2026-quick/pubmed.duckdb"
+
+[stores.mesh]
+kind = "duckdb"
+path = "data/mesh/build2026/mesh.duckdb"
+
+[stores.reporter]
+kind = "duckdb"
+path = "data/reporter/build-quick/reporter.duckdb"

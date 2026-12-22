@@ -32,9 +32,12 @@ uv run libs/ckg_duckdb/scripts/load.py data/reporter/build-quick \
 	--out data/reporter/build-quick/reporter.duckdb --overwrite
 
 # 4. The website
-cp website/frontend/examples/one-server.js website/frontend/config.js
+cp website/backend/examples/2026-pubmed-quick-reporter-quick.toml \
+	website/backend/webapp.toml
+cp website/frontend/examples/one-server.js \
+	website/frontend/config.js
 uv run website/backend/scripts/serve.py \
-	--config website/backend/examples/build2026-quick.toml \
+	--config website/backend/webapp.toml \
 	--frontend website/frontend
 ```
 
@@ -85,9 +88,11 @@ flowchart LR
 
 ## Which Builds Go Together
 
-The website has a ready-made config for each of these pairs. Any other mix works too, with a config you edit (see [Configuring the API](website.md#configuring-the-api)).
+Any PubMed build works with any RePORTER build. The website has a config file for each pair in [`website/backend/examples/`](../../website/backend/examples/), all with the 2026 MeSH data. You copy the one for your builds and don't edit it (see [Configuring the API](website.md#configuring-the-api)).
 
-| Config | PubMed | RePORTER | Good For |
+| File | PubMed | RePORTER | Good For |
 |---|---|---|---|
-| `build2026-quick.toml` | Quick Build | Quick Build | Trying everything out in minutes. |
-| `build2026-10.toml` | 10% Sample | Full Build | Charts close to what the full data would show. |
+| `2026-pubmed-quick-reporter-quick.toml` | Quick Build | Quick Build | Trying everything out in minutes. |
+| `2026-pubmed-quick-reporter-full.toml` | Quick Build | Full Build | NIH dollars for every year, without the hours the PubMed sample takes. |
+| `2026-pubmed-10-reporter-quick.toml` | 10% Sample | Quick Build | Fuller paper counts, with one year of NIH dollars. |
+| `2026-pubmed-10-reporter-full.toml` | 10% Sample | Full Build | Charts close to what the full data would show. |
