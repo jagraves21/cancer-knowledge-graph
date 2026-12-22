@@ -17,6 +17,7 @@
  *   nav.termLinks(term, {at, pages})     links to a term on Trends, Breakdown,
  *                                        Profile, and Tree, or only the page
  *                                        ids listed in pages
+ *   nav.termMenu(term, {at, pages})      the same links in a menu, for a row of a table
  */
 
 var nav = (function () {
@@ -53,8 +54,16 @@ var nav = (function () {
 			list.appendChild(item);
 		});
 
+		list.className = "scroll-x";
 		container.innerHTML = "";
 		container.appendChild(list);
+		layout.watchEdges(list);
+
+		var current = list.querySelector('[aria-current="page"]');
+
+		if (current) {
+			layout.keepInView(list, current);
+		}
 	}
 
 	// The Tree page, opened at one place (at) or at every place of a term (ui).
@@ -103,11 +112,18 @@ var nav = (function () {
 			});
 	}
 
+	function termMenu(term, options) {
+		return layout.menuButton("Open in", "Open " + term.name + " on another page", function () {
+			return termLinks(term, options);
+		});
+	}
+
 	return {
 		pages: PAGES,
 		render: render,
 		treeHref: treeHref,
 		treeLink: treeLink,
 		termLinks: termLinks,
+		termMenu: termMenu,
 	};
 })();

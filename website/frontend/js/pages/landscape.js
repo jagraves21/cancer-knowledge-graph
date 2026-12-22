@@ -29,8 +29,12 @@
  * table, with links to the MeSH term each matches. Without typed years
  * the span is the recent period of Rising and falling.
  *
+ * Each is a tab, loaded when it is first opened, and again only after an
+ * option it depends on changes. Rising and falling and the map share one
+ * request, and the categories use its recent period.
+ *
  * The view is kept in the address bar
- * (landscape.html?earlier=2010-2014&recent=2018-2022&measure=papers&min=50&major=1&dyears=2015-2019&centers=1&map=C04.588&ranks=D009371&cyears=2015-2019).
+ * (landscape.html?tab=growth&earlier=2010-2014&recent=2018-2022&measure=papers&min=50&major=1&dyears=2015-2019&centers=1&map=C04.588&ranks=D009371&cyears=2015-2019).
  */
 
 (function () {
@@ -67,13 +71,16 @@
 		nav: document.getElementById("site-nav"),
 		majorOnly: document.getElementById("major-only"),
 		message: document.getElementById("message"),
+		yearError: document.getElementById("year-error"),
+		dollarsYearError: document.getElementById("dollars-year-error"),
+		categoriesYearError: document.getElementById("categories-year-error"),
+		tabOptions: document.querySelectorAll("[data-tabs]"),
 		earlierStart: document.getElementById("earlier-start"),
 		earlierEnd: document.getElementById("earlier-end"),
 		recentStart: document.getElementById("recent-start"),
 		recentEnd: document.getElementById("recent-end"),
 		measure: document.getElementById("measure"),
 		minPapers: document.getElementById("min-papers"),
-		growthSection: document.querySelector(".growth-section"),
 		growthSummary: document.getElementById("growth-summary"),
 		growthChart: document.getElementById("growth-chart"),
 		picked: document.getElementById("picked"),
@@ -89,15 +96,12 @@
 		dollarsNotes: document.getElementById("dollars-notes"),
 		dollarsTable: document.getElementById("dollars-table"),
 		dollarsTableTitle: document.getElementById("dollars-table-title"),
-		mapSection: document.querySelector(".map-section"),
 		mapBreadcrumb: document.getElementById("map-breadcrumb"),
 		mapLegend: document.getElementById("map-legend"),
 		mapChart: document.getElementById("map-chart"),
 		mapPicked: document.getElementById("map-picked"),
 		mapNotes: document.getElementById("map-notes"),
-		ranksSection: document.querySelector(".ranks-section"),
 		ranksBreadcrumb: document.getElementById("ranks-breadcrumb"),
-		ranksMessage: document.getElementById("ranks-message"),
 		ranksChart: document.getElementById("ranks-chart"),
 		ranksNotes: document.getElementById("ranks-notes"),
 		ranksTable: document.getElementById("ranks-table"),
@@ -112,10 +116,8 @@
 
 	var state = {
 		growth: null, // the last term-growth response
-		growthError: null,
 		picked: null, // ui of the dot clicked
 		funding: null, // the last cancer-term-dollars response
-		fundingError: null,
 		fundingPicked: null, // ui of the dollars dot clicked
 		mapPath: MAP_ROOT, // the tree number the map shows the children of
 		mapPicked: null, // ui of the box clicked that has no subterms
@@ -123,13 +125,36 @@
 		ranks: null, // the last subterm-counts response
 		provisionalFrom: null,
 		categories: null, // the last cancer-categories response
-		categoriesError: null,
 	};
 
-	var growthLoad = 0;
-	var fundingLoad = 0;
-	var ranksLoad = 0;
-	var categoriesLoad = 0;
+	var growthAnswer = null; // the promise of the term-growth response for the options chosen
+
+	// ---- Sections, by tab ----
+
+	function section(id, label, data, render) {
+		return panel.create(document.getElementById(id), {label: label, data: data, render: render});
+	}
+
+	var growth = section("growth-panel", "cancer terms", "PubMed data", renderGrowth);
+	var funding = section("dollars-panel", "NIH dollars", "NIH funding data", renderFunding);
+	var map = section("map-panel", "the cancer map", "PubMed data", renderMap);
+	var ranks = section("ranks-panel", "ranks", "PubMed data", renderRanks);
+	var categories = section("categories-panel", "NIH's cancer categories", "NIH funding data", renderCategories);
+
+	// What each tab shows, how it loads, and the options in the address bar that
+	// belong to it: a link without a tab opens the one its options are for.
+	var TABS = {
+		growth: {section: growth, load: refreshGrowth, params: []},
+		dollars: {section: funding, load: refreshFunding, params: ["dyears", "centers"]},
+		map: {section: map, load: refreshMap, params: ["map"]},
+		ranks: {section: ranks, load: refreshRanks, params: ["ranks"]},
+		categories: {section: categories, load: refreshCategories, params: ["cyears"]},
+	};
+
+	var stale = new Set(Object.keys(TABS)); // tabs to load when next opened
+	var tabs = layout.tabs(document.querySelector(".tabs"), openTab);
+	var updateFilters = layout.filters();
+	var startTab = "growth"; // from the address bar
 
 	// ---- Start up ----
 
@@ -137,55 +162,81 @@
 		elements.apiDocs.href = api.docsUrl;
 		readAddress();
 
-		elements.majorOnly.addEventListener("change", function () {
-			refreshGrowth();
-			refreshFunding();
-			refreshRanks();
+		elements.majorOnly.addEventListener("change", function () { reload(["growth", "map", "dollars", "ranks"]); });
+
+		[elements.earlierStart, elements.earlierEnd, elements.minPapers].forEach(function (input) {
+			input.addEventListener("change", function () { reload(["growth", "map"]); });
+		});
+
+		// The other tabs use the recent period unless they have years of their own.
+		[elements.recentStart, elements.recentEnd].forEach(function (input) {
+			input.addEventListener("change", function () { reload(["growth", "map", "dollars", "categories"]); });
 		});
 
 		[elements.dollarsStart, elements.dollarsEnd, elements.includeCenters].forEach(function (input) {
-			input.addEventListener("change", refreshFunding);
-		});
-
-		[elements.earlierStart, elements.earlierEnd, elements.recentStart, elements.recentEnd, elements.minPapers].forEach(function (input) {
-			input.addEventListener("change", refreshGrowth);
-		});
-
-		[elements.recentStart, elements.recentEnd].forEach(function (input) {
-			input.addEventListener("change", function () {
-				if (!typedPeriod(options().dollarYears)) {
-					refreshFunding();
-				}
-			});
+			input.addEventListener("change", function () { reload(["dollars"]); });
 		});
 
 		[elements.categoriesStart, elements.categoriesEnd].forEach(function (input) {
-			input.addEventListener("change", refreshCategories);
+			input.addEventListener("change", function () { reload(["categories"]); });
 		});
 
 		elements.measure.addEventListener("change", function () {
 			writeAddress();
-			renderGrowth();
+			redrawTab();
 		});
 
-		util.onRedraw(function () {
-			renderGrowth(); // Draws the map too.
-			renderFunding();
-			renderRanks();
-		});
-
-		checkStores();
-		refreshGrowth();
-		refreshFunding();
-		refreshRanks();
+		util.onRedraw(redrawTab);
+		util.checkStores(elements.message);
+		tabs.show(startTab);
 	}
 
-	async function checkStores() {
-		var problem = await util.checkStores(["pubmed", "mesh"]);
+	function openTab(id) {
+		elements.tabOptions.forEach(function (element) {
+			element.hidden = element.dataset.tabs.split(" ").indexOf(id) === -1;
+		});
+		updateFilters();
+		writeAddress();
 
-		if (problem) {
-			showMessage(problem, true);
+		if (stale.has(id)) {
+			if (yearsFit(id)) {
+				stale.delete(id);
+				TABS[id].load();
+			}
+		} else {
+			redrawTab(); // The window may have changed size since it was last shown.
 		}
+	}
+
+	function redrawTab() {
+		TABS[tabs.current()].section.redraw();
+	}
+
+	// An option changed: load the open tab again, and the others when they are opened.
+	function reload(ids) {
+		if (ids.indexOf("growth") !== -1) {
+			growthAnswer = null;
+		}
+
+		ids.forEach(function (id) { stale.add(id); });
+		openTab(tabs.current());
+	}
+
+	function yearsFit(id) {
+		var periods = util.checkYears(elements.yearError, [
+			[elements.earlierStart, elements.earlierEnd],
+			[elements.recentStart, elements.recentEnd],
+		]);
+
+		if (id === "dollars") {
+			return util.checkYears(elements.dollarsYearError, [[elements.dollarsStart, elements.dollarsEnd]]) && periods;
+		}
+
+		if (id === "categories") {
+			return util.checkYears(elements.categoriesYearError, [[elements.categoriesStart, elements.categoriesEnd]]);
+		}
+
+		return id === "ranks" || periods;
 	}
 
 	function options() {
@@ -212,60 +263,42 @@
 
 	// ---- Rising and falling ----
 
-	async function refreshGrowth() {
-		writeAddress();
-
-		var chosen = options();
-		var number = ++growthLoad;
-
-		elements.growthSummary.textContent = "Loading…";
-		elements.growthSummary.classList.remove("error");
-
-		try {
-			var body = await api.termGrowth({
+	// Two tabs draw the same answer, and two more use its years, so it is asked for once.
+	function fetchGrowth() {
+		if (!growthAnswer) {
+			var chosen = options();
+			var answer = api.termGrowth({
 				majorOnly: chosen.majorOnly,
 				earlier: typedPeriod(chosen.earlier),
 				recent: typedPeriod(chosen.recent),
 				minPapers: chosen.minPapers,
 			});
-		} catch (error) {
-			if (number === growthLoad) {
-				state.growth = null;
-				state.growthError = "Could not compare the terms: " + error.message;
-				renderGrowth();
-				refreshCategories();
-			}
 
-			return;
+			growthAnswer = answer;
+			answer.then(function (body) {
+				state.provisionalFrom = body.provisional_from;
+			}, function () {
+				if (growthAnswer === answer) {
+					growthAnswer = null; // So that trying again asks again.
+				}
+			});
 		}
 
-		if (number !== growthLoad) {
-			return;
-		}
+		return growthAnswer;
+	}
 
+	function keepGrowth(body) {
 		state.growth = body;
-		state.growthError = null;
-		state.provisionalFrom = body.provisional_from;
-		renderGrowth();
-		renderRanks(); // The provisional years are known now.
-		refreshCategories(); // So is the recent period.
+	}
+
+	function refreshGrowth() {
+		growth.load(fetchGrowth, keepGrowth);
 	}
 
 	function renderGrowth() {
 		var body = state.growth;
 
-		elements.growthChart.innerHTML = "";
-		elements.growthNotes.innerHTML = "";
-		elements.growthTable.innerHTML = "";
 		elements.picked.hidden = true;
-		elements.growthSummary.classList.toggle("error", Boolean(state.growthError));
-
-		renderMap();
-
-		if (!body) {
-			elements.growthSummary.textContent = state.growthError || "";
-			return;
-		}
 
 		[["earlierStart", "earlier", "start_year"], ["earlierEnd", "earlier", "end_year"], ["recentStart", "recent", "start_year"], ["recentEnd", "recent", "end_year"]].forEach(function (field) {
 			elements[field[0]].placeholder = String(body[field[1]][field[2]]);
@@ -285,7 +318,7 @@
 			" with fewer than " + util.formatNumber(body.min_papers) + " papers in the two periods together, or none in one of them, are left out.";
 
 		if (!body.terms.length) {
-			renderGrowthNotes(body, chosen);
+			growth.empty("No cancer term has at least " + util.formatNumber(body.min_papers) + " papers in these years. Lower At least to see more.");
 			return;
 		}
 
@@ -300,7 +333,7 @@
 			selected: state.picked,
 			onSelect: function (point) {
 				state.picked = point.id;
-				renderGrowth();
+				growth.redraw();
 			},
 			label: measure.axis + " from " + earlier + " to " + recent + " against papers a year, for every cancer term shown",
 		});
@@ -382,8 +415,9 @@
 		rank.className = "link";
 		rank.textContent = "Rank its subterms";
 		rank.addEventListener("click", function () {
-			setRanksTerm(term);
-			elements.ranksSection.scrollIntoView({behavior: "smooth"});
+			state.ranksTerm = {ui: term.ui, name: term.name};
+			stale.add("ranks");
+			tabs.show("ranks");
 		});
 		elements.picked.appendChild(rank);
 	}
@@ -408,7 +442,7 @@
 			notes.push("Major topic only: a paper counts only when the term, or a narrower one, is one of its main subjects, as marked by NLM's indexers. Cancer papers are counted the same way.");
 		}
 
-		addNotes(elements.growthNotes, notes);
+		panel.notes(elements.growthNotes, notes);
 	}
 
 	function renderGrowthTable(body, chosen) {
@@ -417,6 +451,7 @@
 		var recent = periodLabel(body.recent);
 		var terms = body.terms.slice().sort(function (a, b) { return b[field] - a[field]; });
 
+		elements.growthTable.innerHTML = "";
 		elements.growthTableTitle.textContent = "Cancer terms: papers a year, " + earlier + " against " + recent;
 
 		var table = document.createElement("table");
@@ -438,7 +473,7 @@
 
 			var actions = document.createElement("td");
 			actions.className = "actions";
-			nav.termLinks(term).forEach(function (link) { actions.appendChild(link); });
+			actions.appendChild(nav.termMenu(term));
 			row.appendChild(actions);
 		});
 
@@ -455,38 +490,18 @@
 
 	// ---- Dollars and papers ----
 
-	async function refreshFunding() {
-		writeAddress();
-
+	function refreshFunding() {
 		var chosen = options();
-		var number = ++fundingLoad;
 
-		elements.dollarsSummary.textContent = "Loading…";
-		elements.dollarsSummary.classList.remove("error");
-
-		try {
-			var body = await api.cancerTermDollars({
+		funding.load(function () {
+			return api.cancerTermDollars({
 				years: typedPeriod(chosen.dollarYears) || typedPeriod(chosen.recent),
 				includeCenters: chosen.includeCenters,
 				majorOnly: chosen.majorOnly,
 			});
-		} catch (error) {
-			if (number === fundingLoad) {
-				state.funding = null;
-				state.fundingError = "Could not load NIH dollars: " + error.message;
-				renderFunding();
-			}
-
-			return;
-		}
-
-		if (number !== fundingLoad) {
-			return;
-		}
-
-		state.funding = body;
-		state.fundingError = null;
-		renderFunding();
+		}, function (body) {
+			state.funding = body;
+		});
 	}
 
 	// Papers per $1M of a term, or of all cancer research: its share of papers over its dollars, both shared the same way.
@@ -497,16 +512,7 @@
 	function renderFunding() {
 		var body = state.funding;
 
-		elements.dollarsChart.innerHTML = "";
-		elements.dollarsNotes.innerHTML = "";
-		elements.dollarsTable.innerHTML = "";
 		elements.dollarsPicked.hidden = true;
-		elements.dollarsSummary.classList.toggle("error", Boolean(state.fundingError));
-
-		if (!body) {
-			elements.dollarsSummary.textContent = state.fundingError || "";
-			return;
-		}
 
 		elements.dollarsStart.placeholder = String(body.start_year);
 		elements.dollarsEnd.placeholder = String(body.end_year);
@@ -515,7 +521,7 @@
 		var rate = perMillion(body.all_cancer);
 
 		if (!body.all_cancer.dollars || !body.terms.length) {
-			elements.dollarsSummary.textContent = "No NIH project lists a cancer paper in " + years + ".";
+			funding.empty("No NIH project lists a cancer paper in " + years + ".");
 			return;
 		}
 
@@ -536,7 +542,7 @@
 			selected: state.fundingPicked,
 			onSelect: function (point) {
 				state.fundingPicked = point.id;
-				renderFunding();
+				funding.redraw();
 			},
 			label: "Papers per $1M against NIH dollars, " + years + ", for every cancer term shown",
 		});
@@ -614,8 +620,8 @@
 
 	function renderFundingNotes(body) {
 		var notes = [
-			"Across is each term's NIH dollars, traced through papers as on the Profile page: a project's dollars each year are shared equally among the papers it lists, and each paper's share among its cancer terms. A term counts its narrower terms, so broad terms such as Neoplasms by Site include their subterms.",
 			"Up is the term's papers per $1M against all cancer research: its papers from these years that a project NIH paid for in them lists, over its dollars. A paper with several cancer terms counts in part for each, as its dollars do, so a term gains nothing from sharing papers with others. Dots above the dashed line got more papers for their money than cancer research as a whole; dots low on the right are well funded but publish less for it. Both axes are logarithmic.",
+			"Across is each term's NIH dollars, traced through papers as on the Profile page: a project's dollars each year are shared equally among the papers it lists, and each paper's share among its cancer terms. A term counts its narrower terms, so broad terms such as Neoplasms by Site include their subterms.",
 			body.include_centers
 				? "Center grants (P30 and P50) are included. One cancer center grant can list tens of thousands of papers, so they can swamp papers per $1M."
 				: "Center grants (P30 and P50) are left out of dollars and papers alike: one cancer center grant can list tens of thousands of papers, which would swamp papers per $1M. Check Include center grants to count them.",
@@ -630,10 +636,11 @@
 			notes.push("Major topic only: a paper's cancer terms are only its major topics, for dollars and papers alike.");
 		}
 
-		addNotes(elements.dollarsNotes, notes);
+		panel.notes(elements.dollarsNotes, notes);
 	}
 
 	function renderFundingTable(body, rate, years) {
+		elements.dollarsTable.innerHTML = "";
 		elements.dollarsTableTitle.textContent = "Cancer terms by NIH dollars, " + years;
 
 		var table = document.createElement("table");
@@ -655,7 +662,7 @@
 
 			var actions = document.createElement("td");
 			actions.className = "actions";
-			nav.termLinks(term).forEach(function (link) { actions.appendChild(link); });
+			actions.appendChild(nav.termMenu(term));
 			row.appendChild(actions);
 		});
 
@@ -703,15 +710,17 @@
 			: d3.interpolateLab(neutral, util.colorFor(2))(-t);
 	}
 
+	function refreshMap() {
+		map.load(fetchGrowth, keepGrowth);
+	}
+
 	function renderMap() {
 		var body = state.growth;
 
-		elements.mapChart.innerHTML = "";
-		elements.mapNotes.innerHTML = "";
 		elements.mapPicked.hidden = true;
-		elements.mapSection.hidden = !body || !body.terms.length;
 
-		if (!body || !body.terms.length) {
+		if (!body.terms.length) {
+			map.empty("No cancer term has at least " + util.formatNumber(body.min_papers) + " papers in these years. Lower At least to see more.");
 			return;
 		}
 
@@ -766,6 +775,7 @@
 		renderMapLegend();
 
 		if (!boxes.length) {
+			elements.mapChart.innerHTML = "";
 			elements.mapPicked.hidden = false;
 			elements.mapPicked.textContent = "No subterms here have enough papers to show. Lower At least above to see more.";
 			return;
@@ -781,7 +791,7 @@
 					state.mapPicked = box.id;
 				}
 
-				renderMap();
+				map.redraw();
 			},
 			label: "Cancer terms under " + mapName(index, state.mapPath) + ", sized by papers a year in " + recent + " and colored by the change in share of cancer papers",
 		});
@@ -817,7 +827,7 @@
 					state.mapPath = number;
 					state.mapPicked = null;
 					writeAddress();
-					renderMap();
+					map.redraw();
 				});
 				item.appendChild(button);
 			} else {
@@ -878,17 +888,17 @@
 
 	function renderMapNotes(body, boxes) {
 		var notes = [
-			"Each box is one term, sized by its papers a year in " + periodLabel(body.recent) + " with narrower terms, as on Trends. A paper can be in several boxes, so the boxes at one level can add up to more than the term above them, and a term's own papers that are in none of its subterms have no box.",
 			"Color is the change in the term's share of cancer papers from " + periodLabel(body.earlier) + ": blue gained ground, orange lost it, and gray kept pace with cancer research. The color stops getting stronger past halving or doubling.",
+			"Each box is one term, sized by its papers a year in " + periodLabel(body.recent) + " with narrower terms, as on Trends. A paper can be in several boxes, so the boxes at one level can add up to more than the term above them, and a term's own papers that are in none of its subterms have no box.",
 			"A term that sits in two places in the cancer tree, as many histologic types do, appears in both, with the same papers.",
-			"As in the scatter above, terms with fewer than " + util.formatNumber(body.min_papers) + " papers in the two periods, or none in one of them, are left out, along with their subterms. Lower At least to see more of the tree.",
+			"As on Rising and Falling, terms with fewer than " + util.formatNumber(body.min_papers) + " papers in the two periods, or none in one of them, are left out, along with their subterms. Lower At least to see more of the tree.",
 		];
 
 		if (boxes.some(function (box) { return box.zoomable; })) {
 			notes.push("Boxes marked › have subterms: click one to zoom in, and use the path above the map to go back up.");
 		}
 
-		addNotes(elements.mapNotes, notes);
+		panel.notes(elements.mapNotes, notes);
 	}
 
 	// ---- Ranks by decade ----
@@ -898,39 +908,25 @@
 		refreshRanks();
 	}
 
-	async function refreshRanks() {
+	function refreshRanks() {
 		writeAddress();
 		renderRanksBreadcrumb();
 
-		var number = ++ranksLoad;
+		var ui = state.ranksTerm.ui;
+		var majorOnly = options().majorOnly;
 
-		elements.ranksMessage.textContent = "Loading…";
-		elements.ranksMessage.classList.remove("error");
+		ranks.load(function () {
+			return api.subtermCounts(ui, {majorOnly: majorOnly, limit: MAX_SUBTERMS});
+		}, function (body) {
+			state.ranks = body;
+			state.ranksTerm = body.term;
+			renderRanksBreadcrumb();
+		});
 
-		try {
-			var body = await api.subtermCounts(state.ranksTerm.ui, {majorOnly: options().majorOnly, limit: MAX_SUBTERMS});
-		} catch (error) {
-			if (number === ranksLoad) {
-				state.ranks = null;
-				elements.ranksChart.innerHTML = "";
-				elements.ranksTable.innerHTML = "";
-				elements.ranksNotes.innerHTML = "";
-				elements.ranksMessage.textContent = "Could not load the ranks: " + error.message;
-				elements.ranksMessage.classList.add("error");
-			}
-
-			return;
+		// A note says which years are provisional; the ranks do not wait for it.
+		if (state.provisionalFrom === null) {
+			fetchGrowth().then(ranks.redraw, function () {});
 		}
-
-		if (number !== ranksLoad) {
-			return;
-		}
-
-		state.ranks = body;
-		state.ranksTerm = body.term;
-		writeAddress();
-		renderRanksBreadcrumb();
-		renderRanks();
 	}
 
 	function renderRanksBreadcrumb() {
@@ -951,7 +947,7 @@
 
 		var current = document.createElement("li");
 		current.setAttribute("aria-current", "page");
-		current.textContent = state.ranksTerm.name;
+		current.textContent = state.ranksTerm.name || state.ranksTerm.ui;
 		list.appendChild(current);
 
 		elements.ranksBreadcrumb.innerHTML = "";
@@ -1020,40 +1016,30 @@
 	function renderRanks() {
 		var result = state.ranks;
 
-		elements.ranksChart.innerHTML = "";
-		elements.ranksChart.style.height = "";
-		elements.ranksTable.innerHTML = "";
-		elements.ranksNotes.innerHTML = "";
-
-		if (!result) {
-			return;
-		}
-
 		var name = result.term.name;
 		var columns = decades(result);
 
 		if (!result.subterm_count) {
-			elements.ranksMessage.textContent = name + " has no subterms in MeSH, so there is nothing to rank. Choose a term higher up.";
+			ranks.empty(name + " has no subterms in MeSH, so there is nothing to rank. Choose a term higher up.");
 			return;
 		}
 
 		if (!columns.length) {
-			elements.ranksMessage.textContent = "No papers for " + name + ".";
+			ranks.empty("No papers for " + name + ".");
 			return;
 		}
-
-		elements.ranksMessage.textContent = "";
 
 		var series = rankSeries(result, columns);
 
 		bumpChart.draw(elements.ranksChart, columns.map(function (c) { return c.label; }), series, {
+			shortColumns: columns.map(function (c) { return "’" + String(c.start).slice(2) + "s"; }),
 			onSelect: function (s) { setRanksTerm(s); },
 			label: "Ranks of the subterms of " + name + " by papers in each decade",
 		});
 
 		var notes = [
 			"Each decade ranks the subterms of " + name + " by their papers in it, with narrower terms, as on the Breakdown page with full counting: a paper in two subterms counts for both. A subterm with no papers in a decade is not ranked there, which leaves a gap in its line.",
-			"Colors mark the top eight in the newest decade. Hover a line to see its rank and papers in every decade; click an underlined name to rank its own subterms.",
+			"Colors mark the top eight in the newest decade. Point at a line, or tap it, to see its rank and papers in every decade.",
 		];
 
 		if (result.other) {
@@ -1063,22 +1049,23 @@
 		var lastColumn = columns[columns.length - 1];
 
 		if (lastColumn.end < lastColumn.start + 9) {
-			notes.push("The newest decade is not over: it counts " + lastColumn.start + " to " + lastColumn.end + " only, so compare its ranks, not its papers, with the decades before.");
+			notes.unshift("The newest decade is not over: it counts " + lastColumn.start + " to " + lastColumn.end + " only, so compare its ranks, not its papers, with the decades before.");
 		}
 
 		if (state.provisionalFrom !== null && lastColumn.end >= state.provisionalFrom) {
-			notes.push("It includes provisional years (from " + state.provisionalFrom + " on), whose counts will still rise as papers are indexed.");
+			notes.push("The newest decade includes provisional years (from " + state.provisionalFrom + " on), whose counts will still rise as papers are indexed.");
 		}
 
 		if (options().majorOnly) {
 			notes.push("Major topic only: a paper counts only when the subterm, or a narrower one, is one of its main subjects.");
 		}
 
-		addNotes(elements.ranksNotes, notes);
+		panel.notes(elements.ranksNotes, notes);
 		renderRanksTable(result, columns, series);
 	}
 
 	function renderRanksTable(result, columns, series) {
+		elements.ranksTable.innerHTML = "";
 		elements.ranksTableTitle.textContent = "Ranks of the subterms of " + result.term.name;
 
 		var table = document.createElement("table");
@@ -1111,7 +1098,7 @@
 
 			var actions = document.createElement("td");
 			actions.className = "actions";
-			nav.termLinks(s).forEach(function (link) { actions.appendChild(link); });
+			actions.appendChild(nav.termMenu(s));
 			row.appendChild(actions);
 		});
 
@@ -1120,45 +1107,25 @@
 
 	// ---- NIH's cancer categories ----
 
-	// Typed years, else the recent period of Rising and falling, else the server's default.
-	function categoryYears() {
+	// Over the typed years, else the recent period of Rising and falling, else the server's default.
+	function refreshCategories() {
 		var typed = typedPeriod(options().categoryYears);
 
-		if (typed) {
-			return typed;
-		}
+		categories.load(async function () {
+			var recent = null;
 
-		var recent = state.growth && state.growth.recent;
-		return recent ? [recent.start_year, recent.end_year] : null;
-	}
-
-	async function refreshCategories() {
-		writeAddress();
-
-		var number = ++categoriesLoad;
-
-		elements.categoriesSummary.textContent = "Loading…";
-		elements.categoriesSummary.classList.remove("error");
-
-		try {
-			var body = await api.cancerCategories({years: categoryYears()});
-		} catch (error) {
-			if (number === categoriesLoad) {
-				state.categories = null;
-				state.categoriesError = "Could not sum NIH's cancer categories: " + error.message;
-				renderCategories();
+			if (!typed) {
+				try {
+					recent = (await fetchGrowth()).recent;
+				} catch (error) {
+					// The categories do not need PubMed.
+				}
 			}
 
-			return;
-		}
-
-		if (number !== categoriesLoad) {
-			return;
-		}
-
-		state.categories = body;
-		state.categoriesError = null;
-		renderCategories();
+			return api.cancerCategories({years: typed || (recent ? [recent.start_year, recent.end_year] : null)});
+		}, function (body) {
+			state.categories = body;
+		});
 	}
 
 	function fiscalLabel(body) {
@@ -1168,14 +1135,7 @@
 	function renderCategories() {
 		var body = state.categories;
 
-		elements.categoriesNotes.innerHTML = "";
 		elements.categoriesTable.innerHTML = "";
-		elements.categoriesSummary.classList.toggle("error", Boolean(state.categoriesError));
-
-		if (!body) {
-			elements.categoriesSummary.textContent = state.categoriesError || "";
-			return;
-		}
 
 		if (body.start_year !== null) {
 			elements.categoriesStart.placeholder = String(body.start_year);
@@ -1186,7 +1146,7 @@
 		var cancer = body.categories.filter(function (item) { return item.name === "Cancer"; })[0];
 
 		if (!body.categories.length) {
-			elements.categoriesSummary.textContent = "NIH's cancer categories have no dollars" + (span ? " in " + span : "") + ".";
+			categories.empty("NIH's cancer categories have no dollars" + (span ? " in " + span : "") + ".");
 			return;
 		}
 
@@ -1195,9 +1155,9 @@
 				util.formatNumber(cancer.awards) + " projects. The other " + (body.categories.length - 1) + " cancer categories below overlap with it and with each other."
 			: "NIH's cancer categories in " + span + ".";
 
-		addNotes(elements.categoriesNotes, [
+		panel.notes(elements.categoriesNotes, [
+			"The categories overlap: a lung cancer award is in Cancer and Lung Cancer alike, and an award on several cancers is in each. They add up to more than Cancer.",
 			"These are NIH's own numbers, not traced through papers. NIH's RCDC system tags each award with its spending categories from the award's text, from FY2008 on, and an award counts in full in every category it has.",
-			"So the categories overlap: a lung cancer award is in Cancer and Lung Cancer alike, and an award on several cancers is in each. They add up to more than Cancer.",
 			"Some categories began later than others, and NIH renames them now and then: Colo-Rectal Cancer became Colorectal Cancer in FY2024, and both count here. Since gives the first fiscal year a category has awards.",
 			"Dollars are what each award got in each fiscal year, October to September, not adjusted for inflation. The parts of center grants are not counted on their own, since their parent's dollars include them.",
 		]);
@@ -1227,7 +1187,7 @@
 			actions.className = "actions";
 
 			if (item.ui) {
-				nav.termLinks({ui: item.ui, name: item.name}).forEach(function (link) { actions.appendChild(link); });
+				actions.appendChild(nav.termMenu({ui: item.ui, name: item.name}));
 			}
 
 			row.appendChild(actions);
@@ -1238,22 +1198,10 @@
 
 	// ---- Shared bits ----
 
-	function addNotes(list, notes) {
-		notes.forEach(function (text) {
-			var item = document.createElement("li");
-			item.textContent = text;
-			list.appendChild(item);
-		});
-	}
-
 	function addCell(row, tag, text) {
 		var cell = document.createElement(tag);
 		cell.textContent = text;
 		row.appendChild(cell);
-	}
-
-	function showMessage(text, isError) {
-		util.showMessage(elements.message, text, isError);
 	}
 
 	// ---- Address bar ----
@@ -1276,26 +1224,33 @@
 		elements.dollarsEnd.value = dollarYears ? dollarYears[2] : "";
 		elements.includeCenters.checked = params.get("centers") === "1";
 
-		var map = params.get("map");
+		var mapPath = params.get("map");
 
-		if (/^C04(\.\d+)*$/.test(map || "")) {
-			state.mapPath = map;
+		if (/^C04(\.\d+)*$/.test(mapPath || "")) {
+			state.mapPath = mapPath;
 		}
 
-		var ranks = params.get("ranks");
+		var ranksUi = params.get("ranks");
 
-		if (/^D\d+$/.test(ranks || "")) {
-			state.ranksTerm = {ui: ranks, name: ranks}; // The name arrives with the first answer.
+		if (/^D\d+$/.test(ranksUi || "")) {
+			state.ranksTerm = {ui: ranksUi, name: null}; // The name arrives with the first answer.
 		}
 
 		var cyears = /^(\d{4})-(\d{4})$/.exec(params.get("cyears") || "");
 		elements.categoriesStart.value = cyears ? cyears[1] : "";
 		elements.categoriesEnd.value = cyears ? cyears[2] : "";
+		updateFilters();
+
+		startTab = TABS[params.get("tab")] ? params.get("tab") : Object.keys(TABS).find(function (id) {
+			return TABS[id].params.some(function (name) { return params.has(name); });
+		}) || "growth";
 	}
 
 	function writeAddress() {
 		var params = new URLSearchParams();
 		var chosen = options();
+
+		params.set("tab", tabs.current() || startTab);
 
 		[["earlier", chosen.earlier], ["recent", chosen.recent], ["cyears", chosen.categoryYears]].forEach(function (period) {
 			if (typedPeriod(period[1])) {

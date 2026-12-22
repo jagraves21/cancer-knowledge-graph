@@ -30,7 +30,7 @@ var lineChart = (function () {
 		options = options || {};
 		container.innerHTML = "";
 
-		if (!series.length || !series[0].values.length) {
+		if (!series.length || !series[0].values.length || !container.clientWidth) {
 			return;
 		}
 
@@ -184,12 +184,13 @@ var lineChart = (function () {
 		}
 
 		// An invisible rectangle over the plot catches the pointer.
-		plot.append("rect")
+		var cover = plot.append("rect")
+			.attr("class", "hover-cover")
 			.attr("width", frame.plotWidth)
 			.attr("height", frame.plotHeight)
-			.attr("fill", "transparent")
-			.on("pointermove", show)
-			.on("pointerleave", hide);
+			.attr("fill", "transparent");
+
+		chartParts.hover(cover, frame.container, show, hide);
 	}
 
 	return {

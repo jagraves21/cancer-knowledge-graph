@@ -26,7 +26,6 @@ var stateMap = (function () {
 	var ATLAS = "vendor/us-atlas/states-albers-10m.json";
 	var WIDTH = 975;
 	var HEIGHT = 610;
-	var LEGEND_HEIGHT = 44;
 
 	var atlas = null;
 
@@ -48,6 +47,10 @@ var stateMap = (function () {
 
 		container.innerHTML = "";
 
+		if (!container.clientWidth) {
+			return;
+		}
+
 		var formatValue = options.formatValue || d3.format(",d");
 		var styles = getComputedStyle(document.documentElement);
 		var background = styles.getPropertyValue("--surface-1").trim() || "#ffffff";
@@ -59,9 +62,11 @@ var stateMap = (function () {
 		var borders = topojson.mesh(topology, topology.objects.states, function (a, b) { return a !== b; });
 		var path = d3.geoPath();
 
+		chartParts.rampLegend(container, shade, max, formatValue, options.legendLabel);
+
 		var svg = d3.select(container)
 			.append("svg")
-			.attr("viewBox", [0, -LEGEND_HEIGHT, WIDTH, HEIGHT + LEGEND_HEIGHT].join(" "))
+			.attr("viewBox", [0, 0, WIDTH, HEIGHT].join(" "))
 			.attr("role", "img")
 			.attr("aria-label", options.label || "Map of the US states");
 
@@ -70,7 +75,7 @@ var stateMap = (function () {
 			.attr("class", "tooltip")
 			.style("display", "none");
 
-		svg.append("g")
+		var shapes = svg.append("g")
 			.selectAll("path")
 			.data(states)
 			.join("path")
@@ -79,25 +84,23 @@ var stateMap = (function () {
 			.attr("fill", function (d) {
 				var value = values[d.properties.name];
 				return value ? shade(value) : null;
-			})
-			.on("mousemove", function (event, d) {
-				var name = d.properties.name;
-				var value = values[name];
-				var rows = [{name: name, color: value ? shade(value) : null, value: value ? formatValue(value) : "–"}];
+			});
 
-				if (options.details) {
-					rows = rows.concat(options.details(name).map(function (row) { return {name: row.name, color: null, value: row.value}; }));
-				}
+		chartParts.hover(shapes, container, function (event, d) {
+			var name = d.properties.name;
+			var value = values[name];
+			var rows = [{name: name, color: value ? shade(value) : null, value: value ? formatValue(value) : "–"}];
 
-				showTooltip(box, container, rows, event);
-			})
-			.on("mouseleave", function () { box.style("display", "none"); });
+			if (options.details) {
+				rows = rows.concat(options.details(name).map(function (row) { return {name: row.name, color: null, value: row.value}; }));
+			}
+
+			showTooltip(box, container, rows, event);
+		}, function () { box.style("display", "none"); });
 
 		svg.append("path")
 			.attr("class", "state-borders")
 			.attr("d", path(borders));
-
-		drawLegend(svg, shade, max, formatValue, options.legendLabel || "");
 	}
 
 	function showTooltip(box, container, rows, event) {
@@ -125,29 +128,6 @@ var stateMap = (function () {
 		}
 
 		box.style("left", Math.max(0, left) + "px").style("top", Math.max(0, top) + "px");
-	}
-
-	// A shaded bar from 0 to the highest value, top left, as in the heatmap.
-	function drawLegend(svg, shade, max, formatValue, label) {
-		var width = 240;
-		var legend = svg.append("g").attr("class", "heat-legend").attr("transform", "translate(0," + (-LEGEND_HEIGHT + 6) + ")");
-		var id = "state-map-gradient";
-		var gradient = svg.append("defs").append("linearGradient").attr("id", id);
-
-		d3.range(0, 1.01, 0.1).forEach(function (t) {
-			gradient.append("stop")
-				.attr("offset", t * 100 + "%")
-				.attr("stop-color", shade(t * t * max));
-		});
-
-		legend.append("rect")
-			.attr("width", width)
-			.attr("height", 10)
-			.attr("fill", "url(#" + id + ")");
-
-		legend.append("text").attr("y", 26).text(formatValue(0));
-		legend.append("text").attr("x", width).attr("y", 26).attr("text-anchor", "end").text(formatValue(max));
-		legend.append("text").attr("x", width + 12).attr("y", 9).text(label);
 	}
 
 	return {draw: draw};

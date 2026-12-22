@@ -11,11 +11,12 @@
  *
  * options:
  *   formatValue(v)   tooltip text for a value (default: whole numbers with commas)
+ *   shortColumns     shorter period names, for a phone
  *   onSelect(s)      called when a series' name is clicked
  *   label            what the chart shows, for screen readers
  *
  * Names sit at both ends: at the left by the first rank and at the right
- * by the last. Hovering a line or a name brings it forward and fades the
+ * by the last, or on a phone only at the right. Hovering a line or a name brings it forward and fades the
  * rest; the tooltip lists its rank and value in every period. The chart
  * sets its own height from the number of ranks.
  */
@@ -23,21 +24,25 @@
 var bumpChart = (function () {
 	var ROW_HEIGHT = 28;
 	var MARGIN = {top: 36, right: 190, bottom: 12, left: 190};
+	var NARROW_MARGIN = {top: 36, right: 168, bottom: 12, left: 14};
 
 	function draw(container, columns, series, options) {
 		options = options || {};
 		container.innerHTML = "";
 
-		if (!columns.length || !series.length) {
+		if (!columns.length || !series.length || !container.clientWidth) {
 			return;
 		}
 
 		var formatValue = options.formatValue || d3.format(",d");
 		var maxRank = d3.max(series, function (s) { return d3.max(s.ranks, function (r) { return r.rank; }); }) || 1;
+		var narrow = chartParts.isNarrow(container);
+		var margin = narrow ? NARROW_MARGIN : MARGIN;
+		var names = narrow && options.shortColumns ? options.shortColumns : columns;
 		var width = container.clientWidth;
-		var plotWidth = Math.max(120, width - MARGIN.left - MARGIN.right);
+		var plotWidth = Math.max(120, width - margin.left - margin.right);
 		var plotHeight = (maxRank - 1) * ROW_HEIGHT;
-		var height = plotHeight + MARGIN.top + MARGIN.bottom + ROW_HEIGHT / 2;
+		var height = plotHeight + margin.top + margin.bottom + ROW_HEIGHT / 2;
 
 		container.style.height = height + "px";
 
@@ -48,14 +53,14 @@ var bumpChart = (function () {
 			.attr("role", "img")
 			.attr("aria-label", options.label || "Ranks by period");
 
-		var plot = svg.append("g").attr("transform", "translate(" + MARGIN.left + "," + MARGIN.top + ")");
-		var frame = {container: container, svg: svg, plot: plot, margin: MARGIN, width: width, plotWidth: plotWidth, plotHeight: plotHeight};
+		var plot = svg.append("g").attr("transform", "translate(" + margin.left + "," + margin.top + ")");
+		var frame = {container: container, svg: svg, plot: plot, margin: margin, width: width, plotWidth: plotWidth, plotHeight: plotHeight};
 
 		var x = d3.scalePoint().domain(d3.range(columns.length)).range([0, plotWidth]).padding(columns.length === 1 ? 0.5 : 0);
 		var y = function (rank) { return (rank - 1) * ROW_HEIGHT; };
 
 		// Period names along the top, with a faint rule down each.
-		columns.forEach(function (column, i) {
+		names.forEach(function (column, i) {
 			plot.append("line")
 				.attr("class", "column-rule")
 				.attr("x1", x(i))
@@ -117,6 +122,10 @@ var bumpChart = (function () {
 			}
 
 			[[first, "end", -10], [last, "start", 10]].forEach(function (end) {
+				if (narrow && end[1] === "end" && columns.length > 1) {
+					return;
+				}
+
 				if (end[0] === last && end[0] === first && end[1] === "end" && columns.length > 1) {
 					return; // Ranked in one period only: one name, on the right.
 				}
@@ -145,28 +154,34 @@ var bumpChart = (function () {
 		});
 
 		// Hover: bring one line forward, fade the rest, and list its ranks.
-		groups
-			.on("pointerenter", function (event, s) {
-				plot.classed("focused", true);
-				d3.select(this).classed("focus", true).raise();
+		var focused = null;
 
-				var rows = columns.map(function (column, i) {
-					var r = s.ranks[i];
-					return {
-						name: column,
-						color: s.color,
-						value: r.rank === null ? "–" : "#" + r.rank + " · " + formatValue(r.value),
-					};
-				});
+		chartParts.hover(groups, container, function (event, s) {
+			if (focused === s) {
+				return;
+			}
 
-				var lastRank = d3.max(s.ranks, function (r) { return r.rank; }) || 1;
-				tooltip.show(s.name, rows, plotWidth / 2, y(lastRank));
-			})
-			.on("pointerleave", function () {
-				plot.classed("focused", false);
-				d3.select(this).classed("focus", false);
-				tooltip.hide();
+			focused = s;
+			plot.classed("focused", true);
+			groups.classed("focus", function (other) { return other === s; });
+
+			var rows = columns.map(function (column, i) {
+				var r = s.ranks[i];
+				return {
+					name: column,
+					color: s.color,
+					value: r.rank === null ? "–" : "#" + r.rank + " · " + formatValue(r.value),
+				};
 			});
+
+			var lastRank = d3.max(s.ranks, function (r) { return r.rank; }) || 1;
+			tooltip.show(s.name, rows, plotWidth / 2, y(lastRank));
+		}, function () {
+			focused = null;
+			plot.classed("focused", false);
+			groups.classed("focus", false);
+			tooltip.hide();
+		});
 	}
 
 	return {

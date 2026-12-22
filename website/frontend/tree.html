@@ -13,7 +13,7 @@
 			<nav id="site-nav" class="site-nav" aria-label="Pages"></nav>
 		</div>
 		<h1>Where terms sit in the MeSH tree</h1>
-		<p class="lead">Browse the cancer tree by tree number. Expand any place to see what sits under it, find a term to open the tree at every place it sits, and follow a term to its other places in the tree.</p>
+		<p class="lead">Browse every cancer term, or find one to see each place it sits.</p>
 	</header>
 
 	<main>
@@ -28,14 +28,17 @@
 			<ul id="selected-terms" class="selected-terms" aria-label="Chosen term"></ul>
 		</section>
 
-		<p id="message" class="message" role="status"></p>
+		<div id="message" class="page-message" aria-live="polite"></div>
 
-		<section class="tree-section" aria-label="MeSH tree">
-			<div class="tree-actions">
-				<button id="collapse-all" type="button" class="link">Collapse all</button>
+		<section id="tree-panel" class="panel" aria-labelledby="tree-title">
+			<div class="panel-head">
+				<h2 id="tree-title">MeSH tree</h2>
+				<button id="collapse-all" type="button" class="button">Collapse all</button>
 			</div>
-			<div id="tree" class="tree"></div>
-			<ul id="notes" class="notes"></ul>
+			<div class="panel-body">
+				<div id="tree" class="tree"></div>
+				<div id="notes" class="notes"></div>
+			</div>
 		</section>
 	</main>
 
@@ -48,6 +51,8 @@
 	<script src="config.js"></script>
 	<script src="js/api.js"></script>
 	<script src="js/util.js"></script>
+	<script src="js/layout.js"></script>
+	<script src="js/panel.js"></script>
 	<script src="js/nav.js"></script>
 	<script src="js/term-picker.js"></script>
 	<script src="js/pages/tree.js"></script>

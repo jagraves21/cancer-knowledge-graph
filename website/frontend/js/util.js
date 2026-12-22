@@ -1,6 +1,6 @@
 /*
  * Small helpers every page uses: number formats, years, series colors,
- * the status message, and the check that the server has its data.
+ * and the checks of typed years and of the server's data.
  */
 
 var util = (function () {
@@ -27,6 +27,13 @@ var util = (function () {
 		return "$" + d3.format(",d")(value);
 	}
 
+	// The term a page is about, as its heading and in the browser tab's title.
+	// A term from the address bar has no name until the first answer.
+	function showTerm(heading, term, page) {
+		heading.textContent = term.name || "Loading term…";
+		document.title = (term.name ? term.name + " · " : "") + page + " · Cancer Knowledge Graph";
+	}
+
 	// A four-digit year typed in a field, or null.
 	function parseYear(text) {
 		var year = parseInt(text, 10);
@@ -38,39 +45,56 @@ var util = (function () {
 		return getComputedStyle(document.documentElement).getPropertyValue("--series-" + slot).trim();
 	}
 
-	// The status line under the controls; errors are shown in red.
-	function showMessage(element, text, isError) {
-		element.textContent = text;
-		element.classList.toggle("error", Boolean(isError));
-	}
-
-	// Checks that the server has the stores a page needs. Returns null when
-	// it does, or else the message to show.
-	async function checkStores(names) {
+	// Checks that the server has the stores every page needs, and says so in
+	// element when it does not. The rest of the page is hidden then: each
+	// section would only fail in turn.
+	async function checkStores(element) {
 		try {
 			var status = await api.getStatus();
 		} catch (error) {
-			return "Could not reach the server: " + error.message;
+			var message = panel.describe(error, {label: "this page"});
+			message.action = {label: "Try again", run: function () { window.location.reload(); }};
+			panel.show(element, message);
+			document.body.classList.add("no-data");
+			return;
 		}
 
-		var stores = {};
-
-		status.stores.forEach(function (store) {
-			stores[store.name] = store;
+		var missing = ["mesh", "pubmed"].filter(function (name) {
+			return !status.stores.some(function (store) { return store.name === name && store.available; });
 		});
 
-		var missing = names.filter(function (name) {
-			return !stores[name] || !stores[name].available;
-		});
-
-		if (!missing.length) {
-			return null;
+		if (missing.length) {
+			panel.show(element, {
+				kind: "warning",
+				title: "The website's data is not available",
+				text: "Every page needs the MeSH and PubMed databases, and the server could not open " +
+					(missing.length === 2 ? "either one." : (missing[0] === "mesh" ? "MeSH." : "PubMed.")) +
+					" Its log says why.",
+			});
+			document.body.classList.add("no-data");
 		}
+	}
 
-		return "The server is missing data: " +
-			missing.map(function (name) {
-				return stores[name] ? name : name + " (not configured)";
-			}).join(", ") + ".";
+	// Checks pairs of year fields [[start, end], ...], and says in element which
+	// one runs backward. Returns whether all of them make sense.
+	function checkYears(element, pairs) {
+		var wrong = pairs.filter(function (pair) {
+			var start = parseYear(pair[0].value);
+			var end = parseYear(pair[1].value);
+			var backward = start !== null && end !== null && start > end;
+
+			pair.forEach(function (input) {
+				input.setAttribute("aria-invalid", backward ? "true" : "false");
+			});
+
+			return backward;
+		});
+
+		element.textContent = wrong.length
+			? "The first year (" + wrong[0][0].value + ") is after the last year (" + wrong[0][1].value + "). Change one of them to update the page."
+			: "";
+
+		return !wrong.length;
 	}
 
 	// Calls fn after the window has stopped resizing, and when the
@@ -88,12 +112,13 @@ var util = (function () {
 
 	return {
 		checkStores: checkStores,
+		checkYears: checkYears,
 		colorFor: colorFor,
 		formatDollars: formatDollars,
 		formatNumber: formatNumber,
 		formatPercent: formatPercent,
 		onRedraw: onRedraw,
 		parseYear: parseYear,
-		showMessage: showMessage,
+		showTerm: showTerm,
 	};
 })();

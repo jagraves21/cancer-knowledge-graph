@@ -37,15 +37,16 @@
 		majorOnly: document.getElementById("major-only"),
 		startYear: document.getElementById("start-year"),
 		endYear: document.getElementById("end-year"),
+		title: document.getElementById("page-title"),
 		message: document.getElementById("message"),
+		yearError: document.getElementById("year-error"),
+		driversYearError: document.getElementById("drivers-year-error"),
 		legend: document.getElementById("legend"),
 		chart: document.getElementById("chart"),
-		chartSection: document.querySelector(".chart-section"),
 		notes: document.getElementById("notes"),
 		table: document.getElementById("table"),
 		tableTitle: document.getElementById("table-title"),
-		tableSection: document.querySelector(".table-section"),
-		driversSection: document.querySelector(".drivers-section"),
+		driversSection: document.getElementById("drivers-panel"),
 		earlierStart: document.getElementById("earlier-start"),
 		earlierEnd: document.getElementById("earlier-end"),
 		recentStart: document.getElementById("recent-start"),
@@ -64,8 +65,6 @@
 		provisionalFrom: null,
 	};
 
-	var loadNumber = 0;
-
 	// One term at a time: choosing a term breaks it down.
 	var picker = termPicker.create({
 		search: document.getElementById("term-search"),
@@ -77,8 +76,21 @@
 				setTerm(terms[0]);
 			}
 		},
-		onError: function (text) { showMessage(text, true); },
 	});
+
+	// Both sections draw the same answer.
+	var breakdown = panel.create(document.getElementById("breakdown-panel"), {
+		label: "papers by subterm",
+		data: "PubMed data",
+		render: render,
+		onError: nameUnknown,
+	});
+	var drivers = panel.create(elements.driversSection, {
+		label: "what drove the change",
+		data: "PubMed data",
+		render: renderDrivers,
+	});
+	var updateFilters = layout.filters();
 
 	// ---- Start up ----
 
@@ -86,8 +98,8 @@
 		elements.apiDocs.href = api.docsUrl;
 		readAddress();
 		bindEvents();
-		util.onRedraw(render);
-		checkStores();
+		util.onRedraw(redrawAll);
+		util.checkStores(elements.message);
 		loadProvisional();
 		refresh();
 	}
@@ -100,16 +112,11 @@
 		elements.endYear.addEventListener("change", refresh);
 
 		[elements.earlierStart, elements.earlierEnd, elements.recentStart, elements.recentEnd].forEach(function (input) {
-			input.addEventListener("change", redraw);
+			input.addEventListener("change", function () {
+				writeAddress();
+				drivers.redraw();
+			});
 		});
-	}
-
-	async function checkStores() {
-		var problem = await util.checkStores(["pubmed", "mesh"]);
-
-		if (problem) {
-			showMessage(problem, true);
-		}
 	}
 
 	// Which years are provisional does not depend on the term.
@@ -121,7 +128,7 @@
 		}
 
 		state.provisionalFrom = body.provisional_from;
-		render();
+		redrawAll();
 	}
 
 	// ---- Loading ----
@@ -143,46 +150,58 @@
 		};
 	}
 
-	async function refresh() {
+	function refresh() {
 		writeAddress();
 		renderBreadcrumb();
+		util.showTerm(elements.title, state.term, "Breakdown");
+		panel.show(elements.message, null);
 
+		if (!util.checkYears(elements.yearError, [[elements.startYear, elements.endYear]])) {
+			return;
+		}
+
+		var ui = state.term.ui;
 		var chosen = options();
-		var number = ++loadNumber;
 
-		if (chosen.startYear && chosen.endYear && chosen.startYear > chosen.endYear) {
-			showMessage("The From year is after the To year.", true);
-			return;
-		}
+		breakdown.load(function () {
+			var answer = api.subtermCounts(ui, chosen);
 
-		showMessage("Loading…");
+			elements.driversSection.hidden = false;
+			drivers.load(function () { return answer; }, keep);
 
-		try {
-			var body = await api.subtermCounts(state.term.ui, chosen);
-		} catch (error) {
-			if (number === loadNumber) {
-				showMessage("Could not load the breakdown: " + error.message, true);
-			}
+			return answer;
+		}, keep);
+	}
 
-			return;
-		}
-
-		// Ignore answers to older requests that arrive late.
-		if (number !== loadNumber) {
-			return;
-		}
-
+	function keep(body) {
 		state.term = body.term;
 		state.result = body;
 		picker.setNames([body.term]);
+		util.showTerm(elements.title, state.term, "Breakdown");
 		renderBreadcrumb();
-		render();
+	}
+
+	// The first section says what went wrong, for both. A term that could not be loaded is shown by its ID.
+	function nameUnknown() {
+		elements.driversSection.hidden = true;
+
+		if (!state.term.name) {
+			state.term = {ui: state.term.ui, name: state.term.ui};
+			picker.setNames([state.term]);
+			util.showTerm(elements.title, state.term, "Breakdown");
+			renderBreadcrumb();
+		}
 	}
 
 	// The counting or measure changed: the counts are the same, only the view changes.
 	function redraw() {
 		writeAddress();
-		render();
+		redrawAll();
+	}
+
+	function redrawAll() {
+		breakdown.redraw();
+		drivers.redraw();
 	}
 
 	// ---- Breadcrumb: the term's place in the tree ----
@@ -199,7 +218,7 @@
 
 		var current = document.createElement("li");
 		current.setAttribute("aria-current", "page");
-		current.textContent = state.term.name;
+		current.textContent = state.term.name || "Loading term…";
 		list.appendChild(current);
 
 		elements.breadcrumb.innerHTML = "";
@@ -240,30 +259,23 @@
 
 	function render() {
 		var result = state.result;
-		var empty = !result || !result.counts.length;
-
-		elements.chartSection.hidden = empty;
-		elements.driversSection.hidden = empty;
-		elements.tableSection.hidden = !result;
-
-		if (!result) {
-			return;
-		}
-
 		var chosen = options();
 
-		if (empty) {
-			showMessage("No papers for " + result.term.name + " in this range.");
-			lineChart.draw(elements.chart, [], {});
-			renderTable(result, chosen);
+		elements.driversSection.hidden = !result.counts.length;
+
+		if (!result.counts.length) {
+			breakdown.empty("No papers for " + result.term.name + " in this range.");
 			return;
 		}
 
-		showMessage(
-			result.subterm_count
-				? ""
-				: result.term.name + " has no subterms in MeSH, so all its papers are shown as Unspecified."
-		);
+		if (!result.subterm_count) {
+			panel.show(elements.message, {
+				kind: "info",
+				text: result.term.name + " has no subterms in MeSH, so all its papers are shown as Unspecified.",
+			});
+		} else {
+			panel.show(elements.message, null);
+		}
 
 		var termCounts = result.counts;
 		var share = chosen.measure === "share";
@@ -326,8 +338,7 @@
 
 		renderLegend(list, chosen);
 		renderNotes(result, chosen);
-		renderDrivers(result, chosen);
-		renderTable(result, chosen);
+		renderTable(result);
 	}
 
 	// ---- What drove the change: two periods compared ----
@@ -377,31 +388,36 @@
 		var all = earlier.concat(recent);
 
 		if (all.some(function (year) { return year < first || year > last; })) {
-			return {message: "Choose periods within the years shown, " + first + " to " + last + "."};
+			return {message: "Choose periods within the years shown, " + first + " to " + last + ".", wrongYears: true};
 		}
 
 		if (earlier[0] > earlier[1] || recent[0] > recent[1]) {
-			return {message: "Each period's first year must come before its last year."};
+			return {message: "Each period's first year must come before its last year.", wrongYears: true};
 		}
 
 		return {earlier: earlier, recent: recent};
 	}
 
-	function renderDrivers(result, chosen) {
+	function renderDrivers() {
+		var result = state.result;
+
+		if (!result.counts.length) {
+			return; // The section is hidden.
+		}
+
+		var chosen = options();
 		var years = result.counts.map(function (item) { return item.year; });
 		var periods = choosePeriods(years, chosen);
 		var share = chosen.measure === "share";
 
-		elements.driversChart.innerHTML = "";
-		elements.driversNotes.innerHTML = "";
-		elements.driversSummary.classList.toggle("error", Boolean(periods.message));
+		elements.driversYearError.textContent = periods.wrongYears ? periods.message : "";
 
 		[["earlierStart", 0, "earlier"], ["earlierEnd", 1, "earlier"], ["recentStart", 0, "recent"], ["recentEnd", 1, "recent"]].forEach(function (field) {
 			elements[field[0]].placeholder = periods[field[2]] ? String(periods[field[2]][field[1]]) : "auto";
 		});
 
 		if (periods.message) {
-			elements.driversSummary.textContent = periods.message;
+			drivers.empty(periods.wrongYears ? "Change the years above to compare two periods." : periods.message);
 			return;
 		}
 
@@ -422,7 +438,7 @@
 		var name = result.term.name;
 
 		if (share && (!termEarlier || !termRecent)) {
-			elements.driversSummary.textContent = name + " has no papers in one of the periods, so there are no shares to compare.";
+			drivers.empty(name + " has no papers in one of the periods, so there are no shares to compare.");
 			return;
 		}
 
@@ -477,11 +493,7 @@
 			notes.push("By default the periods are the newest " + PERIOD_YEARS + " years that are not provisional, and the " + PERIOD_YEARS + " before them. Type years above to compare others.");
 		}
 
-		notes.forEach(function (text) {
-			var item = document.createElement("li");
-			item.textContent = text;
-			elements.driversNotes.appendChild(item);
-		});
+		panel.notes(elements.driversNotes, notes);
 	}
 
 	// One entry per part; a subterm with subterms of its own can be broken down.
@@ -546,17 +558,11 @@
 			);
 		}
 
-		elements.notes.innerHTML = "";
-
-		notes.forEach(function (text) {
-			var item = document.createElement("li");
-			item.textContent = text;
-			elements.notes.appendChild(item);
-		});
+		panel.notes(elements.notes, notes);
 	}
 
 	// One row per part, over the whole range, with links to go further.
-	function renderTable(result, chosen) {
+	function renderTable(result) {
 		elements.tableTitle.textContent = "Subterms of " + result.term.name +
 			(result.start_year !== null ? ", " + result.start_year + " to " + result.end_year : "");
 		elements.table.innerHTML = "";
@@ -594,9 +600,7 @@
 					actions.appendChild(termButton(series, "Break down"));
 				}
 
-				nav.termLinks(series, {pages: ["trends", "tree"]}).forEach(function (link) {
-					actions.appendChild(link);
-				});
+				actions.appendChild(nav.termMenu(series, {pages: ["trends", "profile", "tree"]}));
 			}
 
 			row.appendChild(actions);
@@ -625,7 +629,7 @@
 		var ui = params.getAll("term").filter(function (value) { return /^D\d+$/.test(value); })[0];
 
 		// The name arrives with the first answer.
-		state.term = ui ? {ui: ui, name: ui} : TOP_TERM;
+		state.term = ui ? {ui: ui, name: null} : TOP_TERM;
 		picker.setTerms([state.term]);
 
 		elements.counting.value = COUNTING[params.get("counting")] ? params.get("counting") : "fractional";
@@ -639,6 +643,8 @@
 			period[1].value = match ? match[1] : "";
 			period[2].value = match ? match[2] : "";
 		});
+
+		updateFilters();
 	}
 
 	function writeAddress() {
@@ -678,10 +684,6 @@
 
 		// The navigation links carry the term to the other pages.
 		nav.render(elements.nav, "breakdown");
-	}
-
-	function showMessage(text, isError) {
-		util.showMessage(elements.message, text, isError);
 	}
 
 	start();

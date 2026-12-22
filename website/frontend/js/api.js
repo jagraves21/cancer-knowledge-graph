@@ -1,6 +1,7 @@
 /*
- * Calls to the CKG API. Each function returns a Promise of the parsed JSON
- * and throws an Error with the server's message when a request fails.
+ * Calls to the CKG API. Each function returns a Promise of the parsed JSON.
+ * A request that fails throws an Error with status, the HTTP status (0 when
+ * the server did not answer), and detail, the server's own words.
  *
  * The API's address comes from config.js (window.CKG_CONFIG.apiBase); it
  * defaults to /api/v1 on the server that served the page.
@@ -21,17 +22,30 @@ var api = (function () {
 			url += "?" + params.toString();
 		}
 
-		var response = await fetch(url);
+		try {
+			var response = await fetch(url);
+		} catch (error) {
+			throw failure(0, error.message);
+		}
+
 		var body = await response.json().catch(function () {
 			return {};
 		});
 
 		if (!response.ok) {
 			var detail = typeof body.detail === "string" ? body.detail : response.statusText;
-			throw new Error(detail + " (HTTP " + response.status + ")");
+			throw failure(response.status, detail + " (HTTP " + response.status + ")");
 		}
 
 		return body;
+	}
+
+	function failure(status, detail) {
+		var error = new Error(detail);
+		error.status = status;
+		error.detail = detail;
+
+		return error;
 	}
 
 	// GET /api/v1/status: which stores are up.

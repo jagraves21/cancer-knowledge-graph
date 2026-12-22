@@ -5,6 +5,7 @@
  */
 :root {
 	color-scheme: light;
+	--page: #f6f7f8;
 	--surface-1: #ffffff;
 	--surface-2: #f5f5f5;
 	--border: #d9d9d9;
@@ -13,6 +14,9 @@
 	--text-secondary: #666666;
 	--accent: #1b64be;
 	--error: #b3261e;
+	--error-surface: #fdeeec;
+	--warning: #8a5300;
+	--warning-surface: #fff5df;
 
 	--series-1: #257de0;
 	--series-2: #f47230;
@@ -27,7 +31,8 @@
 @media (prefers-color-scheme: dark) {
 	:root {
 		color-scheme: dark;
-		--surface-1: #191919;
+		--page: #111111;
+	--surface-1: #191919;
 		--surface-2: #232323;
 		--border: #3a3a3a;
 		--grid: #2c2c2c;
@@ -35,6 +40,9 @@
 		--text-secondary: #9c9c9c;
 		--accent: #6aabf1;
 		--error: #f2938c;
+		--error-surface: #391d1a;
+		--warning: #f0b95c;
+		--warning-surface: #33270f;
 
 		--series-1: #338ced;
 		--series-2: #e76624;
@@ -58,11 +66,16 @@
 
 body {
 	margin: 0 auto;
-	max-width: 1100px;
-	padding: 24px;
-	background: var(--surface-1);
+	max-width: 1180px;
+	padding: 20px 24px 40px;
+	background: var(--page);
 	color: var(--text-primary);
 	font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
 }
 
 a {
@@ -72,11 +85,18 @@ a {
 h1 {
 	margin: 0 0 4px;
 	font-size: 26px;
+	line-height: 1.25;
 }
 
 h2 {
+	margin: 0;
 	font-size: 18px;
-	margin: 32px 0 8px;
+	line-height: 1.35;
+}
+
+h3 {
+	margin: 0 0 8px;
+	font-size: 15px;
 }
 
 /* The site name and the page links, on one line above the page title. */
@@ -90,6 +110,10 @@ h2 {
 	margin-bottom: 12px;
 	padding-bottom: 8px;
 	border-bottom: 1px solid var(--border);
+}
+
+.site-nav {
+	min-width: 0;
 }
 
 .site-nav ul {
@@ -110,12 +134,12 @@ h2 {
 }
 
 .site-nav a:hover {
-	background: var(--surface-2);
+	background: var(--border);
 	color: var(--text-primary);
 }
 
 .site-nav a[aria-current="page"] {
-	background: var(--surface-2);
+	background: var(--border);
 	color: var(--text-primary);
 	font-weight: 600;
 }
@@ -128,24 +152,31 @@ h2 {
 	letter-spacing: 0.06em;
 }
 
+.page-name {
+	margin: 0;
+	color: var(--text-secondary);
+	font-size: 14px;
+}
+
 .lead {
 	margin: 0 0 4px;
+	max-width: 75ch;
 	color: var(--text-secondary);
 }
 
 /* Controls */
 
-/* Search, then the options on their own row, then the chosen terms. */
 .controls {
 	display: grid;
-	grid-template-columns: 1fr;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 12px;
-	margin-top: 24px;
+	margin: 16px 0;
 }
 
-.controls label {
-	color: var(--text-secondary);
-	font-size: 14px;
+/* An empty part takes no space, not even the gap around it. */
+.controls > :empty,
+.options:not(:has(> :not([hidden]))) {
+	display: none;
 }
 
 .search {
@@ -156,6 +187,19 @@ h2 {
 .search label {
 	display: block;
 	margin-bottom: 4px;
+	color: var(--text-secondary);
+	font-size: 14px;
+}
+
+.search .spinner {
+	position: absolute;
+	right: 36px;
+	bottom: 11px;
+	display: none;
+}
+
+.search.searching .spinner {
+	display: block;
 }
 
 input[type="search"],
@@ -174,20 +218,69 @@ input[type="search"] {
 }
 
 input[type="number"] {
-	width: 6.5em;
-	margin-left: 4px;
+	width: 6em;
+}
+
+input[aria-invalid="true"] {
+	border-color: var(--error);
 }
 
 select {
-	margin-left: 4px;
+	max-width: 100%;
 	padding: 7px 8px;
 }
 
-.options {
+.options,
+.filters,
+.field-group {
 	display: flex;
-	gap: 16px;
+	gap: 10px 18px;
 	align-items: center;
 	flex-wrap: wrap;
+}
+
+.field {
+	display: flex;
+	gap: 6px;
+	align-items: center;
+	min-width: 0;
+}
+
+.field span,
+.field label,
+.checkbox {
+	color: var(--text-secondary);
+	font-size: 14px;
+	white-space: nowrap;
+}
+
+.field-error {
+	margin: 0;
+	color: var(--error);
+	font-size: 14px;
+	font-weight: 600;
+}
+
+/* Filters are always in view on a laptop, and behind a button on a phone. */
+.filters-button {
+	display: none;
+}
+
+.button {
+	display: inline-block;
+	padding: 6px 14px;
+	border: 1px solid var(--border);
+	border-radius: 6px;
+	background: var(--surface-1);
+	color: var(--text-primary);
+	font: inherit;
+	font-size: 14px;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.button:hover {
+	border-color: var(--text-secondary);
 }
 
 .checkbox {
@@ -232,6 +325,10 @@ select {
 	outline: none;
 }
 
+.search-results .failed {
+	padding: 4px 8px;
+}
+
 .search-results .count {
 	color: var(--text-secondary);
 	font-variant-numeric: tabular-nums;
@@ -260,6 +357,7 @@ select {
 	align-items: center;
 	gap: 8px;
 	padding: 4px 4px 4px 10px;
+	background: var(--surface-1);
 	border: 1px solid var(--border);
 	border-radius: 999px;
 	font-size: 14px;
@@ -289,14 +387,346 @@ select {
 	color: var(--text-primary);
 }
 
-.message {
-	min-height: 1.5em;
-	margin: 16px 0 0;
-	color: var(--text-secondary);
+/* Messages: a spinner while loading, and boxes for errors, warnings, and notes. */
+
+.page-message:not(:empty) {
+	margin: 16px 0;
 }
 
-.message.error {
+.callout {
+	display: flex;
+	gap: 12px;
+	padding: 12px 16px;
+	border: 1px solid var(--border);
+	border-left-width: 4px;
+	border-radius: 6px;
+	background: var(--surface-1);
+	font-size: 14px;
+}
+
+.callout p {
+	margin: 0;
+}
+
+.callout .callout-title {
+	font-size: 15px;
+	font-weight: 600;
+}
+
+.callout-body {
+	min-width: 0;
+}
+
+.callout-icon svg {
+	display: block;
+	width: 20px;
+	height: 20px;
+	margin-top: 1px;
+	fill: none;
+	stroke: var(--text-secondary);
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.callout.error {
+	border-color: var(--error);
+	background: var(--error-surface);
+}
+
+.callout.error .callout-title {
 	color: var(--error);
+}
+
+.callout.error svg {
+	stroke: var(--error);
+}
+
+.callout.warning {
+	border-color: var(--warning);
+	background: var(--warning-surface);
+}
+
+.callout.warning .callout-title {
+	color: var(--warning);
+}
+
+.callout.warning svg {
+	stroke: var(--warning);
+}
+
+.callout details,
+.callout .button {
+	margin-top: 8px;
+}
+
+.callout code {
+	display: block;
+	margin-top: 4px;
+	font-size: 13px;
+	overflow-wrap: anywhere;
+}
+
+summary {
+	color: var(--text-secondary);
+	cursor: pointer;
+}
+
+/* The wait before it shows keeps a quick answer from flickering. */
+.loading {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	color: var(--text-secondary);
+	animation: appear 0.15s 0.2s both;
+}
+
+.spinner {
+	flex: none;
+	width: 18px;
+	height: 18px;
+	border: 3px solid var(--border);
+	border-top-color: var(--accent);
+	border-radius: 50%;
+	animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@keyframes appear {
+	from {
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.spinner {
+		animation: none;
+	}
+}
+
+/* Tabs */
+
+.tabs {
+	display: flex;
+	gap: 4px;
+	margin: 16px 0;
+	border-bottom: 1px solid var(--border);
+}
+
+.tabs button {
+	flex: none;
+	padding: 8px 14px;
+	border: 0;
+	border-bottom: 3px solid transparent;
+	background: none;
+	color: var(--text-secondary);
+	font: inherit;
+	cursor: pointer;
+}
+
+.tabs button:hover {
+	color: var(--text-primary);
+}
+
+.tabs button:focus-visible {
+	outline-offset: -2px;
+}
+
+.tabs button[aria-selected="true"] {
+	border-bottom-color: var(--accent);
+	color: var(--text-primary);
+	font-weight: 600;
+}
+
+/* Panels: a section with its title, options, and chart or table together. */
+
+.panel {
+	margin-top: 16px;
+	padding: 16px 20px 20px;
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	background: var(--surface-1);
+}
+
+.tab-panel > .panel:first-child {
+	margin-top: 0;
+}
+
+.panel-head {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 16px;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 8px;
+}
+
+.panel-head h2 {
+	flex: 1 1 200px;
+	min-width: 0;
+}
+
+.panel > .options,
+.panel > .field-error:not(:empty),
+.panel > .breadcrumb {
+	margin: 10px 0;
+}
+
+.panel-stage {
+	position: relative;
+}
+
+.panel-body {
+	min-width: 0;
+}
+
+.panel-warning:not(:empty) {
+	margin-bottom: 12px;
+}
+
+/* Loading for the first time: the spinner stands where the chart will be. */
+.panel[data-state="idle"] .panel-body,
+.panel[data-state="loading"] .panel-body,
+.panel[data-state="failed"] .panel-body,
+.panel[data-state="missing"] .panel-body,
+.panel[data-state="empty"] .panel-body {
+	display: none;
+}
+
+.panel[data-state="loading"] .panel-status {
+	display: grid;
+	place-items: center;
+	min-height: 360px;
+}
+
+/* Loading again: what was there stays, faded, under the spinner. */
+.panel[data-state="refreshing"] .panel-body {
+	opacity: 0.3;
+	pointer-events: none;
+	transition: opacity 0.15s 0.2s;
+}
+
+.panel[data-state="refreshing"] .panel-status {
+	position: absolute;
+	z-index: 5;
+	inset: 0;
+	display: flex;
+	align-items: flex-start;
+	justify-content: center;
+	padding-top: min(140px, 20%);
+}
+
+.panel[data-state="refreshing"] .loading {
+	padding: 10px 16px;
+	border: 1px solid var(--border);
+	border-radius: 999px;
+	background: var(--surface-1);
+	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+}
+
+/* Without the data the options do nothing, and there is only a message to show. */
+.panel[data-state="missing"] .options,
+.panel:not([data-state="ready"], [data-state="refreshing"]) .switch {
+	display: none;
+}
+
+.panel-group.missing .panel {
+	display: none;
+}
+
+.group-notice:not(:empty) {
+	margin-top: 16px;
+}
+
+.no-data main > :not(.page-message) {
+	display: none;
+}
+
+/* Chart / Table */
+
+.switch {
+	display: inline-flex;
+	padding: 2px;
+	border-radius: 8px;
+	background: var(--surface-2);
+}
+
+.switch button {
+	padding: 4px 14px;
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	color: var(--text-secondary);
+	font: inherit;
+	font-size: 14px;
+	cursor: pointer;
+}
+
+.switch button[aria-pressed="true"] {
+	background: var(--surface-1);
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+	color: var(--text-primary);
+	font-weight: 600;
+}
+
+.panel[data-view="chart"] .view-table,
+.panel[data-view="table"] .view-chart {
+	display: none;
+}
+
+/* The Trends page before a term is chosen. */
+
+.start h2 {
+	margin: 24px 0 10px;
+}
+
+.examples,
+.page-cards {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.examples {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+
+.page-cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+	gap: 12px;
+}
+
+.page-cards a {
+	display: block;
+	height: 100%;
+	padding: 14px 16px;
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	background: var(--surface-1);
+	color: var(--text-primary);
+	text-decoration: none;
+}
+
+.page-cards a:hover {
+	border-color: var(--accent);
+}
+
+.page-cards strong {
+	display: block;
+	color: var(--accent);
+}
+
+.page-cards span {
+	color: var(--text-secondary);
+	font-size: 14px;
 }
 
 /* Chart */
@@ -379,6 +809,11 @@ select {
 	font-size: 12px;
 }
 
+/* A sideways drag reads the chart; an upward one still scrolls the page. */
+.chart .hover-cover {
+	touch-action: pan-y;
+}
+
 .chart .crosshair {
 	stroke: var(--text-secondary);
 	stroke-width: 1px;
@@ -392,6 +827,8 @@ select {
 
 .tooltip {
 	position: absolute;
+	z-index: 4;
+	max-width: 100%;
 	pointer-events: none;
 	min-width: 160px;
 	padding: 8px 10px;
@@ -531,6 +968,7 @@ td.text {
 td.actions {
 	display: flex;
 	gap: 12px;
+	align-items: center;
 	justify-content: flex-end;
 }
 
@@ -581,18 +1019,35 @@ td.actions {
 }
 
 .summary {
-	margin: 12px 0 0;
+	max-width: 95ch;
+	margin: 0 0 12px;
 	font-size: 15px;
 }
 
-/* Notes under the chart: what the measure means, and the provisional years. */
+/* Notes under the chart: the one to read first, and the rest folded. */
 
 .notes {
-	margin: 8px 0 0;
-	padding: 0;
-	list-style: none;
+	max-width: 95ch;
+	margin-top: 12px;
 	color: var(--text-secondary);
 	font-size: 13px;
+}
+
+.notes p {
+	margin: 0;
+}
+
+.notes details {
+	margin-top: 6px;
+}
+
+.notes summary {
+	color: var(--accent);
+}
+
+.notes ul {
+	margin: 6px 0 0;
+	padding-left: 18px;
 }
 
 .notes li + li {
@@ -630,24 +1085,6 @@ td.actions {
 	margin-top: 4px;
 }
 
-.grant-panel {
-	margin-top: 24px;
-	padding: 16px 20px;
-	border: 1px solid var(--border);
-	border-radius: 6px;
-}
-
-.grant-header {
-	display: flex;
-	gap: 16px;
-	align-items: baseline;
-	justify-content: space-between;
-}
-
-.grant-header h3 {
-	margin: 0;
-}
-
 .grant-details-list {
 	display: grid;
 	grid-template-columns: max-content 1fr;
@@ -678,7 +1115,7 @@ td.actions {
 
 .table-wrap {
 	overflow-x: auto;
-	max-height: 420px;
+	max-height: 70vh;
 	overflow-y: auto;
 	border: 1px solid var(--border);
 	border-radius: 6px;
@@ -704,16 +1141,104 @@ td:first-child {
 	text-align: left;
 }
 
+/* The first column stays in place when a wide table scrolls sideways. */
+th:first-child,
+td:first-child {
+	position: sticky;
+	left: 0;
+	z-index: 1;
+	background: var(--surface-1);
+}
+
 thead th {
 	position: sticky;
 	top: 0;
+	z-index: 2;
 	background: var(--surface-2);
 	font-weight: 600;
 }
 
-tfoot td {
+thead th:first-child {
+	z-index: 3;
+	background: var(--surface-2);
+}
+
+tfoot td,
+tfoot td:first-child {
 	font-weight: 600;
 	background: var(--surface-2);
+}
+
+/* What scrolls sideways fades at the right while there is more to see. */
+
+.scroll-x {
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+
+.table-wrap.more-right,
+.scroll-x.more-right {
+	mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+	-webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+}
+
+/* A menu of links for one row, instead of the links themselves. */
+
+.menu-button {
+	padding: 2px 10px;
+	border: 1px solid var(--border);
+	border-radius: 6px;
+	background: none;
+	color: var(--accent);
+	font: inherit;
+	font-size: 13px;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.menu-button::after {
+	content: " ▾";
+}
+
+.menu-button:hover,
+.menu-button[aria-expanded="true"] {
+	border-color: var(--accent);
+}
+
+.menu {
+	position: fixed;
+	z-index: 20;
+	min-width: 140px;
+	max-height: 60vh;
+	padding: 4px 0;
+	overflow-y: auto;
+	border: 1px solid var(--border);
+	border-radius: 8px;
+	background: var(--surface-1);
+	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+}
+
+.menu > * {
+	display: block;
+	width: 100%;
+	padding: 8px 16px;
+	color: var(--text-primary);
+	font-size: 14px;
+	text-align: left;
+	text-decoration: none;
+}
+
+.menu > button.link {
+	padding: 8px 16px;
+	color: var(--text-primary);
+	font-size: 14px;
+	text-decoration: none;
+}
+
+.menu > :hover,
+.menu > :focus {
+	background: var(--surface-2);
+	outline: none;
 }
 
 .page-footer {
@@ -747,6 +1272,10 @@ tfoot td {
 .chart .point-labels text {
 	fill: var(--text-secondary);
 	font-size: 12px;
+	/* A rim in the card's color, so names read over dots and lines. */
+	paint-order: stroke;
+	stroke: var(--surface-1);
+	stroke-width: 3px;
 }
 
 .chart .point-labels text {
@@ -850,11 +1379,23 @@ tfoot td {
 
 .heatmap svg {
 	display: block;
-	overflow: visible;
+}
+
+.heat-body {
+	display: flex;
+	margin-top: 8px;
+}
+
+.heat-names {
+	flex: none;
+}
+
+.heat-scroll {
+	flex: 1;
+	min-width: 0;
 }
 
 .heatmap .row-label,
-.heatmap .heat-legend text,
 .heatmap .provisional-label {
 	fill: var(--text-secondary);
 	font-size: 12px;
@@ -867,11 +1408,6 @@ tfoot td {
 .heatmap .cell.blank {
 	fill: none;
 	stroke: var(--grid);
-	stroke-width: 0.5px;
-}
-
-.heatmap .heat-legend rect {
-	stroke: var(--border);
 	stroke-width: 0.5px;
 }
 
@@ -931,8 +1467,9 @@ tfoot td {
 	font-size: 11px;
 }
 
-.map-legend {
+.ramp-legend {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: 8px;
 	margin-top: 8px;
@@ -940,20 +1477,14 @@ tfoot td {
 	font-size: 12px;
 }
 
-.map-legend .ramp {
-	width: 200px;
+.ramp-legend .ramp {
+	width: 140px;
 	height: 10px;
 	border: 1px solid var(--border);
 	border-radius: 2px;
 }
 
 /* Tree viewer: an outline of the MeSH tree. */
-
-.tree-actions {
-	display: flex;
-	justify-content: flex-end;
-	margin-bottom: 4px;
-}
 
 .tree {
 	border: 1px solid var(--border);
@@ -1021,8 +1552,7 @@ tfoot td {
 	font-variant-numeric: tabular-nums;
 }
 
-.tree .also,
-.tree .term-links {
+.tree .also {
 	display: inline-flex;
 	flex-wrap: wrap;
 	gap: 6px;
@@ -1038,14 +1568,13 @@ tfoot td {
 	font-size: 12px;
 }
 
-.tree .term-links {
+.tree .tree-row > .menu-button {
 	margin-left: auto;
 }
 
 .tree .loading {
 	padding: 4px 12px 4px 30px;
-	color: var(--text-secondary);
-	font-size: 12px;
+	font-size: 13px;
 }
 
 /* Where NIH's dollars go: a map of the US states. */
@@ -1084,16 +1613,6 @@ tfoot td {
 	pointer-events: none;
 }
 
-.state-map .heat-legend text {
-	fill: var(--text-secondary);
-	font-size: 14px;
-}
-
-.state-map .heat-legend rect {
-	stroke: var(--border);
-	stroke-width: 0.5px;
-}
-
 .places th,
 .places td {
 	text-align: left;
@@ -1102,4 +1621,236 @@ tfoot td {
 .places td.number,
 .places th.number {
 	text-align: right;
+}
+
+/* Phones: one column, bigger touch targets, and nothing wider than the screen. */
+
+@media (max-width: 640px) {
+	body {
+		padding: 12px 12px 32px;
+	}
+
+	h1 {
+		font-size: 22px;
+	}
+
+	.site-bar {
+		display: block;
+		margin-bottom: 10px;
+		padding-bottom: 4px;
+	}
+
+	.site-nav ul {
+		gap: 0;
+	}
+
+	.site-nav a {
+		padding: 12px 10px;
+	}
+
+	/* iPhones zoom the page when a field with smaller text is tapped. */
+	input[type="search"],
+	input[type="number"],
+	select {
+		min-height: 44px;
+		font-size: 16px;
+	}
+
+	.search .spinner {
+		bottom: 13px;
+	}
+
+	.button,
+	.tabs button,
+	.switch button,
+	.search-results button,
+	.menu > *,
+	.menu > button.link {
+		min-height: 44px;
+	}
+
+	.search-results button {
+		align-items: center;
+	}
+
+	.switch button {
+		padding: 4px 16px;
+	}
+
+	.checkbox {
+		min-height: 44px;
+	}
+
+	.checkbox input {
+		width: 20px;
+		height: 20px;
+	}
+
+	.chip button {
+		width: 44px;
+		height: 36px;
+	}
+
+	.menu-button {
+		min-height: 36px;
+		padding: 2px 12px;
+	}
+
+	summary {
+		padding: 10px 0;
+	}
+
+	button.link,
+	.breadcrumb a,
+	.picked a,
+	.page-footer a,
+	.papers a {
+		display: inline-block;
+		padding: 6px 0;
+	}
+
+	.filters-button {
+		display: inline-block;
+	}
+
+	.filters {
+		display: none;
+	}
+
+	.filters.open {
+		display: grid;
+		flex-basis: 100%;
+		width: 100%;
+		gap: 4px;
+		padding: 8px 12px;
+		border: 1px solid var(--border);
+		border-radius: 8px;
+		background: var(--surface-1);
+	}
+
+	.filters .field {
+		min-height: 48px;
+	}
+
+	.filters .field-group {
+		gap: 4px 18px;
+	}
+
+	.options {
+		gap: 8px 12px;
+	}
+
+	.panel {
+		padding: 14px 12px 16px;
+	}
+
+	.chart {
+		height: 320px;
+	}
+
+	.chart.scatter,
+	.chart.treemap {
+		height: 420px;
+	}
+
+	.legend {
+		margin-top: 0;
+		font-size: 13px;
+	}
+
+	th:first-child,
+	td:first-child {
+		max-width: 46vw;
+		white-space: normal;
+	}
+
+	/* Papers and grants as cards: a row's cells one under the other, each named. */
+	.papers thead {
+		display: none;
+	}
+
+	.papers,
+	.papers tbody,
+	.papers tr,
+	.papers td {
+		display: block;
+	}
+
+	.papers tr {
+		padding: 10px 12px;
+		border-bottom: 1px solid var(--border);
+	}
+
+	.papers td,
+	.papers td:first-child {
+		position: static;
+		max-width: none;
+		padding: 2px 0;
+		border: 0;
+		white-space: normal;
+	}
+
+	.papers td[data-label]::before {
+		content: attr(data-label) ": ";
+		color: var(--text-secondary);
+	}
+
+	.papers .grants-cell {
+		min-width: 0;
+	}
+
+	.grant-details-list {
+		grid-template-columns: 1fr;
+		gap: 0;
+	}
+
+	.grant-details-list dd {
+		margin-bottom: 8px;
+	}
+
+	.pager {
+		justify-content: space-between;
+	}
+
+	/* The tree: a name and its menu on one line, and the rest under it. */
+	.tree ul ul {
+		margin-left: 10px;
+	}
+
+	.tree .tree-row {
+		display: grid;
+		grid-template-columns: 36px 1fr auto;
+		gap: 0 6px;
+		align-items: center;
+		padding: 4px 8px 4px 0;
+	}
+
+	.tree .toggle {
+		grid-row: 1 / span 2;
+		width: 36px;
+		height: 44px;
+		font-size: 18px;
+	}
+
+	.tree .tree-name {
+		grid-column: 2;
+		grid-row: 1;
+	}
+
+	.tree .tree-number,
+	.tree .tree-papers,
+	.tree .also {
+		grid-column: 2 / -1;
+	}
+
+	.tree .tree-number {
+		grid-column: 2;
+		grid-row: 2;
+		overflow-wrap: anywhere;
+	}
+
+	.tree .tree-row > .menu-button {
+		grid-column: 3;
+		grid-row: 1 / span 2;
+	}
 }

@@ -14,19 +14,22 @@
  *   formatValue(v)   bar label text (default: formatAxis)
  *   label            what the chart shows, for screen readers
  *
- * The chart sets its own height from the number of rows.
+ * Names are at the left of the bars, or on a phone above them, with the
+ * values at the right. The chart sets its own height from the number of rows.
  */
 
 var barChart = (function () {
 	var ROW_HEIGHT = 30;
 	var BAR_HEIGHT = 18;
 	var MARGIN = {top: 8, right: 96, bottom: 28, left: 220};
+	var NARROW_ROW_HEIGHT = 44;
+	var NARROW_MARGIN = {top: 4, right: 12, bottom: 28, left: 12};
 
 	function draw(container, rows, options) {
 		options = options || {};
 		container.innerHTML = "";
 
-		if (!rows.length) {
+		if (!rows.length || !container.clientWidth) {
 			return;
 		}
 
@@ -34,15 +37,18 @@ var barChart = (function () {
 		// Zero has no sign: "0", not "+0".
 		var formatAxis = function (v) { return Math.abs(v) < 1e-9 ? "0" : signed(v); };
 		var formatValue = options.formatValue || formatAxis;
+		var narrow = chartParts.isNarrow(container);
+		var margin = narrow ? NARROW_MARGIN : MARGIN;
+		var rowHeight = narrow ? NARROW_ROW_HEIGHT : ROW_HEIGHT;
+		var room = narrow ? 1 : 1.3; // Past the longest bars, for their values.
 		var width = container.clientWidth;
-		var plotWidth = Math.max(120, width - MARGIN.left - MARGIN.right);
-		var plotHeight = rows.length * ROW_HEIGHT;
-		var height = plotHeight + MARGIN.top + MARGIN.bottom;
+		var plotWidth = Math.max(120, width - margin.left - margin.right);
+		var plotHeight = rows.length * rowHeight;
+		var height = plotHeight + margin.top + margin.bottom;
 
 		var extent = d3.extent(rows, function (r) { return r.value; });
 		var x = d3.scaleLinear()
-			// Room past the longest bars for their values.
-			.domain([Math.min(0, extent[0] * 1.3), Math.max(0, extent[1] * 1.3)])
+			.domain([Math.min(0, extent[0] * room), Math.max(0, extent[1] * room)])
 			.nice()
 			.range([0, plotWidth]);
 
@@ -63,7 +69,7 @@ var barChart = (function () {
 			.attr("aria-label", options.label || "Bar chart");
 
 		var plot = svg.append("g")
-			.attr("transform", "translate(" + MARGIN.left + "," + MARGIN.top + ")");
+			.attr("transform", "translate(" + margin.left + "," + margin.top + ")");
 
 		plot.append("g")
 			.attr("class", "grid")
@@ -84,30 +90,32 @@ var barChart = (function () {
 		row.append("rect")
 			.attr("class", function (r) { return r.color ? "bar" : "bar reference"; })
 			.attr("x", function (r) { return x(Math.min(0, r.value)); })
-			.attr("y", (ROW_HEIGHT - BAR_HEIGHT) / 2)
+			.attr("y", narrow ? rowHeight - BAR_HEIGHT - 4 : (rowHeight - BAR_HEIGHT) / 2)
 			.attr("width", function (r) { return Math.abs(x(r.value) - x(0)); })
 			.attr("height", BAR_HEIGHT)
 			.attr("rx", 2)
 			.attr("fill", function (r) { return r.color || null; });
 
-		// Names on the left, outside the plot.
+		// Names on the left, outside the plot, or above the bars.
+		var textY = narrow ? 11 : rowHeight / 2;
+
 		row.append("text")
 			.attr("class", "bar-name")
-			.attr("x", -12)
-			.attr("y", ROW_HEIGHT / 2)
+			.attr("x", narrow ? 0 : -12)
+			.attr("y", textY)
 			.attr("dy", "0.35em")
-			.attr("text-anchor", "end")
+			.attr("text-anchor", narrow ? "start" : "end")
 			.text(function (r) { return chartParts.truncate(r.name, 30); })
 			.append("title")
 			.text(function (r) { return r.name; });
 
-		// Values at the end of each bar, outside it.
+		// Values at the end of each bar, outside it, or at the right of the names.
 		row.append("text")
 			.attr("class", "bar-value")
-			.attr("x", function (r) { return r.value < 0 ? x(r.value) - 6 : x(r.value) + 6; })
-			.attr("y", ROW_HEIGHT / 2)
+			.attr("x", function (r) { return narrow ? plotWidth : x(r.value) + (r.value < 0 ? -6 : 6); })
+			.attr("y", textY)
 			.attr("dy", "0.35em")
-			.attr("text-anchor", function (r) { return r.value < 0 ? "end" : "start"; })
+			.attr("text-anchor", function (r) { return narrow || r.value < 0 ? "end" : "start"; })
 			.text(function (r) { return r.label !== undefined ? r.label : formatValue(r.value); });
 
 		// The zero line, over the bars.
