@@ -102,13 +102,7 @@ print(db.sql('SELECT ui, name FROM tree_numbers JOIN descriptors USING (ui) WHER
 
 The first table shows MeSH year 2026 with 31,110 descriptors and 65,360 tree numbers, and the second shows D009369 Neoplasms. The numbers can differ a little if NLM has refreshed the file since December 2026.
 
-## Troubleshooting
-
-- **`fetch.py` fails or saves nothing.** A download is kept only if it is gzip, decompresses to the end, and holds a `DescriptorRecordSet`, so a truncated file or an error page is refused rather than saved. Run it again; if NLM is down, try later or copy the file from a machine that has it, through `serve.py`.
-- **`expand.py` says a root is not in the file.** Check the tree number or UI for a typo; tree numbers change between MeSH years, so a deep one may not exist in the year you downloaded.
-- **`load.py` says the output exists.** Add `--overwrite` to replace it.
-
-## Summary
+## 6. Summary
 
 Every step above, in order, from the repository root. Each command can be run again: `fetch.py` skips a file it already has, `build.py` and `expand.py` replace their outputs, and `load.py` has `--overwrite`. The last command is the check from step 5.
 
@@ -127,3 +121,9 @@ print(db.sql('SELECT mesh_year, descriptors, tree_numbers FROM database_info'))
 print(db.sql('SELECT ui, name FROM tree_numbers JOIN descriptors USING (ui) WHERE tree_number = ?', params=['C04']))
 "
 ```
+
+## Troubleshooting
+
+- **`fetch.py` fails or saves nothing.** A download is kept only if it is gzip, decompresses to the end, and holds a `DescriptorRecordSet`, so a truncated file or an error page is refused rather than saved. Run it again; if NLM is down, try later or copy the file from a machine that has it, through `serve.py`.
+- **`expand.py` says a root is not in the file.** Check the tree number or UI for a typo; tree numbers change between MeSH years, so a deep one may not exist in the year you downloaded.
+- **`load.py` says the output exists.** Add `--overwrite` to replace it.

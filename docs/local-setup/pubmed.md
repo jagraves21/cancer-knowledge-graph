@@ -98,7 +98,7 @@ curl -s http://localhost:3030/pubmed/sparql -H 'Accept: text/csv' \
 
 The first table shows about 4,400 articles and the sample settings; the `curl`, which needs Fuseki running, prints how many of them are cancer papers in the graph.
 
-### Summary
+### 6. Summary
 
 Every step above, in order. Each command can be run again. Fuseki runs in the foreground, so it comes last:
 
@@ -184,7 +184,7 @@ FUSEKI_BASE=data/pubmed/build2026-10/run \
 
 Run the check from the quick build with `build2026-quick` changed to `build2026-10`.
 
-### Summary
+### 8. Summary
 
 Every step above except the optional mirror, in order. Each command can be run again: `fetch.py` adds the newest files, and `build.py` redoes only what changed. Fuseki runs in the foreground, so it comes last:
 
