@@ -4,12 +4,12 @@ How to install the software in the [Dependencies](README.md#dependencies) table,
 
 | Software | Needed For |
 |---|---|
-| [Python and uv](#python-and-uv) | Every Step |
+| [Python and uv](#python-and-uv) | Every Guide |
 | [Java](#java) | Jena and Fuseki |
 | [Apache Jena](#apache-jena) | Loading the RDF into a Jena database, in [Setting Up PubMed](pubmed.md) |
 | [Apache Jena Fuseki](#apache-jena-fuseki) | Serving the Jena database, in [Setting Up PubMed](pubmed.md) |
 
-The website alone does not need Java, Jena, or Fuseki yet, so you can skip them if you only want to [run the website](website.md).
+Java, Jena, and Fuseki are only for the cancer papers as a graph. If you don't need that, install Python and uv and skip the rest.
 
 ## Python and uv
 
@@ -43,7 +43,7 @@ Jena's command-line tools include `tdb2.tdbloader`, which loads RDF into a TDB2 
 2. Unpack it somewhere outside the repository, such as your home directory. This makes an `apache-jena-4.10.0/` directory.
 3. Add its `bin/` directory to your `PATH` on macOS and Linux, or its `bat/` directory on Windows (see [Adding Them to Your PATH](#adding-them-to-your-path)).
 
-On Windows the loader is `tdb2_tdbloader`, with an underscore, so type that wherever the guides say `tdb2.tdbloader`.
+On Windows the loader is `tdb2_tdbloader`, with an underscore, so type that wherever the guides say `tdb2.tdbloader`. It also needs `JENA_HOME` set, which [Running the Commands on Windows](pubmed.md#running-the-commands-on-windows) in the PubMed guide shows.
 
 ## Apache Jena Fuseki
 
@@ -51,7 +51,7 @@ Fuseki serves a Jena database as a SPARQL endpoint.
 
 1. Download `apache-jena-fuseki-4.10.0.tar.gz` (macOS and Linux) or `apache-jena-fuseki-4.10.0.zip` (Windows) from the same [Jena archive](https://archive.apache.org/dist/jena/binaries/).
 2. Unpack it next to Jena. This makes an `apache-jena-fuseki-4.10.0/` directory.
-3. Add that directory itself to your `PATH`: `fuseki-server` (`fuseki-server.bat` on Windows) is at its top, not in a `bin/` directory.
+3. Add that directory itself to your `PATH`: `fuseki-server` is at its top, not in a `bin/` directory. On Windows, `fuseki-server.bat` only works from Fuseki's own directory, so the PubMed guide starts Fuseki with `java` instead, and you don't need Fuseki on your `PATH`.
 
 Keep Fuseki outside the repository. Fuseki looks for a `webapp` directory in the directory it is started from, so an unpacked Fuseki, or any other `webapp` directory, in the repository root breaks it.
 
@@ -66,7 +66,7 @@ export PATH="$HOME/apache-jena-fuseki-4.10.0:$PATH"
 
 Then open a new terminal.
 
-On Windows, open **Edit the system environment variables**, click **Environment Variables**, select **Path** under your user variables, and add the `apache-jena-4.10.0\bat` and `apache-jena-fuseki-4.10.0` directories. Then open a new terminal.
+On Windows, open **Edit the system environment variables**, click **Environment Variables**, select **Path** under your user variables, and add the `apache-jena-4.10.0\bat` directory. Then open a new terminal.
 
 ## Checking Everything
 
@@ -79,4 +79,4 @@ tdb2.tdbloader --help
 fuseki-server --version
 ```
 
-Each prints a version or a help message. On Windows, use `tdb2_tdbloader --help`. If a command is not found, check that its directory is on your `PATH` with `echo $PATH` (`echo %PATH%` on Windows) and that you opened a new terminal after changing it.
+Each prints a version or a help message. On Windows, leave out `fuseki-server --version`, and for the loader set `JENA_HOME` first and use `tdb2_tdbloader --help`. If a command is not found, check that its directory is on your `PATH` with `echo $PATH` (`echo $env:PATH` in PowerShell) and that you opened a new terminal after changing it.
