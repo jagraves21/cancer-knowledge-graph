@@ -212,20 +212,29 @@ uv run sources/pubmed/scripts/build.py --in data/pubmed/raw2026-10 --out data/pu
 
 ## Running the Commands on Windows
 
-The `uv run` commands work in PowerShell once each is on one line: where a command ends a line with `\`, remove the `\` and join it to the next line. The summaries already have the build commands on one line. The Jena and Fuseki commands, and the `curl` check, change to the following, shown for the quick build:
+The `uv run` commands work in PowerShell once each is on one line: where a command ends a line with `\`, remove the `\` and join it to the next line. The summaries already have the build commands on one line. The Jena and Fuseki commands, and the `curl` check, change to the ones below, shown for the quick build. First say where you unpacked Jena and Fuseki, here in your home directory:
+
+```powershell
+$env:JENA_HOME = "$HOME/apache-jena-4.10.0"
+$env:FUSEKI_HOME = "$HOME/apache-jena-fuseki-4.10.0"
+```
+
+Jena's Windows loader stops without `JENA_HOME`, and `fuseki-server.bat` only works from Fuseki's own directory, so Fuseki is started with `java` instead. Load the RDF and start Fuseki:
 
 ```powershell
 Remove-Item -Recurse -Force data/pubmed/build2026-quick/tdb2
 tdb2_tdbloader --loc data/pubmed/build2026-quick/tdb2 (Get-ChildItem data/pubmed/build2026-quick/rdf/*.nt.gz).FullName
 $env:FUSEKI_BASE = "data/pubmed/build2026-quick/run"
-fuseki-server --tdb2 --loc data/pubmed/build2026-quick/tdb2 /pubmed
+java -jar "$env:FUSEKI_HOME/fuseki-server.jar" --tdb2 --loc data/pubmed/build2026-quick/tdb2 /pubmed
 ```
+
+Then, in another terminal, the check:
 
 ```powershell
 curl.exe -s http://localhost:3030/pubmed/sparql -H "Accept: text/csv" --data-urlencode "query=SELECT (COUNT(*) AS ?articles) WHERE { ?a a <http://purl.org/spar/fabio/JournalArticle> }"
 ```
 
-The first command reports an error when there is no database to delete yet, which is fine.
+`Remove-Item` reports an error when there is no database to delete yet, which is fine.
 
 ## Troubleshooting
 
