@@ -105,7 +105,7 @@ Serves a directory filled by `fetch.py` at `http://127.0.0.1:8003/`, answering t
 | Option | Default | What It Does |
 |---|---|---|
 | `--root` | Required | Local ExPORTER directory to serve. |
-| `--host` | `127.0.0.1` | Interface to bind. |
+| `--host` | `127.0.0.1` | Interface to bind; `0.0.0.0` lets other machines connect. |
 | `--port` | `8003` | Port to bind. |
 
 ```bash
@@ -115,6 +115,8 @@ uv run sources/reporter/scripts/serve.py --root data/reporter/raw
 # ...and, in another terminal, draw a 1% sample from it.
 uv run sources/reporter/scripts/fetch.py --out data/reporter/sample1 --rate 0.01 --base-url http://127.0.0.1:8003/
 ```
+
+By default only this machine can reach the mirror. To let other machines connect, add `--host 0.0.0.0` and use this machine's name or IP address in place of `127.0.0.1`. The mirror has no password, so do this only on a network you trust.
 
 The port is 8003 so it can run beside the PubMed mirror (8002) and the MeSH mirror (8001).
 

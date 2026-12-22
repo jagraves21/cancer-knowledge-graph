@@ -146,7 +146,9 @@ This step is optional. In its own terminal:
 uv run sources/pubmed/scripts/serve.py --root data/pubmed/raw2026-10
 ```
 
-This serves the sample at `http://127.0.0.1:8002/pubmed/`, with the same paths as NCBI, until you press Ctrl+C. Anything that reads PubMed from a URL can then read the sample instead, for example `fetch.py --base-url` on another machine. The build can read `data/pubmed/raw2026-10` directly, as the next step does.
+This serves the sample at `http://127.0.0.1:8002/pubmed/`, with the same paths as NCBI, until you press Ctrl+C. Anything that reads PubMed from a URL can then read the sample instead, for example `fetch.py --base-url`. The build can read `data/pubmed/raw2026-10` directly, as the next step does.
+
+By default only this machine can reach the mirror. To let other machines connect, add `--host 0.0.0.0` and use this machine's name or IP address in place of `127.0.0.1`. The mirror has no password, so do this only on a network you trust.
 
 ### 3. Build the Parquet and RDF Files
 

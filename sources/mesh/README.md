@@ -29,6 +29,16 @@ uv run sources/mesh/scripts/serve.py --root data/mesh/raw
 - **`.xml` fallback.** NLM can list a file before serving it: in December 2026 `desc2027.gz` and `.zip` were listed but redirected to a "URL Not Found" page, and only the 314 MB `desc2027.xml` was served (`desc2026.gz` was 17 MB). When the `.gz` is not served, `fetch.py` downloads the `.xml` and gzips it on the way to disk, so the local file is `desc{year}.gz` either way.
 - **Past years.** Once a year leaves `MESH_FILES`, NLM keeps its files in a folder named for the year beside it, such as `https://nlmpubs.nlm.nih.gov/projects/mesh/2026/xmlmesh/desc2026.gz`: in December 2026 `MESH_FILES` had only 2027. When neither the `.gz` nor the `.xml` is in `MESH_FILES`, `fetch.py` tries that folder (`MeshClient.archive_url`), so `--year 2026` keeps working after 2027 arrives.
 
+`serve.py` takes these options:
+
+| Option | Default | What It Does |
+|---|---|---|
+| `--root` | Required | Local MeSH directory to serve, as given to `fetch.py --out`. |
+| `--host` | `127.0.0.1` | Interface to bind; `0.0.0.0` lets other machines connect. |
+| `--port` | `8001` | Port to bind. |
+
+By default only this machine can reach the mirror. To let other machines connect, add `--host 0.0.0.0` and use this machine's name or IP address in place of `127.0.0.1`. The mirror has no password, so do this only on a network you trust.
+
 ## Making a Filter File
 
 ```bash
