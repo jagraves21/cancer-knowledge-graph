@@ -455,6 +455,44 @@ curl 'http://127.0.0.1:8080/api/v1/reporter/term-dollars?term=D008175&start_year
 - **Projects without papers** add nothing, so the newest fiscal years, whose projects have published little yet, are lower than they will be. `papers` counts the term's papers that some project lists, and `projects` the projects with dollars for the term in the range.
 - **The cancer descriptors** depend only on the MeSH store, so the server works them out once (`Database.memo`).
 
+### `GET /api/v1/reporter/term-dollars-by`
+
+A cancer term's NIH dollars per fiscal year, traced through papers as `term-dollars` does, split into groups, for the Split by choice of NIH Dollars on the Profile page.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `term` | required | MeSH descriptor UI of the term. |
+| `by` | required | `institute`, `kind`, `activity`, or `award`. |
+| `include_narrower` | `true` | Also count the term's narrower terms. |
+| `major_only` | `false` | Take only a paper's major topics as its cancer terms. |
+| `start_year`, `end_year` | first and last fiscal year the term has dollars | Fiscal years to sum. |
+| `limit` | `8` | Most institutes or activity codes to return, up to 30. Kinds and award types are always all returned. |
+
+```bash
+curl 'http://127.0.0.1:8080/api/v1/reporter/term-dollars-by?term=D008175&by=institute&start_year=2020&end_year=2021'
+```
+
+```json
+{
+  "term": {"ui": "D008175", "name": "Lung Neoplasms"}, "by": "institute",
+  "start_year": 2020, "end_year": 2021, "include_narrower": true, "major_only": false,
+  "total": 1950,
+  "groups": [
+    {"key": "NCI", "name": "NCI", "total": 1250, "dollars": [{"fiscal_year": 2020, "dollars": 500}, {"fiscal_year": 2021, "dollars": 750}]},
+    {"key": "NHLBI", "name": "NHLBI", "total": 300, "dollars": [{"fiscal_year": 2020, "dollars": 300}, {"fiscal_year": 2021, "dollars": 0}]},
+    {"key": "NIEHS", "name": "NIEHS", "total": 250, "dollars": [{"fiscal_year": 2020, "dollars": 0}, {"fiscal_year": 2021, "dollars": 250}]}
+  ],
+  "other_total": 150, "other_dollars": [{"fiscal_year": 2020, "dollars": 150}, {"fiscal_year": 2021, "dollars": 0}], "other_groups": 0
+}
+```
+
+- **The same dollars.** Each project's part for the term is the same as in `term-dollars`, and `total` matches it. The groups and `other_dollars` add up to the term's dollars each year, give or take a dollar of rounding.
+- **`institute`** splits each award by the shares its institutes paid (`funding_ics`), the `limit` that paid the most first. Any part of an award with no institute recorded stays in `other_dollars`.
+- **`kind`** groups activity codes: research projects (R and DP codes), centers and program projects (P), cooperative agreements (U), small business (R41 to R44, U43, U44, and SB1), training and careers (T, F, K, and D), intramural research (Z), contracts (N and Y), and other. RePORTER's own `funding_mechanism` is empty before FY2006, so the codes are used instead.
+- **`activity`** gives the codes themselves, such as R01, P30, or U10, the `limit` with the most dollars first.
+- **`award`** splits by application type: new awards (1), renewals (2), continuing years (5), and supplements and other changes (3, 4, 6 to 9, and none).
+- **Groups past `limit`** go into `other_dollars`, and `other_groups` counts them.
+
 ### Errors
 
 | Status | When |
@@ -511,7 +549,7 @@ A test fails when the committed file no longer matches the code.
 - **What drove the change** on the Breakdown page compares two periods (`earlier=2015-2019&recent=2020-2024`; by default the newest five years that are not provisional and the five before). Each bar is one part's change in average papers a year, or in percentage points of the term's papers when Show is a share. It always uses fractional counts, which the page already has, so the bars add up exactly to the term's change and no extra API call is needed.
 - **The Landscape page** (`landscape.html?earlier=2010-2014&recent=2018-2022&measure=papers&min=50&major=1&ranks=D009371`) needs no term. **Rising and falling** plots every cancer term by its recent papers a year (across) and its growth (up), both on log scales. By default growth is the change in share of cancer papers, with a dashed line for keeping pace; Show switches to the change in papers, with lines for no change and for all cancer papers. Dots are blue when the term gained share and orange when it lost it. Clicking a dot offers it on Trends, Breakdown, and Profile, or ranks its subterms. The **cancer map** (`map=C04.588`) uses the same answer to show the cancer tree one level at a time as a treemap: each box is a term, sized by its recent papers a year and colored from orange (lost share) through gray (kept pace) to blue (gained), capped at halving and doubling. Clicking a box with subterms zooms in, and the breadcrumb goes back up. A term in two places in the tree appears in both. **Ranks by decade** ranks the subterms of one term (Neoplasms by Site by default) by papers in each of the newest six decades, from `subterm-counts` with full counting, so no extra route is needed; clicking a name ranks its subterms, and the breadcrumb goes back up.
 - **The Tree page** (`tree.html?term=D008175&at=C04.588.894`) is an outline of the MeSH tree, starting at C04 Neoplasms. Each row shows a tree number, the term's name, and its papers; clicking the arrow loads the places under it. Finding a term (or `term=`) opens the tree at every place it sits and highlights them; `at=` opens one place. A row lists the term's places in other branches under "also at"; clicking one opens that branch beside C04. Each row links to Trends, Breakdown, and Profile for its term. Notes explain tree numbers, terms in several places, and why counts under a place need not add up.
-- **The Profile page** (`profile.html?term=D008175&measure=share&other=1&narrower=0&major=1&from=2000&to=2020`) shows what kind of research a term has, starting at Neoplasms. The **evidence pipeline** stacks its papers per year by kind, strongest evidence on top: meta-analyses, trials by phase (one blue family, darkest for phase IV), other randomized trials, other trials, reviews, and case reports. Other papers, most original research, are hidden unless Include other papers is checked, since they would dwarf the rest. Show switches to the share of all the term's papers, other papers included, so a share does not change when they are hidden. Notes explain that each paper counts once, in its strongest group. **Drugs and techniques** (`branch=E&tmeasure=papers`) is a heatmap of the 20 drugs (or techniques) indexed on the most of the term's papers, one row each by year, shaded by their share of the term's papers that year or by papers. In shares, years with fewer than 10 of the term's papers are blank, since one paper would swing them. **Funding** (`funders=country&fmeasure=papers`) draws the share of the term's papers listing any grant as a gray line and the eight funders on the most papers, by agency or by country, as colored lines, never stacked, since a paper can list several. A note explains that PubMed's grant data is mostly NIH, so other funders look smaller than they are. **NIH dollars** (`dmeasure=share`) draws the term's NIH dollars per fiscal year from `term-dollars`, or their share of all of NIH's dollars from `dollars-per-year`, with the newest years shaded from the papers' provisional year on. Notes explain how dollars are traced through papers, that projects without papers add nothing yet, and that years are NIH fiscal years in nominal dollars.
+- **The Profile page** (`profile.html?term=D008175&measure=share&other=1&narrower=0&major=1&from=2000&to=2020`) shows what kind of research a term has, starting at Neoplasms. The **evidence pipeline** stacks its papers per year by kind, strongest evidence on top: meta-analyses, trials by phase (one blue family, darkest for phase IV), other randomized trials, other trials, reviews, and case reports. Other papers, most original research, are hidden unless Include other papers is checked, since they would dwarf the rest. Show switches to the share of all the term's papers, other papers included, so a share does not change when they are hidden. Notes explain that each paper counts once, in its strongest group. **Drugs and techniques** (`branch=E&tmeasure=papers`) is a heatmap of the 20 drugs (or techniques) indexed on the most of the term's papers, one row each by year, shaded by their share of the term's papers that year or by papers. In shares, years with fewer than 10 of the term's papers are blank, since one paper would swing them. **Funding** (`funders=country&fmeasure=papers`) draws the share of the term's papers listing any grant as a gray line and the eight funders on the most papers, by agency or by country, as colored lines, never stacked, since a paper can list several. A note explains that PubMed's grant data is mostly NIH, so other funders look smaller than they are. **NIH dollars** (`dmeasure=share`) draws the term's NIH dollars per fiscal year from `term-dollars`, or their share of all of NIH's dollars from `dollars-per-year`, with the newest years shaded from the papers' provisional year on. **Split by** (`dby=institute`, `kind`, `activity`, or `award`) stacks the same dollars by institute, kind of grant, activity code, or new versus continuing awards from `term-dollars-by`, with the rest in a gray Other layer, and the table lists each group's dollars and share of the term's. Notes explain how dollars are traced through papers, that projects without papers add nothing yet, and that years are NIH fiscal years in nominal dollars.
 - **Up to eight terms**, one color each. A term keeps its color until it is removed, so removing one never repaints the others.
 - **Four measures**, chosen with Show. **Papers** is the raw count. **% of all papers** divides by `indexed_papers` that year and **% of cancer papers** by `cancer_papers` (both from `papers-per-year`), so a term that only keeps pace with PubMed's growth shows a flat share. **Growth index** sets a base year to 100, with all indexed papers as a gray line on the same scale; the base year is the first year in the range when every term has papers, unless one is given. A note under the chart says how to read the measure.
 - **Major topic only** counts a paper only when the term is one of its main subjects, for the terms and for the totals behind the shares and the index alike. A note under the chart says so while it is on.

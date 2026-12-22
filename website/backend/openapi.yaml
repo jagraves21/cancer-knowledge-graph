@@ -983,6 +983,124 @@ paths:
             application/json:
               example:
                 detail: 'Store ''reporter'' is unavailable: No file at data/reporter/build/reporter.duckdb'
+  /api/v1/reporter/term-dollars-by:
+    get:
+      tags:
+      - RePORTER
+      summary: Split a cancer term's NIH dollars by institute, kind of grant, activity code, or award
+        type
+      description: Returns a cancer term's dollars per fiscal year, traced through papers as term-dollars
+        does, split into groups. institute splits each award by the shares its institutes paid; kind groups
+        activity codes into research projects (R and DP codes), centers and program projects (P), cooperative
+        agreements (U), small business (R41 to R44, U43, U44, SB1), training and careers (T, F, K, and
+        D), intramural research (Z), contracts (N and Y), and other; activity gives the codes themselves,
+        such as R01 or P30; award splits new awards, renewals, continuing years, and supplements and other
+        changes. The groups and other_dollars add up to the term's dollars.
+      operationId: get_reporter_term_dollars_by
+      parameters:
+      - name: term
+        in: query
+        required: true
+        schema:
+          type: string
+          description: MeSH descriptor UI of the term.
+          examples:
+          - D008175
+          title: Term
+        description: MeSH descriptor UI of the term.
+      - name: by
+        in: query
+        required: true
+        schema:
+          enum:
+          - institute
+          - kind
+          - activity
+          - award
+          type: string
+          description: How to split the dollars.
+          title: By
+        description: How to split the dollars.
+      - name: include_narrower
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Also count the term's narrower terms.
+          default: true
+          title: Include Narrower
+        description: Also count the term's narrower terms.
+      - name: major_only
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Take only a paper's major topics as its cancer terms.
+          default: false
+          title: Major Only
+        description: Take only a paper's major topics as its cancer terms.
+      - name: start_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: First fiscal year to sum.
+          title: Start Year
+        description: First fiscal year to sum.
+      - name: end_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: Last fiscal year to sum.
+          title: End Year
+        description: Last fiscal year to sum.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 30
+          minimum: 1
+          description: Most institutes or activity codes to return; kinds and award types are always all
+            returned.
+          default: 8
+          title: Limit
+        description: Most institutes or activity codes to return; kinds and award types are always all
+          returned.
+      responses:
+        '200':
+          description: The term's dollars per fiscal year, by group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TermDollarsByResponse'
+        '404':
+          description: The term is not a MeSH descriptor.
+          content:
+            application/json:
+              example:
+                detail: 'Not a MeSH descriptor: D999999'
+        '422':
+          description: A malformed UI, an unknown split, a limit out of range, or start_year after end_year.
+          content:
+            application/json:
+              example:
+                detail: start_year (2020) is after end_year (2010)
+        '503':
+          description: The pubmed, mesh, or reporter store is not configured or could not be opened.
+          content:
+            application/json:
+              example:
+                detail: 'Store ''reporter'' is unavailable: No file at data/reporter/build/reporter.duckdb'
 components:
   schemas:
     BreakdownYearModel:
@@ -1098,6 +1216,42 @@ components:
       - counts
       - topics
       title: CoTopicsResponse
+    DollarGroupModel:
+      properties:
+        key:
+          type: string
+          title: Key
+          description: 'The group: an institute''s acronym (institute), a kind of grant (kind: research,
+            centers, cooperative, small_business, training, intramural, contracts, or other), an activity
+            code (activity), or an award type (award: new, renewal, continuing, or other).'
+          examples:
+          - NCI
+        name:
+          type: string
+          title: Name
+          description: The group's name for display.
+          examples:
+          - NCI
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          description: The group's dollars for the term over the whole range.
+          examples:
+          - 6810000000
+        dollars:
+          items:
+            $ref: '#/components/schemas/YearDollarsModel'
+          type: array
+          title: Dollars
+          description: One entry per fiscal year from start_year to end_year, zeros included.
+      type: object
+      required:
+      - key
+      - name
+      - total
+      - dollars
+      title: DollarGroupModel
     DollarsPerYearResponse:
       properties:
         start_year:
@@ -1838,6 +1992,95 @@ components:
       - fractional_total
       - counts
       title: SubtermSeriesModel
+    TermDollarsByResponse:
+      properties:
+        term:
+          $ref: '#/components/schemas/NamedTermModel'
+          description: The term.
+        by:
+          type: string
+          title: By
+          description: 'How the dollars are split: institute, kind, activity, or award.'
+          examples:
+          - institute
+        start_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Start Year
+          description: First fiscal year; null when the term has no dollars.
+          examples:
+          - 1985
+        end_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: End Year
+          description: Last fiscal year; null when the term has no dollars.
+          examples:
+          - 2026
+        include_narrower:
+          type: boolean
+          title: Include Narrower
+          description: Whether the term's dollars include those of its narrower terms.
+          examples:
+          - true
+        major_only:
+          type: boolean
+          title: Major Only
+          description: Whether a paper's cancer terms were only its major topics.
+          examples:
+          - false
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          description: The term's dollars over the whole range, the same as term-dollars gives.
+          examples:
+          - 9120000000
+        groups:
+          items:
+            $ref: '#/components/schemas/DollarGroupModel'
+          type: array
+          title: Groups
+          description: The groups with dollars for the term. Kinds and award types come in a fixed order;
+            institutes and activity codes come most dollars first, up to limit.
+        other_total:
+          type: integer
+          minimum: 0.0
+          title: Other Total
+          description: The term's dollars in no listed group over the whole range.
+          examples:
+          - 310000000
+        other_dollars:
+          items:
+            $ref: '#/components/schemas/YearDollarsModel'
+          type: array
+          title: Other Dollars
+          description: 'The term''s dollars in no listed group, per fiscal year: groups past limit and,
+            for institutes, any part of an award no institute is recorded as paying. With the groups,
+            they add up to the term''s dollars each year.'
+        other_groups:
+          type: integer
+          minimum: 0.0
+          title: Other Groups
+          description: How many groups past limit are in the other dollars.
+          examples:
+          - 19
+      type: object
+      required:
+      - term
+      - by
+      - start_year
+      - end_year
+      - include_narrower
+      - major_only
+      - total
+      - groups
+      - other_total
+      - other_dollars
+      - other_groups
+      title: TermDollarsByResponse
     TermDollarsResponse:
       properties:
         term:

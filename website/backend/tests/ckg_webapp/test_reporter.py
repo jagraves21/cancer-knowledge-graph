@@ -17,6 +17,7 @@ from .conftest import make_mesh, make_pubmed, settings_for
 
 DOLLARS = "/api/v1/reporter/dollars-per-year"
 TERM_DOLLARS = "/api/v1/reporter/term-dollars"
+TERM_DOLLARS_BY = "/api/v1/reporter/term-dollars-by"
 
 PROJECTS = [
 	(1, 2020, None, 1000, [("NCI", 1000)]),
@@ -99,19 +100,23 @@ def test_needs_the_reporter_store(stores, client_for):
 
 
 # For term-dollars, with the papers and MeSH tree of conftest. Projects
-# (core project number: fiscal year and total cost; papers listed):
+# (core project number: fiscal year, total cost, application type, and
+# institutes; papers listed):
 #
-#	R01CA000001: FY2020 1000, FY2021 2000; papers 1 (Lung) and 4 (Breast*)
-#	P01HL000002: FY2020 900, plus a part with no total; papers 2 (Small Cell*
-#	             and Lung), 6 (Lung, the organ), and 999, not in PubMed
-#	U01CA000003: FY2022 300; paper 3 (Adenocarcinoma of Lung*, only under C08)
+#	R01CA000001: FY2020 1000 new (NCI 1000), FY2021 2000 continuing (NCI 1500,
+#	             NIEHS 500); papers 1 (Lung) and 4 (Breast*)
+#	P01HL000002: FY2020 900 renewal (NHLBI 600, the rest not recorded), plus a
+#	             part with no total; papers 2 (Small Cell* and Lung), 6 (Lung,
+#	             the organ), and 999, not in PubMed
+#	U01CA000003: FY2022 300 supplement (NCI 300); paper 3 (Adenocarcinoma of
+#	             Lung*, only under C08)
 
 LINKED_PROJECTS = [
-	("R01CA000001", 2020, None, 1000),
-	("R01CA000001", 2021, None, 2000),
-	("P01HL000002", 2020, None, 900),
-	("P01HL000002", 2020, "0001", None),
-	("U01CA000003", 2022, None, 300),
+	("R01CA000001", 2020, None, 1000, "R01", "1", [("NCI", 1000)]),
+	("R01CA000001", 2021, None, 2000, "R01", "5", [("NCI", 1500), ("NIEHS", 500)]),
+	("P01HL000002", 2020, None, 900, "P01", "2", [("NHLBI", 600)]),
+	("P01HL000002", 2020, "0001", None, "P01", "2", [("NHLBI", 100)]),
+	("U01CA000003", 2022, None, 300, "U01", "3", [("NCI", 300)]),
 ]
 
 LINKS = [
@@ -127,9 +132,13 @@ LINKS = [
 def make_linked_reporter(path):
 	with duckdb.connect(str(path)) as connection:
 		connection.execute(
-			"CREATE TABLE projects (core_project_num VARCHAR, fiscal_year SMALLINT, subproject_id VARCHAR, total_cost BIGINT)"
+			"CREATE TABLE projects (core_project_num VARCHAR, fiscal_year SMALLINT, subproject_id VARCHAR, total_cost BIGINT, "
+			"activity VARCHAR, application_type VARCHAR, funding_ics STRUCT(ic VARCHAR, amount BIGINT)[])"
 		)
-		connection.executemany("INSERT INTO projects VALUES (?, ?, ?, ?)", LINKED_PROJECTS)
+		connection.executemany(
+			"INSERT INTO projects VALUES (?, ?, ?, ?, ?, ?, ?)",
+			[(*row[:6], [{"ic": ic, "amount": amount} for ic, amount in row[6]]) for row in LINKED_PROJECTS],
+		)
 		connection.execute("CREATE TABLE project_publications (pmid BIGINT, core_project_num VARCHAR)")
 		connection.executemany("INSERT INTO project_publications VALUES (?, ?)", LINKS)
 
@@ -208,3 +217,73 @@ def test_term_dollars_bad_requests(linked, stores, client_for):
 	assert linked.get(TERM_DOLLARS, params={"term": "lung"}).status_code == 422
 	assert linked.get(TERM_DOLLARS, params={"term": "D008175", "start_year": 2022, "end_year": 2020}).status_code == 422
 	assert client_for(settings_for(**stores)).get(TERM_DOLLARS, params={"term": "D008175"}).status_code == 503
+
+
+def groups_of(body):
+	return {group["key"]: dollars_of(group) for group in body["groups"]}
+
+
+def other_of(body):
+	return {item["fiscal_year"]: item["dollars"] for item in body["other_dollars"]}
+
+
+def test_term_dollars_by_institute(linked):
+	body = linked.get(TERM_DOLLARS_BY, params={"term": "D008175", "by": "institute"}).json()
+
+	# Lung gets half of R01, half of P01, and all of U01 (as in term-dollars).
+	# P01's 300 with no institute recorded stays in the other dollars.
+	assert [group["key"] for group in body["groups"]] == ["NCI", "NHLBI", "NIEHS"]
+	assert groups_of(body) == {
+		"NCI": {2020: 500, 2021: 750, 2022: 300},
+		"NHLBI": {2020: 300, 2021: 0, 2022: 0},
+		"NIEHS": {2020: 0, 2021: 250, 2022: 0},
+	}
+	assert other_of(body) == {2020: 150, 2021: 0, 2022: 0}
+	assert (body["total"], body["other_total"], body["other_groups"]) == (2250, 150, 0)
+
+
+def test_term_dollars_by_kind_and_award(linked):
+	kind = linked.get(TERM_DOLLARS_BY, params={"term": "D008175", "by": "kind"}).json()
+	award = linked.get(TERM_DOLLARS_BY, params={"term": "D008175", "by": "award"}).json()
+
+	assert [(group["key"], group["name"], group["total"]) for group in kind["groups"]] == [
+		("research", "Research projects", 1500),
+		("centers", "Centers and program projects", 450),
+		("cooperative", "Cooperative agreements", 300),
+	]
+	assert [(group["key"], group["total"]) for group in award["groups"]] == [
+		("new", 500),
+		("renewal", 450),
+		("continuing", 1000),
+		("other", 300),
+	]
+	assert kind["other_total"] == award["other_total"] == 0
+
+
+def test_term_dollars_by_activity_with_a_limit(linked):
+	body = linked.get(TERM_DOLLARS_BY, params={"term": "D008175", "by": "activity", "limit": 1}).json()
+
+	assert groups_of(body) == {"R01": {2020: 500, 2021: 1000, 2022: 0}}
+	assert other_of(body) == {2020: 450, 2021: 0, 2022: 300}
+	assert body["other_groups"] == 2
+
+
+def test_groups_add_up_to_term_dollars(linked):
+	params = {"term": "D008175", "include_narrower": "false", "start_year": 2020, "end_year": 2022}
+	whole = dollars_of(linked.get(TERM_DOLLARS, params=params).json())
+
+	assert whole == {2020: 725, 2021: 1000, 2022: 0}
+
+	for by in ("institute", "kind", "activity", "award"):
+		body = linked.get(TERM_DOLLARS_BY, params={**params, "by": by}).json()
+		sums = {year: other_of(body)[year] + sum(group[year] for group in groups_of(body).values()) for year in whole}
+
+		assert sums == whole, by
+
+
+def test_term_dollars_by_bad_requests(linked, stores, client_for):
+	assert linked.get(TERM_DOLLARS_BY, params={"term": "D008175", "by": "state"}).status_code == 422
+	assert linked.get(TERM_DOLLARS_BY, params={"term": "D008175"}).status_code == 422
+	assert linked.get(TERM_DOLLARS_BY, params={"term": "D008175", "by": "kind", "limit": 0}).status_code == 422
+	assert linked.get(TERM_DOLLARS_BY, params={"term": "D999999", "by": "kind"}).status_code == 404
+	assert client_for(settings_for(**stores)).get(TERM_DOLLARS_BY, params={"term": "D008175", "by": "kind"}).status_code == 503
