@@ -130,7 +130,7 @@ Code that more than one source could use belongs in a package under `libs/` inst
 
 ### Contributing
 
-Work on a branch and open a pull request against `main`. CI runs the linter and the tests, on Python 3.12 and 3.13, for every package the change affects; a pull request is merged once CI passes. Keep a package's README up to date with its code in the same pull request.
+Work on a branch and open a pull request against `main`. CI runs the linter and the tests, on Python 3.12 and 3.13, for every package the change affects (a change to documentation alone runs neither); a pull request is merged once CI passes. Keep a package's README up to date with its code in the same pull request.
 
 ## License
 
