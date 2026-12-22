@@ -582,7 +582,7 @@ curl 'http://127.0.0.1:8080/api/v1/reporter/term-papers?term=D008175&limit=1'
 ```
 
 - **Papers** are the term's papers, as on the other pages, that some project in `project_publications` lists, newest first and then by PMID. `total` counts them all; `offset` and `limit` page through them. PubMed's store has no titles, so a paper comes with its PMID, year, and journal.
-- **Grants** are the projects that list the paper, most dollars first. Title, activity code, and organization come from the project's newest fiscal year; `institute` is the one that paid the most for it, by acronym, from `funding_ics`; `dollars`, `first_year`, and `last_year` cover every fiscal year in the store with dollars, leaving out the parts of center grants as `dollars-per-year` does. A project RePORTER links but the store does not hold comes with its number only.
+- **Grants** are the projects that list the paper, most dollars first. Title, activity code, and organization come from the project's newest fiscal year; `institute` is the one that paid the most for it, by acronym, from `funding_ics` (on a tie, the first by acronym); `dollars`, `first_year`, and `last_year` cover every fiscal year in the store with dollars, leaving out the parts of center grants as `dollars-per-year` does. A project RePORTER links but the store does not hold comes with its number only.
 
 ### `GET /api/v1/reporter/projects/{core_project_num}`
 

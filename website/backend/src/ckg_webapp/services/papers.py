@@ -144,9 +144,10 @@ def term_papers(
 				GROUP BY ALL
 			),
 			top_institutes AS (
-				SELECT core_project_num, arg_max(ic, amount) AS institute
+				-- The institute that paid the most; on a tie, the first by acronym.
+				SELECT core_project_num, ic AS institute
 				FROM institutes
-				GROUP BY core_project_num
+				QUALIFY row_number() OVER (PARTITION BY core_project_num ORDER BY amount DESC, ic) = 1
 			)
 			SELECT l.pmid, l.core_project_num, s.title, s.activity, t.institute, s.organization,
 				s.first_year, s.last_year, coalesce(s.dollars, 0)
