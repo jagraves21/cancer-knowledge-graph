@@ -66,7 +66,8 @@ uv run libs/ckg_duckdb/scripts/load.py data/pubmed/build2026-quick \
 
 ```bash
 rm -rf data/pubmed/build2026-quick/tdb2
-tdb2.tdbloader --loc data/pubmed/build2026-quick/tdb2 data/pubmed/build2026-quick/rdf/*.nt.gz
+tdb2.tdbloader --loc data/pubmed/build2026-quick/tdb2 \
+	data/pubmed/build2026-quick/rdf/*.nt.gz
 ```
 
 `tdb2.tdbloader` adds to whatever the database already holds, so a paper dropped from the build would stay in it; delete the database first when loading again. It takes a few seconds.
@@ -74,7 +75,8 @@ tdb2.tdbloader --loc data/pubmed/build2026-quick/tdb2 data/pubmed/build2026-quic
 ### 4. Start Fuseki
 
 ```bash
-FUSEKI_BASE=data/pubmed/build2026-quick/run fuseki-server --tdb2 --loc data/pubmed/build2026-quick/tdb2 /pubmed
+FUSEKI_BASE=data/pubmed/build2026-quick/run \
+	fuseki-server --tdb2 --loc data/pubmed/build2026-quick/tdb2 /pubmed
 ```
 
 Fuseki runs in the foreground until you press Ctrl+C. `FUSEKI_BASE` is where it keeps its settings and logs (`run/`), here next to the database; without it, Fuseki makes `run/` in the directory it starts from. It serves the database, read-only, as the dataset `/pubmed`: the SPARQL endpoint is <http://localhost:3030/pubmed/sparql>, and <http://localhost:3030/> has a page for trying queries.
@@ -101,12 +103,16 @@ The first table shows about 4,400 articles and the sample settings; the `curl`, 
 Every step above, in order. Each command can be run again. Fuseki runs in the foreground, so it comes last:
 
 ```bash
-uv run sources/pubmed/scripts/build.py --in https://ftp.ncbi.nlm.nih.gov/pubmed/ --out data/pubmed/build2026-quick --limit 1 --rate 0.1 --mesh-filter data/mesh/build2026/neoplasms.txt
+uv run sources/pubmed/scripts/build.py --in https://ftp.ncbi.nlm.nih.gov/pubmed/ \
+	--out data/pubmed/build2026-quick --limit 1 --rate 0.1 \
+	--mesh-filter data/mesh/build2026/neoplasms.txt
 uv run libs/ckg_duckdb/scripts/load.py data/pubmed/build2026-quick \
 	--out data/pubmed/build2026-quick/pubmed.duckdb --overwrite
 rm -rf data/pubmed/build2026-quick/tdb2
-tdb2.tdbloader --loc data/pubmed/build2026-quick/tdb2 data/pubmed/build2026-quick/rdf/*.nt.gz
-FUSEKI_BASE=data/pubmed/build2026-quick/run fuseki-server --tdb2 --loc data/pubmed/build2026-quick/tdb2 /pubmed
+tdb2.tdbloader --loc data/pubmed/build2026-quick/tdb2 \
+	data/pubmed/build2026-quick/rdf/*.nt.gz
+FUSEKI_BASE=data/pubmed/build2026-quick/run \
+	fuseki-server --tdb2 --loc data/pubmed/build2026-quick/tdb2 /pubmed
 ```
 
 The check, in another terminal:
@@ -163,13 +169,15 @@ uv run libs/ckg_duckdb/scripts/load.py data/pubmed/build2026-10 \
 
 ```bash
 rm -rf data/pubmed/build2026-10/tdb2
-tdb2.tdbloader --loc data/pubmed/build2026-10/tdb2 data/pubmed/build2026-10/rdf/*.nt.gz
+tdb2.tdbloader --loc data/pubmed/build2026-10/tdb2 \
+	data/pubmed/build2026-10/rdf/*.nt.gz
 ```
 
 ### 6. Start Fuseki
 
 ```bash
-FUSEKI_BASE=data/pubmed/build2026-10/run fuseki-server --tdb2 --loc data/pubmed/build2026-10/tdb2 /pubmed
+FUSEKI_BASE=data/pubmed/build2026-10/run \
+	fuseki-server --tdb2 --loc data/pubmed/build2026-10/tdb2 /pubmed
 ```
 
 ### 7. Check the Result
@@ -182,12 +190,16 @@ Every step above except the optional mirror, in order. Each command can be run a
 
 ```bash
 uv run sources/pubmed/scripts/fetch.py --out data/pubmed/raw2026-10 --rate 0.1
-uv run sources/pubmed/scripts/build.py --in data/pubmed/raw2026-10 --out data/pubmed/build2026-10 --mesh-filter data/mesh/build2026/neoplasms.txt
+uv run sources/pubmed/scripts/build.py --in data/pubmed/raw2026-10 \
+	--out data/pubmed/build2026-10 \
+	--mesh-filter data/mesh/build2026/neoplasms.txt
 uv run libs/ckg_duckdb/scripts/load.py data/pubmed/build2026-10 \
 	--out data/pubmed/build2026-10/pubmed.duckdb --overwrite
 rm -rf data/pubmed/build2026-10/tdb2
-tdb2.tdbloader --loc data/pubmed/build2026-10/tdb2 data/pubmed/build2026-10/rdf/*.nt.gz
-FUSEKI_BASE=data/pubmed/build2026-10/run fuseki-server --tdb2 --loc data/pubmed/build2026-10/tdb2 /pubmed
+tdb2.tdbloader --loc data/pubmed/build2026-10/tdb2 \
+	data/pubmed/build2026-10/rdf/*.nt.gz
+FUSEKI_BASE=data/pubmed/build2026-10/run \
+	fuseki-server --tdb2 --loc data/pubmed/build2026-10/tdb2 /pubmed
 ```
 
 The check, in another terminal:
@@ -208,8 +220,12 @@ curl -s http://localhost:3030/pubmed/sparql -H 'Accept: text/csv' \
 Sampling keeps a PMID when a hash of it, with the salt, falls below the rate, and the rate is always a share of all of PubMed. Samples with the same salt therefore nest: taking `--rate 0.1` again from `raw2026-10` with the same salt keeps all of it, not 10% of it. For 1% of PubMed from the 10% sample, either use the same salt with the smaller rate (exactly the 1% inside the 10%), or a different salt with the same rate (an independent 10% of the 10%):
 
 ```bash
-uv run sources/pubmed/scripts/build.py --in data/pubmed/raw2026-10 --out data/pubmed/build2026-1 --rate 0.01 --mesh-filter data/mesh/build2026/neoplasms.txt
-uv run sources/pubmed/scripts/build.py --in data/pubmed/raw2026-10 --out data/pubmed/build2026-1b --rate 0.1 --salt b --mesh-filter data/mesh/build2026/neoplasms.txt
+uv run sources/pubmed/scripts/build.py --in data/pubmed/raw2026-10 \
+	--out data/pubmed/build2026-1 --rate 0.01 \
+	--mesh-filter data/mesh/build2026/neoplasms.txt
+uv run sources/pubmed/scripts/build.py --in data/pubmed/raw2026-10 \
+	--out data/pubmed/build2026-1b --rate 0.1 --salt b \
+	--mesh-filter data/mesh/build2026/neoplasms.txt
 ```
 
 `build.py` does not work out what share of PubMed a build holds; it records the `--rate` and `--salt` it was given. Name build folders with that in mind.
