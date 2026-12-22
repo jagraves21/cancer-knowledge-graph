@@ -31,6 +31,8 @@ info:
     each fiscal year, in all and by institute, and
     `GET /api/v1/reporter/term-dollars?term=D008175` for the dollars that
     go to a cancer term, traced through the papers projects list.
+    `GET /api/v1/reporter/cancer-categories` gives the dollars in NIH's own
+    cancer spending categories.
   version: 0.1.0
 paths:
   /api/v1/status:
@@ -1185,6 +1187,61 @@ paths:
             application/json:
               example:
                 detail: 'Store ''reporter'' is unavailable: No file at data/reporter/build/reporter.duckdb'
+  /api/v1/reporter/cancer-categories:
+    get:
+      tags:
+      - RePORTER
+      summary: Sum NIH's dollars in its own cancer categories
+      description: Returns the dollars NIH awarded over a span of fiscal years in each of its own cancer
+        spending categories, such as Cancer, Lung Cancer, and Pediatric Cancer. NIH's RCDC system gives
+        each award its categories from the award's text, from FY2008 on, and an award counts in full in
+        every category it has, so the categories overlap. Each category comes with the MeSH term it matches,
+        when one does. Without years, the span is the five newest fiscal years with dollars.
+      operationId: get_reporter_cancer_categories
+      parameters:
+      - name: start_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: First fiscal year to sum; give end_year too.
+          title: Start Year
+        description: First fiscal year to sum; give end_year too.
+      - name: end_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: Last fiscal year to sum; give start_year too.
+          title: End Year
+        description: Last fiscal year to sum; give start_year too.
+      responses:
+        '200':
+          description: NIH's dollars per cancer category.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CancerCategoriesResponse'
+        '422':
+          description: Only one of the years, or start_year after end_year.
+          content:
+            application/json:
+              example:
+                detail: start_year (2020) is after end_year (2010)
+        '503':
+          description: The reporter store is not configured or could not be opened.
+          content:
+            application/json:
+              example:
+                detail: 'Store ''reporter'' is unavailable: No file at data/reporter/build/reporter.duckdb'
 components:
   schemas:
     BreakdownYearModel:
@@ -1215,6 +1272,91 @@ components:
       - papers
       - fractional
       title: BreakdownYearModel
+    CancerCategoriesResponse:
+      properties:
+        start_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Start Year
+          description: First fiscal year; null when the store has no categories.
+          examples:
+          - 2021
+        end_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: End Year
+          description: Last fiscal year; null when the store has no categories.
+          examples:
+          - 2025
+        categories:
+          items:
+            $ref: '#/components/schemas/CancerCategoryModel'
+          type: array
+          title: Categories
+          description: NIH's cancer categories with dollars in the span, most dollars first.
+      type: object
+      required:
+      - start_year
+      - end_year
+      - categories
+      title: CancerCategoriesResponse
+    CancerCategoryModel:
+      properties:
+        name:
+          type: string
+          title: Name
+          description: The category, by the newest name NIH uses for it.
+          examples:
+          - Lung Cancer
+        names:
+          items:
+            type: string
+          type: array
+          title: Names
+          description: Every name NIH has used for the category, the newest first.
+          examples:
+          - - Lung Cancer
+        ui:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ui
+          description: The MeSH descriptor the category matches, or null when none does.
+          examples:
+          - D008175
+        first_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: First Year
+          description: The first fiscal year any award has the category.
+          examples:
+          - 2008
+        dollars:
+          type: integer
+          minimum: 0.0
+          title: Dollars
+          description: Dollars over the span for awards with the category, each award in full.
+          examples:
+          - 2096000000
+        awards:
+          type: integer
+          minimum: 0.0
+          title: Awards
+          description: Projects with the category and dollars in the span.
+          examples:
+          - 1850
+      type: object
+      required:
+      - name
+      - names
+      - ui
+      - first_year
+      - dollars
+      - awards
+      title: CancerCategoryModel
     CancerTermDollarsResponse:
       properties:
         start_year:
