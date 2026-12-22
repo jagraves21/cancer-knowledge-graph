@@ -7,6 +7,11 @@
  * against a base year. The denominators come from papers-per-year, which
  * is loaded once, since it does not depend on the terms.
  *
+ * NIH dollars and % of NIH dollars show each term's NIH dollars per
+ * fiscal year instead, traced through papers (term-dollars, one request
+ * per term), and their share of all of NIH's dollars (dollars-per-year,
+ * loaded once).
+ *
  * The chosen terms and options are kept in the address bar
  * (?term=D008175&term=D001943&narrower=0&major=1&from=2000&to=2020&measure=index&base=2000),
  * so a view can be bookmarked or shared and survives a reload.
@@ -34,7 +39,19 @@
 			label: "Growth index (base year = 100)",
 			note: "Each term's papers relative to the base year, which is 100: 250 means two and a half times as many papers as in the base year. The gray line is all papers indexed with MeSH terms on the same scale, so a term above it is growing faster than PubMed as a whole.",
 		},
+		"dollars": {
+			label: "NIH dollars per fiscal year",
+			dollars: true,
+			note: "Each term's NIH dollars per fiscal year, traced through papers: a project's dollars each year are shared equally among the papers it lists, whatever their year, and each paper's share among its cancer terms. A term gets the part that falls on it" ,
+		},
+		"share-nih": {
+			label: "% of NIH dollars",
+			dollars: true,
+			note: "Each term's NIH dollars as a percentage of all of NIH's dollars that fiscal year, traced through papers: a project's dollars each year are shared equally among the papers it lists, whatever their year, and each paper's share among its cancer terms. A term gets the part that falls on it",
+		},
 	};
+
+	var DOLLARS_NOTE = "Dollars reach a term only through papers, so projects that have not published yet add nothing, and the newest fiscal years show less than they will. Dollars are NIH's alone, not adjusted for inflation. Years are NIH fiscal years, October to September: FY2024 began in October 2023.";
 
 	var REFERENCE_NAME = "All indexed papers";
 
@@ -66,9 +83,14 @@
 		totalsCache: {}, // "true" / "false" (major topics only) -> totals, so switching back needs no request
 		totalsError: null, // why the totals could not be loaded
 		provisionalFrom: null, // first provisional year in the database
+		dollars: {}, // "ui|narrower|major|from|to" -> term-dollars response
+		dollarsError: null, // why the dollars could not be loaded
+		nihDollars: null, // fiscal year -> NIH's dollars, from dollars-per-year
+		nihDollarsError: null,
 	};
 
 	var loadNumber = 0;
+	var dollarsLoad = 0;
 
 	// The search box and the chosen terms, which keep their colors (term-picker.js).
 	var picker = termPicker.create({
@@ -93,7 +115,10 @@
 	}
 
 	function bindEvents() {
-		elements.measure.addEventListener("change", redraw);
+		elements.measure.addEventListener("change", function () {
+			redraw();
+			loadDollars();
+		});
 		elements.baseYear.addEventListener("change", redraw);
 		elements.includeNarrower.addEventListener("change", refresh);
 		elements.majorOnly.addEventListener("change", function () {
@@ -217,6 +242,68 @@
 
 		state.result = body;
 		render();
+		loadDollars();
+	}
+
+	// ---- NIH dollars, for the dollar measures ----
+
+	function dollarsKey(ui, chosen) {
+		return [ui, chosen.includeNarrower, chosen.majorOnly, chosen.startYear || "", chosen.endYear || ""].join("|");
+	}
+
+	// Load the dollars of every chosen term not loaded yet, when a dollar measure is shown.
+	async function loadDollars() {
+		var chosen = options();
+
+		if (!MEASURES[chosen.measure].dollars) {
+			return;
+		}
+
+		if (chosen.measure === "share-nih" && state.nihDollars === null) {
+			loadNihDollars();
+		}
+
+		var missing = picker.terms().filter(function (term) { return !state.dollars[dollarsKey(term.ui, chosen)]; });
+
+		if (!missing.length) {
+			return;
+		}
+
+		var number = ++dollarsLoad;
+		state.dollarsError = null;
+
+		try {
+			var answers = await Promise.all(missing.map(function (term) { return api.termDollars(term.ui, chosen); }));
+		} catch (error) {
+			if (number === dollarsLoad) {
+				state.dollarsError = error.message;
+				render();
+			}
+
+			return;
+		}
+
+		answers.forEach(function (body, index) {
+			state.dollars[dollarsKey(missing[index].ui, chosen)] = body;
+		});
+
+		render();
+	}
+
+	async function loadNihDollars() {
+		state.nihDollarsError = null;
+
+		try {
+			var body = await api.dollarsPerYear({limit: 1});
+		} catch (error) {
+			state.nihDollarsError = error.message;
+			render();
+			return;
+		}
+
+		state.nihDollars = {};
+		body.dollars.forEach(function (item) { state.nihDollars[item.fiscal_year] = item.dollars; });
+		render();
 	}
 
 	// The measure or base year changed: the counts are the same, only the view changes.
@@ -254,7 +341,7 @@
 			yLabel: measure.label,
 			formatAxis: view.formatAxis,
 			formatValue: view.formatValue,
-			provisionalFrom: state.provisionalFrom,
+			provisionalFrom: view.fiscal ? null : state.provisionalFrom, // provisional years are about papers
 			reference: view.reference,
 		});
 		renderNotes(measure, view);
@@ -275,6 +362,10 @@
 
 		if (!state.result) {
 			return view;
+		}
+
+		if (MEASURES[chosen.measure].dollars) {
+			return buildDollarsView(chosen, view);
 		}
 
 		var needsTotals = chosen.measure !== "papers";
@@ -355,6 +446,63 @@
 		return view;
 	}
 
+	// Each term's NIH dollars (or share of NIH's) per fiscal year, all over the same years.
+	function buildDollarsView(chosen, view) {
+		var share = chosen.measure === "share-nih";
+		var answers = picker.terms().map(function (term) { return state.dollars[dollarsKey(term.ui, chosen)]; });
+
+		view.fiscal = true;
+
+		if (state.dollarsError || (share && state.nihDollarsError)) {
+			view.message = "Could not load NIH dollars: " + (state.dollarsError || state.nihDollarsError);
+			view.isError = true;
+			return view;
+		}
+
+		if (answers.some(function (body) { return !body; }) || (share && state.nihDollars === null)) {
+			view.message = "Loading NIH dollars…";
+			return view;
+		}
+
+		var years = [];
+
+		answers.forEach(function (body) {
+			body.dollars.forEach(function (item) { years.push(item.fiscal_year); });
+		});
+
+		if (!years.length) {
+			view.message = "No NIH project lists a paper on these terms in these years.";
+			return view;
+		}
+
+		var span = d3.range(chosen.startYear || d3.min(years), (chosen.endYear || d3.max(years)) + 1);
+
+		view.formatAxis = share ? function (v) { return d3.format("~g")(v) + "%"; } : util.formatDollars;
+		view.formatValue = share ? util.formatPercent : util.formatDollars;
+
+		view.series = answers.map(function (body) {
+			var term = picker.terms().find(function (t) { return t.ui === body.term.ui; });
+			var byYear = {};
+
+			body.dollars.forEach(function (item) { byYear[item.fiscal_year] = item.dollars; });
+
+			return {
+				ui: body.term.ui,
+				name: body.term.name,
+				total: body.total,
+				color: util.colorFor(term ? term.slot : 1),
+				counts: span.map(function (year) { return {year: year, dollars: byYear[year] || 0}; }),
+				values: span.map(function (year) {
+					var dollars = byYear[year] || 0;
+					var whole = share ? state.nihDollars[year] : null;
+					return {year: year, value: share ? (whole ? (100 * dollars) / whole : null) : dollars};
+				}),
+			};
+		});
+
+		return view;
+	}
+
 	// The base year for the growth index: the one chosen, or else the
 	// first year in the range when every term has papers.
 	function chooseBaseYear(chosenYear) {
@@ -388,12 +536,18 @@
 	function renderNotes(measure, view) {
 		elements.notes.innerHTML = "";
 
-		var notes = [measure.note];
+		var notes = [measure.dollars ? measure.note + (options().includeNarrower ? " and its narrower terms." : ", not on its narrower terms.") : measure.note];
+
+		if (measure.dollars) {
+			notes.push(DOLLARS_NOTE);
+		}
 
 		if (options().majorOnly) {
 			notes.push(
 				"Major topic only: a paper counts only when the term, or a narrower one, is one of its main subjects as marked by NLM's indexers, " +
-				"not when it is only mentioned. The totals behind the shares and the growth index are counted the same way."
+				(measure.dollars
+					? "not when it is only mentioned. For dollars, a paper's cancer terms are only its major topics, for the term and for the split alike."
+					: "not when it is only mentioned. The totals behind the shares and the growth index are counted the same way.")
 			);
 		}
 
@@ -403,7 +557,7 @@
 
 		var years = view.series.length ? view.series[0].values.map(function (d) { return d.year; }) : [];
 
-		if (state.provisionalFrom !== null && years.length && state.provisionalFrom <= years[years.length - 1]) {
+		if (!measure.dollars && state.provisionalFrom !== null && years.length && state.provisionalFrom <= years[years.length - 1]) {
 			notes.push(
 				"From " + state.provisionalFrom + " on, the numbers are provisional (dashed lines): " +
 				"many recent papers are not indexed with MeSH terms yet, so their counts will still rise. " +
@@ -430,7 +584,7 @@
 		var table = document.createElement("table");
 		var head = table.createTHead().insertRow();
 
-		addCell(head, "th", "Year");
+		addCell(head, "th", view.fiscal ? "Fiscal Year" : "Year");
 		series.forEach(function (s) {
 			addCell(head, "th", s.name);
 		});
@@ -447,7 +601,7 @@
 			var year = series[0].values[i].year;
 			var provisional = state.provisionalFrom !== null && year >= state.provisionalFrom;
 
-			addCell(row, "td", year + (provisional ? " (provisional)" : ""));
+			addCell(row, "td", view.fiscal ? "FY" + year : year + (provisional ? " (provisional)" : ""));
 
 			series.forEach(function (s) {
 				addCell(row, "td", formatCell(s.values[i].value, view));
@@ -456,6 +610,22 @@
 			if (view.reference) {
 				addCell(row, "td", formatCell(view.reference.values[i].value, view));
 			}
+		}
+
+		// Totals: dollars over the range, or their share of NIH's.
+		if (measure === "dollars" || measure === "share-nih") {
+			var footer = table.createTFoot().insertRow();
+			addCell(footer, "td", measure === "dollars" ? "Total" : "All years");
+
+			series.forEach(function (s) {
+				if (measure === "dollars") {
+					addCell(footer, "td", util.formatDollars(s.total));
+					return;
+				}
+
+				var whole = d3.sum(s.counts, function (d) { return state.nihDollars[d.year] || 0; });
+				addCell(footer, "td", whole ? util.formatPercent((100 * s.total) / whole) : "–");
+			});
 		}
 
 		// Totals: papers over the range, or the share over the whole range.
