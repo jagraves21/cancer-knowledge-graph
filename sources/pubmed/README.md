@@ -122,7 +122,7 @@ Serves a directory filled by `fetch.py` at `http://127.0.0.1:8002/pubmed/`, the 
 | Option | Default | Meaning |
 |---|---|---|
 | `--root` | required | Local PubMed directory to serve. |
-| `--host` | `127.0.0.1` | Interface to bind. |
+| `--host` | `127.0.0.1` | Interface to bind; `0.0.0.0` lets other machines connect. |
 | `--port` | `8002` | Port to bind. |
 
 ```bash
@@ -133,6 +133,8 @@ uv run sources/pubmed/scripts/serve.py --root data/pubmed/sample10
 uv run sources/pubmed/scripts/fetch.py --out data/pubmed/sample1 --rate 0.01 \
 	--base-url http://127.0.0.1:8002/pubmed/
 ```
+
+By default only this machine can reach the mirror. To let other machines connect, add `--host 0.0.0.0` and use this machine's name or IP address in place of `127.0.0.1`. The mirror has no password, so do this only on a network you trust.
 
 ### `fetch_recent.py`: The Newest Days, Through E-utilities
 

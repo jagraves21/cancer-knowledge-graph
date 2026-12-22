@@ -85,7 +85,9 @@ This step is optional. In its own terminal:
 uv run sources/reporter/scripts/serve.py --root data/reporter/raw
 ```
 
-This serves the copy at `http://127.0.0.1:8003/`, with the same paths as RePORTER, until you press Ctrl+C. Anything that reads ExPORTER from a URL can then read the copy instead, for example `fetch.py --base-url` on another machine. The build can read `data/reporter/raw` directly, as the next step does.
+This serves the copy at `http://127.0.0.1:8003/`, with the same paths as RePORTER, until you press Ctrl+C. Anything that reads ExPORTER from a URL can then read the copy instead, for example `fetch.py --base-url`. The build can read `data/reporter/raw` directly, as the next step does.
+
+By default only this machine can reach the mirror. To let other machines connect, add `--host 0.0.0.0` and use this machine's name or IP address in place of `127.0.0.1`. The mirror has no password, so do this only on a network you trust.
 
 ### 4. Build the Parquet Files
 
