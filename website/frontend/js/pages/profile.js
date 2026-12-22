@@ -25,6 +25,13 @@
  * stacks the same dollars by institute, kind of grant, activity code, or
  * new versus continuing awards (term-dollars-by), with the rest in gray.
  *
+ * Where NIH's dollars go (term-recipients): the same dollars by the
+ * organizations that received them, the US states (a map and a table),
+ * the countries, or the principal investigators, who share each award
+ * equally. Investigators per fiscal year (term-investigators): how many
+ * PIs lead the term's awards each year, or how many of them lead an NIH
+ * award for the first time.
+ *
  * Papers and their NIH grants (term-papers): the term's papers that NIH
  * projects list, newest first, a page at a time, each with its PubMed
  * link and the projects that list it. Clicking a project's number opens
@@ -32,7 +39,7 @@
  * dates, dollars per fiscal year, and papers, with a link to RePORTER.
  *
  * The view is kept in the address bar
- * (profile.html?term=D008175&measure=share&other=1&branch=E&tmeasure=papers&funders=country&fmeasure=papers&dby=institute&dmeasure=share&narrower=0&major=1&from=2000&to=2020).
+ * (profile.html?term=D008175&measure=share&other=1&branch=E&tmeasure=papers&funders=country&fmeasure=papers&dby=institute&dmeasure=share&places=state&imeasure=new&narrower=0&major=1&from=2000&to=2020).
  * Without a term, the page shows Neoplasms.
  */
 
@@ -60,6 +67,36 @@
 			note: "A new award is a project's first year; a renewal is a project that competed again for more years; a continuing year is one of the years already promised. Supplements and other changes are added money and changes of institution or institute. New awards show where NIH is moving.",
 		},
 	};
+
+	// Show choices for Where NIH's dollars go: the table's columns and a note on what is counted.
+	var PLACES = {
+		organization: {
+			column: "Organization",
+			other: "Other organizations",
+			unknown: "No organization recorded",
+			note: "Organizations are told apart by NIH's own ID for them, since their names change over the years, and each is shown with its most recent name. NIH recorded that ID from FY2006; an older award takes the ID recorded with its organization's name, or with its project in later years. NIH's own labs are listed by their division.",
+		},
+		state: {
+			column: "State",
+			other: "",
+			unknown: "US awards with no state (almost all NIH's own labs)",
+			note: "States include DC and the territories, such as Puerto Rico and Guam, which the map does not show. NIH's own labs, in Maryland, North Carolina, Montana, and elsewhere, have no state in NIH's records.",
+		},
+		country: {
+			column: "Country",
+			other: "Other countries",
+			unknown: "No country recorded",
+			note: "The country is the receiving organization's. NIH's own labs are counted in the United States. A foreign award can still pay for work in the US, and a US award for work abroad.",
+		},
+		investigator: {
+			column: "Investigator",
+			other: "Other investigators",
+			unknown: "Awards with no investigator recorded",
+			note: "An award led by several principal investigators shares its dollars among them equally. Each investigator is shown with the organization of their latest award for the term.",
+		},
+	};
+
+	var PLACE_LIMIT = 20;
 
 	var TOP_TERM = {ui: "D009369", name: "Neoplasms"};
 
@@ -121,6 +158,15 @@
 		dollarsNotes: document.getElementById("dollars-notes"),
 		dollarsTable: document.getElementById("dollars-table"),
 		dollarsTableTitle: document.getElementById("dollars-table-title"),
+		placesBy: document.getElementById("places-by"),
+		placesMessage: document.getElementById("places-message"),
+		placesMap: document.getElementById("places-map"),
+		placesTable: document.getElementById("places-table"),
+		placesNotes: document.getElementById("places-notes"),
+		investigatorsMeasure: document.getElementById("investigators-measure"),
+		investigatorsMessage: document.getElementById("investigators-message"),
+		investigatorsChart: document.getElementById("investigators-chart"),
+		investigatorsNotes: document.getElementById("investigators-notes"),
 		papersMessage: document.getElementById("papers-message"),
 		papersTable: document.getElementById("papers-table"),
 		papersPrevious: document.getElementById("papers-previous"),
@@ -150,6 +196,8 @@
 		dollars: null, // the last term-dollars response
 		dollarsBy: null, // the last term-dollars-by response, when Split by is chosen
 		nihDollars: null, // NIH's dollars by fiscal year, from dollars-per-year
+		places: null, // the last term-recipients response
+		investigators: null, // the last term-investigators response
 		papers: null, // the last term-papers response
 		papersOffset: 0,
 		grant: null, // core project number of the open grant panel
@@ -161,6 +209,8 @@
 	var fundingLoad = 0;
 	var dollarsLoad = 0;
 	var papersLoad = 0;
+	var placesLoad = 0;
+	var investigatorsLoad = 0;
 	var grantLoad = 0;
 
 	var REPORTER_URL = "https://reporter.nih.gov/project-details/";
@@ -218,6 +268,14 @@
 			writeAddress();
 			renderDollars();
 		});
+		elements.placesBy.addEventListener("change", function () {
+			writeAddress();
+			refreshPlaces();
+		});
+		elements.investigatorsMeasure.addEventListener("change", function () {
+			writeAddress();
+			renderInvestigators();
+		});
 		elements.papersPrevious.addEventListener("click", function () {
 			refreshPapers(Math.max(0, state.papersOffset - PAPERS_PER_PAGE));
 		});
@@ -237,6 +295,8 @@
 			renderTopics();
 			renderFunding();
 			renderDollars();
+			renderPlaces();
+			renderInvestigators();
 		});
 		checkStores();
 		loadProvisional();
@@ -295,6 +355,8 @@
 			fundingMeasure: elements.fundingMeasure.value === "papers" ? "papers" : "share",
 			dollarsBy: DOLLAR_SPLITS[elements.dollarsBy.value] ? elements.dollarsBy.value : "",
 			dollarsMeasure: elements.dollarsMeasure.value === "share" ? "share" : "dollars",
+			placesBy: PLACES[elements.placesBy.value] ? elements.placesBy.value : "organization",
+			investigatorsMeasure: elements.investigatorsMeasure.value === "new" ? "new" : "all",
 		};
 	}
 
@@ -312,6 +374,8 @@
 		refreshTopics();
 		refreshFunding();
 		refreshDollars();
+		refreshPlaces();
+		refreshInvestigators();
 		refreshPapers(0);
 		showMessage("Loading…");
 
@@ -1418,6 +1482,284 @@
 		elements.dollarsTable.appendChild(table);
 	}
 
+	// ---- Where NIH's dollars go ----
+
+	async function refreshPlaces() {
+		var chosen = options();
+		var number = ++placesLoad;
+
+		if (chosen.startYear && chosen.endYear && chosen.startYear > chosen.endYear) {
+			return; // refresh() says so.
+		}
+
+		elements.placesMessage.textContent = "Loading…";
+		elements.placesMessage.classList.remove("error");
+
+		try {
+			var body = await api.termRecipients(state.term.ui, chosen.placesBy, Object.assign({limit: PLACE_LIMIT}, chosen));
+		} catch (error) {
+			if (number === placesLoad) {
+				state.places = null;
+				renderPlaces();
+				elements.placesMessage.textContent = "Could not load where NIH's dollars go: " + error.message;
+				elements.placesMessage.classList.add("error");
+			}
+
+			return;
+		}
+
+		if (number === placesLoad) {
+			state.places = body;
+			renderPlaces();
+		}
+	}
+
+	function renderPlaces() {
+		var result = state.places;
+
+		elements.placesMap.innerHTML = "";
+		elements.placesTable.innerHTML = "";
+		elements.placesNotes.innerHTML = "";
+
+		if (!result) {
+			return;
+		}
+
+		var name = result.term.name;
+		var kind = PLACES[result.by];
+
+		if (!result.total) {
+			elements.placesMessage.textContent = "No NIH project lists a " + name + " paper in these years.";
+			return;
+		}
+
+		var top = result.recipients[0];
+		var years = " from FY" + result.start_year + " to FY" + result.end_year;
+		var share = function (dollars) { return util.formatPercent((100 * dollars) / result.total); };
+		var counts = {
+			organization: "organizations",
+			state: "states",
+			country: "countries",
+			investigator: "investigators",
+		};
+		var listed = result.recipients.length + result.other_recipients;
+
+		elements.placesMessage.textContent = top
+			? util.formatDollars(result.total) + " of NIH's dollars for " + name + years + " went to " +
+				util.formatNumber(listed) + " " + counts[result.by] + ". The most, " +
+				util.formatDollars(top.dollars) + " (" + share(top.dollars) + "), went to " + displayName(result.by, top) + "."
+			: "None of NIH's dollars for " + name + years + " have a " + kind.column.toLowerCase() + " recorded.";
+
+		if (result.by === "state") {
+			var values = {};
+			var byName = {};
+
+			result.recipients.forEach(function (item) {
+				values[item.name] = item.dollars;
+				byName[item.name] = item;
+			});
+
+			stateMap.draw(elements.placesMap, values, {
+				formatValue: util.formatDollars,
+				legendLabel: "NIH dollars for " + name + years,
+				label: "Map of NIH dollars for " + name + " by US state",
+				details: function (stateName) {
+					var item = byName[stateName];
+					return item ? [
+						{name: "Share of the term", value: share(item.dollars)},
+						{name: "Projects", value: util.formatNumber(item.projects)},
+					] : [];
+				},
+			}).catch(function (error) {
+				elements.placesMap.textContent = "Could not draw the map: " + error.message;
+			});
+		}
+
+		renderPlacesTable(result, kind, share);
+
+		var notes = [
+			kind.note,
+			"Dollars are traced through papers, as above: each award's part for " + name + " goes to its " + kind.column.toLowerCase() + ".",
+		];
+
+		notes.forEach(function (text) {
+			var item = document.createElement("li");
+			item.textContent = text;
+			elements.placesNotes.appendChild(item);
+		});
+	}
+
+	// How a recipient reads in a sentence: an organization's or investigator's name as NIH writes it.
+	function displayName(by, item) {
+		if (by === "investigator" || by === "organization") {
+			return item.name + (item.organization ? " (" + item.organization + ")" : "");
+		}
+
+		// The United States, the United Kingdom, the Netherlands.
+		return /^(United |Netherlands)/.test(item.name) ? "the " + item.name : item.name;
+	}
+
+	function renderPlacesTable(result, kind, share) {
+		var columns = [kind.column];
+
+		if (result.by === "organization") {
+			columns.push("Place");
+		} else if (result.by === "investigator") {
+			columns.push("Organization");
+		}
+
+		columns = columns.concat(["Dollars", "Share of the Term", "Projects"]);
+
+		var table = document.createElement("table");
+		table.className = "places";
+		var head = table.createTHead().insertRow();
+
+		columns.forEach(function (text, index) {
+			addCell(head, "th", text, index >= columns.length - 3 ? "number" : null);
+		});
+
+		var body = table.createTBody();
+
+		function addRow(section, label, detail, dollars, projects) {
+			var row = section.insertRow();
+
+			addCell(row, "td", label);
+
+			if (columns.length === 5) {
+				addCell(row, "td", detail || "");
+			}
+
+			addCell(row, "td", util.formatDollars(dollars), "number");
+			addCell(row, "td", share(dollars), "number");
+			addCell(row, "td", projects === null ? "" : util.formatNumber(projects), "number");
+		}
+
+		result.recipients.forEach(function (item) {
+			var detail = null;
+
+			if (result.by === "organization") {
+				// NIH's own labs have no city or state, only the country.
+				detail = [item.city ? titleCase(item.city) : null, item.state, item.country !== "United States" || !item.state ? item.country : null]
+					.filter(Boolean)
+					.join(", ");
+			} else if (result.by === "investigator") {
+				detail = item.organization;
+			}
+
+			addRow(body, item.name, detail, item.dollars, item.projects);
+		});
+
+		var foot = table.createTFoot();
+
+		if (result.other_total) {
+			addRow(foot, kind.other + " (" + util.formatNumber(result.other_recipients) + ")", null, result.other_total, null);
+		}
+
+		if (result.abroad_total) {
+			addRow(foot, "Outside the United States", null, result.abroad_total, null);
+		}
+
+		if (result.unknown_total) {
+			addRow(foot, kind.unknown, null, result.unknown_total, null);
+		}
+
+		addRow(foot, "All of " + result.term.name, null, result.total, null);
+
+		elements.placesTable.appendChild(table);
+	}
+
+	// ExPORTER writes cities in capitals: BOSTON as Boston.
+	function titleCase(text) {
+		return text.toLowerCase().replace(/(^|[\s\-'.])([a-z])/g, function (match, before, letter) {
+			return before + letter.toUpperCase();
+		});
+	}
+
+	// ---- Investigators per fiscal year ----
+
+	async function refreshInvestigators() {
+		var chosen = options();
+		var number = ++investigatorsLoad;
+
+		if (chosen.startYear && chosen.endYear && chosen.startYear > chosen.endYear) {
+			return; // refresh() says so.
+		}
+
+		elements.investigatorsMessage.textContent = "Loading…";
+		elements.investigatorsMessage.classList.remove("error");
+
+		try {
+			var body = await api.termInvestigators(state.term.ui, chosen);
+		} catch (error) {
+			if (number === investigatorsLoad) {
+				state.investigators = null;
+				renderInvestigators();
+				elements.investigatorsMessage.textContent = "Could not load investigators: " + error.message;
+				elements.investigatorsMessage.classList.add("error");
+			}
+
+			return;
+		}
+
+		if (number === investigatorsLoad) {
+			state.investigators = body;
+			renderInvestigators();
+		}
+	}
+
+	function renderInvestigators() {
+		var result = state.investigators;
+
+		elements.investigatorsChart.innerHTML = "";
+		elements.investigatorsNotes.innerHTML = "";
+
+		if (!result) {
+			return;
+		}
+
+		var name = result.term.name;
+
+		if (!result.investigators) {
+			elements.investigatorsMessage.textContent = "No NIH award with dollars for " + name + " lists an investigator in these years.";
+			return;
+		}
+
+		var showNew = options().investigatorsMeasure === "new";
+		var busiest = result.years.reduce(function (best, item) { return item.investigators > best.investigators ? item : best; }, result.years[0]);
+
+		elements.investigatorsMessage.textContent =
+			util.formatNumber(result.investigators) + " principal investigators led NIH awards with dollars for " + name +
+			" from FY" + result.start_year + " to FY" + result.end_year + ", the most in FY" + busiest.fiscal_year +
+			" (" + util.formatNumber(busiest.investigators) + ").";
+
+		lineChart.draw(elements.investigatorsChart, [{
+			name: showNew ? "New investigators" : "Investigators",
+			color: util.colorFor(showNew ? 3 : 1),
+			values: result.years.map(function (item) {
+				return {year: item.fiscal_year, value: showNew ? item.new_investigators : item.investigators};
+			}),
+		}], {
+			yLabel: showNew ? "New investigators per fiscal year" : "Investigators per fiscal year",
+			formatAxis: d3.format(",d"),
+			provisionalFrom: state.provisionalFrom,
+		});
+
+		var notes = [
+			"An investigator counts in a fiscal year when they lead an award whose dollars reach " + name + " through its papers that year. So, as with the dollars, the newest years show fewer than they will.",
+		];
+
+		if (showNew && result.new_from) {
+			notes.push("A new investigator leads an NIH award, for any term, for the first time that year. NIH's records here start in FY" +
+				(result.new_from - 5) + ", so new investigators are counted from FY" + result.new_from + ": before then, a first year in the records is often not a first award.");
+		}
+
+		notes.forEach(function (text) {
+			var item = document.createElement("li");
+			item.textContent = text;
+			elements.investigatorsNotes.appendChild(item);
+		});
+	}
+
 	// ---- Address bar ----
 
 	function readAddress() {
@@ -1436,6 +1778,8 @@
 		elements.fundingMeasure.value = params.get("fmeasure") === "papers" ? "papers" : "share";
 		elements.dollarsBy.value = DOLLAR_SPLITS[params.get("dby")] ? params.get("dby") : "";
 		elements.dollarsMeasure.value = params.get("dmeasure") === "share" ? "share" : "dollars";
+		elements.placesBy.value = PLACES[params.get("places")] ? params.get("places") : "organization";
+		elements.investigatorsMeasure.value = params.get("imeasure") === "new" ? "new" : "all";
 		elements.includeNarrower.checked = params.get("narrower") !== "0";
 		elements.majorOnly.checked = params.get("major") === "1";
 		elements.startYear.value = params.get("from") || "";
@@ -1478,6 +1822,14 @@
 
 		if (chosen.dollarsMeasure !== "dollars") {
 			params.set("dmeasure", chosen.dollarsMeasure);
+		}
+
+		if (chosen.placesBy !== "organization") {
+			params.set("places", chosen.placesBy);
+		}
+
+		if (chosen.investigatorsMeasure !== "all") {
+			params.set("imeasure", chosen.investigatorsMeasure);
 		}
 
 		if (!chosen.includeNarrower) {

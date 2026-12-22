@@ -15,6 +15,10 @@ from ..models import (
 	ProjectPaperModel,
 	ProjectResponse,
 	ProjectYearModel,
+	RecipientModel,
+	TermInvestigatorsResponse,
+	TermRecipientsResponse,
+	YearInvestigatorsModel,
 	TermPaperModel,
 	TermPapersResponse,
 	CancerCategoriesResponse,
@@ -31,10 +35,11 @@ from ..models import (
 	YearAwardsModel,
 	YearDollarsModel,
 )
-from ..services import cancer_category_dollars, cancer_term_dollars, dollars_per_year, term_dollars, project, term_dollars_by, term_papers, yearly_totals
+from ..services import cancer_category_dollars, cancer_term_dollars, dollars_per_year, term_dollars, project, term_dollars_by, term_investigators, term_papers, term_recipients, yearly_totals
 from ..services.landscape import default_periods
 from ..services.papers import DEFAULT_PAPERS, MAX_PAPERS
 from ..services.projects import DEFAULT_PROJECT_PAPERS, MAX_PROJECT_PAPERS
+from ..services.recipients import DEFAULT_RECIPIENTS, MAX_RECIPIENTS
 from ..services.reporter import (
 	DEFAULT_GROUPS,
 	DEFAULT_MIN_LINKED_PAPERS,
@@ -344,6 +349,215 @@ def term_dollars_by_endpoint(
 		other_total=result.other_total,
 		other_dollars=[YearDollarsModel(fiscal_year=year, dollars=dollars) for year, dollars in result.other_dollars],
 		other_groups=result.other_groups,
+	)
+
+
+_TERM_RESPONSES = {
+	404: {
+		"description": "The term is not a MeSH descriptor.",
+		"content": {"application/json": {"example": {"detail": "Not a MeSH descriptor: D999999"}}},
+	},
+	422: {
+		"description": "A malformed UI, an unknown split, a limit out of range, or start_year after end_year.",
+		"content": {"application/json": {"example": {"detail": "start_year (2020) is after end_year (2010)"}}},
+	},
+	503: {
+		"description": "The pubmed, mesh, or reporter store is not configured or could not be opened.",
+		"content": {
+			"application/json": {
+				"example": {"detail": "Store 'reporter' is unavailable: No file at data/reporter/build/reporter.duckdb"},
+			},
+		},
+	},
+}
+
+
+@router.get(
+	"/term-recipients",
+	response_model=TermRecipientsResponse,
+	summary="List the organizations, states, countries, or investigators that received a cancer term's NIH dollars",
+	description=(
+		"Returns who and where a cancer term's NIH dollars went over the fiscal years, traced through papers "
+		"as term-dollars does: the organizations that received the awards (told apart by NIH's ID for them, "
+		"with their most recent name), every US state, DC, and territory, the countries, or the principal "
+		"investigators, who share each award's dollars equally. Recipients come most dollars first, up to "
+		"limit, except states, which are all returned. NIH's own labs have no state, so their dollars are "
+		"in unknown_total for state; dollars outside the United States are in abroad_total."
+	),
+	operation_id="get_reporter_term_recipients",
+	response_description="The term's recipients, most dollars first.",
+	responses=_TERM_RESPONSES,
+)
+def term_recipients_endpoint(
+	database: Annotated[Database, Depends(get_database)],
+	term: Annotated[
+		str,
+		Query(
+			description="MeSH descriptor UI of the term.",
+			examples=["D008175"],
+		),
+	],
+	by: Annotated[
+		Literal["organization", "state", "country", "investigator"],
+		Query(description="Who or where."),
+	],
+	include_narrower: Annotated[
+		bool,
+		Query(description="Also count the term's narrower terms."),
+	] = True,
+	major_only: Annotated[
+		bool,
+		Query(description="Take only a paper's major topics as its cancer terms."),
+	] = False,
+	start_year: Annotated[
+		int | None,
+		Query(ge=1000, le=9999, description="First fiscal year to sum."),
+	] = None,
+	end_year: Annotated[
+		int | None,
+		Query(ge=1000, le=9999, description="Last fiscal year to sum."),
+	] = None,
+	limit: Annotated[
+		int,
+		Query(ge=1, le=MAX_RECIPIENTS, description="Most organizations, countries, or investigators to return; states are always all returned."),
+	] = DEFAULT_RECIPIENTS,
+) -> TermRecipientsResponse:
+	if not term.startswith("D") or not term[1:].isdigit():
+		raise HTTPException(status_code=422, detail=f"Not a MeSH descriptor UI: {term!r}")
+
+	database.require(*TERM_STORES)
+
+	cursor = database.cursor()
+	cancer = database.memo(("cancer_descriptors",), lambda: cancer_descriptors(cursor))
+
+	try:
+		result = term_recipients(
+			cursor,
+			term,
+			by,
+			include_narrower=include_narrower,
+			major_only=major_only,
+			start_year=start_year,
+			end_year=end_year,
+			limit=limit,
+			cancer=cancer,
+		)
+	except NotFoundError as exc:
+		logger.warning("Unknown term: term=%s, error=%s", term, exc)
+		raise HTTPException(status_code=404, detail=str(exc)) from exc
+	except InvalidRequestError as exc:
+		logger.warning("Invalid request: term=%s, by=%s, start_year=%s, end_year=%s, error=%s", term, by, start_year, end_year, exc)
+		raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+	return TermRecipientsResponse(
+		term=NamedTermModel(ui=result.ui, name=result.name),
+		by=result.by,
+		start_year=result.start_year,
+		end_year=result.end_year,
+		include_narrower=result.include_narrower,
+		major_only=result.major_only,
+		total=result.total,
+		recipients=[
+			RecipientModel(
+				key=recipient.key,
+				name=recipient.name,
+				dollars=recipient.dollars,
+				projects=recipient.projects,
+				city=recipient.city,
+				state=recipient.state,
+				country=recipient.country,
+				organization=recipient.organization,
+			)
+			for recipient in result.recipients
+		],
+		other_total=result.other_total,
+		other_recipients=result.other_recipients,
+		unknown_total=result.unknown_total,
+		abroad_total=result.abroad_total,
+	)
+
+
+@router.get(
+	"/term-investigators",
+	response_model=TermInvestigatorsResponse,
+	summary="Count the principal investigators on a cancer term's NIH awards per fiscal year",
+	description=(
+		"Returns, per fiscal year, how many principal investigators lead an award with dollars for the term "
+		"(traced through papers as term-dollars does), and how many of them lead an NIH award for the first "
+		"time, for any term. New investigators are counted from new_from, five years after the store's first "
+		"year, since before that a PI's first year in the store is often not their first award."
+	),
+	operation_id="get_reporter_term_investigators",
+	response_description="The term's investigators per fiscal year.",
+	responses=_TERM_RESPONSES,
+)
+def term_investigators_endpoint(
+	database: Annotated[Database, Depends(get_database)],
+	term: Annotated[
+		str,
+		Query(
+			description="MeSH descriptor UI of the term.",
+			examples=["D008175"],
+		),
+	],
+	include_narrower: Annotated[
+		bool,
+		Query(description="Also count the term's narrower terms."),
+	] = True,
+	major_only: Annotated[
+		bool,
+		Query(description="Take only a paper's major topics as its cancer terms."),
+	] = False,
+	start_year: Annotated[
+		int | None,
+		Query(ge=1000, le=9999, description="First fiscal year to count."),
+	] = None,
+	end_year: Annotated[
+		int | None,
+		Query(ge=1000, le=9999, description="Last fiscal year to count."),
+	] = None,
+) -> TermInvestigatorsResponse:
+	if not term.startswith("D") or not term[1:].isdigit():
+		raise HTTPException(status_code=422, detail=f"Not a MeSH descriptor UI: {term!r}")
+
+	database.require(*TERM_STORES)
+
+	cursor = database.cursor()
+	cancer = database.memo(("cancer_descriptors",), lambda: cancer_descriptors(cursor))
+
+	try:
+		result = term_investigators(
+			cursor,
+			term,
+			include_narrower=include_narrower,
+			major_only=major_only,
+			start_year=start_year,
+			end_year=end_year,
+			cancer=cancer,
+		)
+	except NotFoundError as exc:
+		logger.warning("Unknown term: term=%s, error=%s", term, exc)
+		raise HTTPException(status_code=404, detail=str(exc)) from exc
+	except InvalidRequestError as exc:
+		logger.warning("Invalid request: term=%s, start_year=%s, end_year=%s, error=%s", term, start_year, end_year, exc)
+		raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+	return TermInvestigatorsResponse(
+		term=NamedTermModel(ui=result.ui, name=result.name),
+		start_year=result.start_year,
+		end_year=result.end_year,
+		include_narrower=result.include_narrower,
+		major_only=result.major_only,
+		investigators=result.investigators,
+		new_from=result.new_from,
+		years=[
+			YearInvestigatorsModel(
+				fiscal_year=year.fiscal_year,
+				investigators=year.investigators,
+				new_investigators=year.new_investigators,
+			)
+			for year in result.years
+		],
 	)
 
 
