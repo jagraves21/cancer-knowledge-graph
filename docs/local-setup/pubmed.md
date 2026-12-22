@@ -58,7 +58,8 @@ This streams the first baseline file and the first update file from NCBI (about 
 ### 2. Build the DuckDB File
 
 ```bash
-uv run libs/ckg_duckdb/scripts/load.py data/pubmed/build2026-quick --out data/pubmed/build2026-quick/pubmed.duckdb --overwrite
+uv run libs/ckg_duckdb/scripts/load.py data/pubmed/build2026-quick \
+	--out data/pubmed/build2026-quick/pubmed.duckdb --overwrite
 ```
 
 ### 3. Load the RDF into Jena
@@ -101,7 +102,8 @@ Every step above, in order. Each command can be run again. Fuseki runs in the fo
 
 ```bash
 uv run sources/pubmed/scripts/build.py --in https://ftp.ncbi.nlm.nih.gov/pubmed/ --out data/pubmed/build2026-quick --limit 1 --rate 0.1 --mesh-filter data/mesh/build2026/neoplasms.txt
-uv run libs/ckg_duckdb/scripts/load.py data/pubmed/build2026-quick --out data/pubmed/build2026-quick/pubmed.duckdb --overwrite
+uv run libs/ckg_duckdb/scripts/load.py data/pubmed/build2026-quick \
+	--out data/pubmed/build2026-quick/pubmed.duckdb --overwrite
 rm -rf data/pubmed/build2026-quick/tdb2
 tdb2.tdbloader --loc data/pubmed/build2026-quick/tdb2 data/pubmed/build2026-quick/rdf/*.nt.gz
 FUSEKI_BASE=data/pubmed/build2026-quick/run fuseki-server --tdb2 --loc data/pubmed/build2026-quick/tdb2 /pubmed
@@ -153,7 +155,8 @@ Every paper goes into `articles.parquet`; only the cancer papers, those with a d
 ### 4. Build the DuckDB File
 
 ```bash
-uv run libs/ckg_duckdb/scripts/load.py data/pubmed/build2026-10 --out data/pubmed/build2026-10/pubmed.duckdb --overwrite
+uv run libs/ckg_duckdb/scripts/load.py data/pubmed/build2026-10 \
+	--out data/pubmed/build2026-10/pubmed.duckdb --overwrite
 ```
 
 ### 5. Load the RDF into Jena
@@ -180,7 +183,8 @@ Every step above except the optional mirror, in order. Each command can be run a
 ```bash
 uv run sources/pubmed/scripts/fetch.py --out data/pubmed/raw2026-10 --rate 0.1
 uv run sources/pubmed/scripts/build.py --in data/pubmed/raw2026-10 --out data/pubmed/build2026-10 --mesh-filter data/mesh/build2026/neoplasms.txt
-uv run libs/ckg_duckdb/scripts/load.py data/pubmed/build2026-10 --out data/pubmed/build2026-10/pubmed.duckdb --overwrite
+uv run libs/ckg_duckdb/scripts/load.py data/pubmed/build2026-10 \
+	--out data/pubmed/build2026-10/pubmed.duckdb --overwrite
 rm -rf data/pubmed/build2026-10/tdb2
 tdb2.tdbloader --loc data/pubmed/build2026-10/tdb2 data/pubmed/build2026-10/rdf/*.nt.gz
 FUSEKI_BASE=data/pubmed/build2026-10/run fuseki-server --tdb2 --loc data/pubmed/build2026-10/tdb2 /pubmed
@@ -212,7 +216,7 @@ uv run sources/pubmed/scripts/build.py --in data/pubmed/raw2026-10 --out data/pu
 
 ## Running the Commands on Windows
 
-The `uv run` commands work in PowerShell once each is on one line: where a command ends a line with `\`, remove the `\` and join it to the next line. The summaries already have the build commands on one line. The Jena and Fuseki commands, and the `curl` check, change to the ones below, shown for the quick build. First say where you unpacked Jena and Fuseki, here in your home directory:
+The `uv run` commands work in PowerShell once each is on one line: where a command ends a line with `\`, remove the `\` and join it to the next line. The Jena and Fuseki commands, and the `curl` check, change to the ones below, shown for the quick build. First say where you unpacked Jena and Fuseki, here in your home directory:
 
 ```powershell
 $env:JENA_HOME = "$HOME/apache-jena-4.10.0"
