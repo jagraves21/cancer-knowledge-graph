@@ -47,6 +47,12 @@ from .projects import (
 	ProjectResponse,
 	ProjectYearModel,
 )
+from .recipients import (
+	RecipientModel,
+	TermInvestigatorsResponse,
+	TermRecipientsResponse,
+	YearInvestigatorsModel,
+)
 from .reporter import (
 	CancerTermDollarsResponse,
 	DollarGroupModel,
@@ -77,6 +83,10 @@ __all__ = [
 	"ProjectResponse",
 	"ProjectYearModel",
 	"PaperGrantModel",
+	"RecipientModel",
+	"TermInvestigatorsResponse",
+	"TermRecipientsResponse",
+	"YearInvestigatorsModel",
 	"TermPaperModel",
 	"TermPapersResponse",
 	"CancerTermDollarsResponse",

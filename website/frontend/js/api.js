@@ -243,6 +243,47 @@ var api = (function () {
 		return get("/reporter/term-dollars-by", params);
 	}
 
+	// GET /api/v1/reporter/term-recipients: who and where a term's NIH dollars went: organizations, states, countries, or investigators.
+	function termRecipients(ui, by, options) {
+		var params = new URLSearchParams();
+		params.set("term", ui);
+		params.set("by", by);
+		params.set("include_narrower", options.includeNarrower ? "true" : "false");
+		params.set("major_only", options.majorOnly ? "true" : "false");
+
+		if (options.startYear) {
+			params.set("start_year", String(options.startYear));
+		}
+
+		if (options.endYear) {
+			params.set("end_year", String(options.endYear));
+		}
+
+		if (options.limit) {
+			params.set("limit", String(options.limit));
+		}
+
+		return get("/reporter/term-recipients", params);
+	}
+
+	// GET /api/v1/reporter/term-investigators: the principal investigators on a term's NIH awards per fiscal year.
+	function termInvestigators(ui, options) {
+		var params = new URLSearchParams();
+		params.set("term", ui);
+		params.set("include_narrower", options.includeNarrower ? "true" : "false");
+		params.set("major_only", options.majorOnly ? "true" : "false");
+
+		if (options.startYear) {
+			params.set("start_year", String(options.startYear));
+		}
+
+		if (options.endYear) {
+			params.set("end_year", String(options.endYear));
+		}
+
+		return get("/reporter/term-investigators", params);
+	}
+
 	// GET /api/v1/reporter/cancer-categories: NIH's dollars in its own cancer categories.
 	function cancerCategories(options) {
 		var params = new URLSearchParams();
@@ -312,6 +353,8 @@ var api = (function () {
 		termDollars: termDollars,
 		termDollarsBy: termDollarsBy,
 		termPapers: termPapers,
+		termRecipients: termRecipients,
+		termInvestigators: termInvestigators,
 		project: project,
 		coTopics: coTopics,
 		termGrowth: termGrowth,

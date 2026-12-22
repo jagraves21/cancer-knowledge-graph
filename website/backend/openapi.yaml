@@ -1106,6 +1106,212 @@ paths:
             application/json:
               example:
                 detail: 'Store ''reporter'' is unavailable: No file at data/reporter/build/reporter.duckdb'
+  /api/v1/reporter/term-recipients:
+    get:
+      tags:
+      - RePORTER
+      summary: List the organizations, states, countries, or investigators that received a cancer term's
+        NIH dollars
+      description: 'Returns who and where a cancer term''s NIH dollars went over the fiscal years, traced
+        through papers as term-dollars does: the organizations that received the awards (told apart by
+        NIH''s ID for them, with their most recent name), every US state, DC, and territory, the countries,
+        or the principal investigators, who share each award''s dollars equally. Recipients come most
+        dollars first, up to limit, except states, which are all returned. NIH''s own labs have no state,
+        so their dollars are in unknown_total for state; dollars outside the United States are in abroad_total.'
+      operationId: get_reporter_term_recipients
+      parameters:
+      - name: term
+        in: query
+        required: true
+        schema:
+          type: string
+          description: MeSH descriptor UI of the term.
+          examples:
+          - D008175
+          title: Term
+        description: MeSH descriptor UI of the term.
+      - name: by
+        in: query
+        required: true
+        schema:
+          enum:
+          - organization
+          - state
+          - country
+          - investigator
+          type: string
+          description: Who or where.
+          title: By
+        description: Who or where.
+      - name: include_narrower
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Also count the term's narrower terms.
+          default: true
+          title: Include Narrower
+        description: Also count the term's narrower terms.
+      - name: major_only
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Take only a paper's major topics as its cancer terms.
+          default: false
+          title: Major Only
+        description: Take only a paper's major topics as its cancer terms.
+      - name: start_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: First fiscal year to sum.
+          title: Start Year
+        description: First fiscal year to sum.
+      - name: end_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: Last fiscal year to sum.
+          title: End Year
+        description: Last fiscal year to sum.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          description: Most organizations, countries, or investigators to return; states are always all
+            returned.
+          default: 20
+          title: Limit
+        description: Most organizations, countries, or investigators to return; states are always all
+          returned.
+      responses:
+        '200':
+          description: The term's recipients, most dollars first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TermRecipientsResponse'
+        '404':
+          description: The term is not a MeSH descriptor.
+          content:
+            application/json:
+              example:
+                detail: 'Not a MeSH descriptor: D999999'
+        '422':
+          description: A malformed UI, an unknown split, a limit out of range, or start_year after end_year.
+          content:
+            application/json:
+              example:
+                detail: start_year (2020) is after end_year (2010)
+        '503':
+          description: The pubmed, mesh, or reporter store is not configured or could not be opened.
+          content:
+            application/json:
+              example:
+                detail: 'Store ''reporter'' is unavailable: No file at data/reporter/build/reporter.duckdb'
+  /api/v1/reporter/term-investigators:
+    get:
+      tags:
+      - RePORTER
+      summary: Count the principal investigators on a cancer term's NIH awards per fiscal year
+      description: Returns, per fiscal year, how many principal investigators lead an award with dollars
+        for the term (traced through papers as term-dollars does), and how many of them lead an NIH award
+        for the first time, for any term. New investigators are counted from new_from, five years after
+        the store's first year, since before that a PI's first year in the store is often not their first
+        award.
+      operationId: get_reporter_term_investigators
+      parameters:
+      - name: term
+        in: query
+        required: true
+        schema:
+          type: string
+          description: MeSH descriptor UI of the term.
+          examples:
+          - D008175
+          title: Term
+        description: MeSH descriptor UI of the term.
+      - name: include_narrower
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Also count the term's narrower terms.
+          default: true
+          title: Include Narrower
+        description: Also count the term's narrower terms.
+      - name: major_only
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Take only a paper's major topics as its cancer terms.
+          default: false
+          title: Major Only
+        description: Take only a paper's major topics as its cancer terms.
+      - name: start_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: First fiscal year to count.
+          title: Start Year
+        description: First fiscal year to count.
+      - name: end_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: Last fiscal year to count.
+          title: End Year
+        description: Last fiscal year to count.
+      responses:
+        '200':
+          description: The term's investigators per fiscal year.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TermInvestigatorsResponse'
+        '404':
+          description: The term is not a MeSH descriptor.
+          content:
+            application/json:
+              example:
+                detail: 'Not a MeSH descriptor: D999999'
+        '422':
+          description: A malformed UI, an unknown split, a limit out of range, or start_year after end_year.
+          content:
+            application/json:
+              example:
+                detail: start_year (2020) is after end_year (2010)
+        '503':
+          description: The pubmed, mesh, or reporter store is not configured or could not be opened.
+          content:
+            application/json:
+              example:
+                detail: 'Store ''reporter'' is unavailable: No file at data/reporter/build/reporter.duckdb'
   /api/v1/reporter/cancer-term-dollars:
     get:
       tags:
@@ -2585,6 +2791,77 @@ components:
       - major_only
       - series
       title: PublicationsPerYearResponse
+    RecipientModel:
+      properties:
+        key:
+          type: string
+          title: Key
+          description: 'The recipient: NIH''s ID for an organization (or name: and its name when NIH recorded
+            none), a state''s USPS code (such as MA or PR), a country as ExPORTER writes it (such as UNITED
+            KINGDOM), or an investigator''s NIH profile ID.'
+          examples:
+          - '1464901'
+        name:
+          type: string
+          title: Name
+          description: 'The recipient''s name for display: an organization''s most recent name, a state''s
+            or country''s name, or an investigator''s.'
+          examples:
+          - DANA-FARBER CANCER INST
+        dollars:
+          type: integer
+          minimum: 0.0
+          title: Dollars
+          description: The term's dollars that went to the recipient over the whole range.
+          examples:
+          - 147195815
+        projects:
+          type: integer
+          minimum: 0.0
+          title: Projects
+          description: Core projects with dollars for the term that went to the recipient.
+          examples:
+          - 58
+        city:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: City
+          description: An organization's city, from its latest award; null for other splits.
+          examples:
+          - BOSTON
+        state:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: State
+          description: An organization's state (USPS code), from its latest award; null for other splits.
+          examples:
+          - MA
+        country:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Country
+          description: An organization's country, from its latest award; null for other splits.
+          examples:
+          - United States
+        organization:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Organization
+          description: An investigator's organization on their latest award for the term; null for other
+            splits.
+          examples:
+          - DANA-FARBER CANCER INST
+      type: object
+      required:
+      - key
+      - name
+      - dollars
+      - projects
+      title: RecipientModel
     SearchTermsResponse:
       properties:
         query:
@@ -3091,6 +3368,72 @@ components:
       - excluded
       - terms
       title: TermGrowthResponse
+    TermInvestigatorsResponse:
+      properties:
+        term:
+          $ref: '#/components/schemas/NamedTermModel'
+          description: The term.
+        start_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Start Year
+          description: First fiscal year; null when the term has no dollars.
+          examples:
+          - 1985
+        end_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: End Year
+          description: Last fiscal year; null when the term has no dollars.
+          examples:
+          - 2026
+        include_narrower:
+          type: boolean
+          title: Include Narrower
+          description: Whether the term's awards include those of its narrower terms.
+          examples:
+          - true
+        major_only:
+          type: boolean
+          title: Major Only
+          description: Whether a paper's cancer terms were only its major topics.
+          examples:
+          - false
+        investigators:
+          type: integer
+          minimum: 0.0
+          title: Investigators
+          description: Distinct principal investigators on the term's awards over the whole range.
+          examples:
+          - 2982
+        new_from:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: New From
+          description: 'First fiscal year with a count of new investigators: five years after the store''s
+            first, since before that a PI''s first year in the store is often not their first award.'
+          examples:
+          - 1990
+        years:
+          items:
+            $ref: '#/components/schemas/YearInvestigatorsModel'
+          type: array
+          title: Years
+          description: One entry per fiscal year from start_year to end_year, zeros included.
+      type: object
+      required:
+      - term
+      - start_year
+      - end_year
+      - include_narrower
+      - major_only
+      - investigators
+      - new_from
+      - years
+      title: TermInvestigatorsResponse
     TermModel:
       properties:
         ui:
@@ -3230,6 +3573,103 @@ components:
       - offset
       - papers
       title: TermPapersResponse
+    TermRecipientsResponse:
+      properties:
+        term:
+          $ref: '#/components/schemas/NamedTermModel'
+          description: The term.
+        by:
+          type: string
+          title: By
+          description: 'Who or where: organization, state, country, or investigator.'
+          examples:
+          - organization
+        start_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Start Year
+          description: First fiscal year; null when the term has no dollars.
+          examples:
+          - 1985
+        end_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: End Year
+          description: Last fiscal year; null when the term has no dollars.
+          examples:
+          - 2026
+        include_narrower:
+          type: boolean
+          title: Include Narrower
+          description: Whether the term's dollars include those of its narrower terms.
+          examples:
+          - true
+        major_only:
+          type: boolean
+          title: Major Only
+          description: Whether a paper's cancer terms were only its major topics.
+          examples:
+          - false
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          description: The term's dollars over the whole range, the same as term-dollars gives.
+          examples:
+          - 3601526554
+        recipients:
+          items:
+            $ref: '#/components/schemas/RecipientModel'
+          type: array
+          title: Recipients
+          description: 'The recipients, most dollars first: up to limit, or every state for state.'
+        other_total:
+          type: integer
+          minimum: 0.0
+          title: Other Total
+          description: Dollars of the recipients past limit.
+          examples:
+          - 3050649262
+        other_recipients:
+          type: integer
+          minimum: 0.0
+          title: Other Recipients
+          description: How many recipients past limit are in other_total.
+          examples:
+          - 1912
+        unknown_total:
+          type: integer
+          minimum: 0.0
+          title: Unknown Total
+          description: 'Dollars of awards with no organization, country, or investigator recorded, or,
+            for state, US awards with no state: almost all of them NIH''s own labs, which ExPORTER gives
+            no state.'
+          examples:
+          - 181785760
+        abroad_total:
+          type: integer
+          minimum: 0.0
+          title: Abroad Total
+          description: For state, dollars of awards outside the United States; 0 for other splits.
+          examples:
+          - 32488072
+      type: object
+      required:
+      - term
+      - by
+      - start_year
+      - end_year
+      - include_narrower
+      - major_only
+      - total
+      - recipients
+      - other_total
+      - other_recipients
+      - unknown_total
+      - abroad_total
+      title: TermRecipientsResponse
     TermSeriesModel:
       properties:
         ui:
@@ -3543,6 +3983,36 @@ components:
       - fiscal_year
       - dollars
       title: YearDollarsModel
+    YearInvestigatorsModel:
+      properties:
+        fiscal_year:
+          type: integer
+          title: Fiscal Year
+          description: 'NIH fiscal year, October to September: FY2024 began in October 2023.'
+          examples:
+          - 2024
+        investigators:
+          type: integer
+          minimum: 0.0
+          title: Investigators
+          description: Principal investigators on the term's awards that fiscal year.
+          examples:
+          - 805
+        new_investigators:
+          anyOf:
+          - type: integer
+            minimum: 0.0
+          - type: 'null'
+          title: New Investigators
+          description: Of them, those leading an NIH award for the first time; null before new_from.
+          examples:
+          - 27
+      type: object
+      required:
+      - fiscal_year
+      - investigators
+      - new_investigators
+      title: YearInvestigatorsModel
     YearTotalsModel:
       properties:
         year:

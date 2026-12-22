@@ -12,6 +12,7 @@ from .pubmed import (
 	search_terms,
 	yearly_totals,
 )
+from .recipients import term_investigators, term_recipients
 from .reporter import cancer_term_dollars, dollars_per_year, term_dollars, term_dollars_by
 from .tree import tree_children, tree_locations
 from .status import get_status
@@ -33,7 +34,9 @@ __all__ = [
 	"term_dollars",
 	"term_dollars_by",
 	"term_growth",
+	"term_investigators",
 	"term_papers",
+	"term_recipients",
 	"tree_children",
 	"tree_locations",
 	"term_year_counts",
