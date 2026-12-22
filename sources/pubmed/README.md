@@ -45,7 +45,7 @@ The outputs are now in `data/pubmed/quick-build/`. See [Output Files](#output-fi
 | Everything | [`fetch.py`](#fetchpy-copy-or-sample-the-bulk-files) without `--rate` copies every file (about 75 GB). |
 | A Sample | `fetch.py --rate 0.01` keeps 1% of all papers, from every year. `--limit 5` takes only the first files instead. |
 | Certain Years | NLM's files are not split by publication year. Build the table, then filter on its `year` column (see [Read the Parquet Files](#read-the-parquet-files)). |
-| The Newest Records | Run `fetch.py` again for new update files, then [`fetch_recent.py`](#fetch_recentpy-the-newest-days-through-e-utilities) for the last day or two. |
+| The Newest Records | Run `fetch.py` again for new update files, then [`fetch_recent.py`](#fetch_recentpy-the-newest-days-through-e-utilities) for the days after the newest update file. |
 | An Offline Copy | `fetch.py` keeps one, and [`serve.py`](#servepy-serve-a-local-copy-at-ncbis-url-paths) serves it at NCBI's URL paths, so other tools can use it in place of NCBI's site. |
 | Ready-Made Parquet and RDF Files | [`build.py`](#buildpy-the-parquet-table-and-the-rdf-graph) writes them, from a local copy or straight from NCBI. |
 | Papers on a Subject, as RDF | `build.py --mesh-filter` writes only the papers with one of the MeSH terms you list. |
@@ -117,10 +117,10 @@ Pulls every record created or modified in a date range and writes it to one `.xm
 | `--no-progress` | Off | Do not draw progress bars. |
 
 ```bash
-uv run sources/pubmed/scripts/fetch_recent.py --out data/pubmed/sample1 --rate 0.01 --since 2026-12-14
+uv run sources/pubmed/scripts/fetch_recent.py --out data/pubmed/sample1 --rate 0.01 --since 2026-12-22
 ```
 
-ESearch lists at most 10,000 PMIDs per query, so the range is split in half until each part fits. A single day over the limit is an error; use that day's update file instead.
+ESearch lists at most 10,000 PMIDs per query, so the range is split in half until each part fits. A single day over the limit is an error, whatever the `--rate`, and most weekdays are over it: in December 2026 a weekday had 10,000 to 21,000 changed records. Use that day's update file instead, and start `--since` on the day after the newest one.
 
 ### `serve.py`: Serve a Local Copy at NCBI's URL Paths
 
@@ -256,7 +256,7 @@ from ckg_pubmed.helpers import get_pmid, get_title
 from ckg_pubmed.parse import iter_articles
 
 client = EutilsClient(api_key=None, email=None)    # rate-limited to NCBI's limits
-day = date(2026, 12, 14)
+day = date(2026, 12, 20)
 print(client.count(day, day))                      # records modified that day
 
 pmids = list(client.iter_pmids(day, day))[:100]
