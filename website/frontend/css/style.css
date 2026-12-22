@@ -1047,3 +1047,59 @@ tfoot td {
 	color: var(--text-secondary);
 	font-size: 12px;
 }
+
+/* Where NIH's dollars go: a map of the US states. */
+
+.state-map {
+	position: relative;
+	width: 100%;
+	max-width: 900px;
+	margin-top: 8px;
+}
+
+.state-map svg {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+
+.state-map .state {
+	stroke: none;
+}
+
+.state-map .state.blank {
+	fill: var(--surface-2);
+}
+
+.state-map .state:hover {
+	stroke: var(--text-primary);
+	stroke-width: 1.5px;
+}
+
+.state-map .state-borders {
+	fill: none;
+	stroke: var(--border);
+	stroke-width: 0.75px;
+	stroke-linejoin: round;
+	pointer-events: none;
+}
+
+.state-map .heat-legend text {
+	fill: var(--text-secondary);
+	font-size: 14px;
+}
+
+.state-map .heat-legend rect {
+	stroke: var(--border);
+	stroke-width: 0.5px;
+}
+
+.places th,
+.places td {
+	text-align: left;
+}
+
+.places td.number,
+.places th.number {
+	text-align: right;
+}

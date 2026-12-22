@@ -39,6 +39,8 @@ def test_documents_every_route():
 		"/api/v1/reporter/cancer-term-dollars",
 		"/api/v1/reporter/term-dollars",
 		"/api/v1/reporter/term-dollars-by",
+		"/api/v1/reporter/term-investigators",
 		"/api/v1/reporter/term-papers",
+		"/api/v1/reporter/term-recipients",
 	}
 	assert paths["/api/v1/pubmed/publications-per-year"]["get"]["operationId"] == "get_pubmed_publications_per_year"
