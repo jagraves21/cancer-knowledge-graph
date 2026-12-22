@@ -34,11 +34,13 @@ from .pubmed import (
 	YearTotalsModel,
 )
 from .reporter import (
+	CancerTermDollarsResponse,
 	DollarGroupModel,
 	DollarsPerYearResponse,
 	InstituteSeriesModel,
 	TermDollarsByResponse,
 	TermDollarsResponse,
+	TermFundingModel,
 	TermYearDollarsModel,
 	YearAwardsModel,
 	YearDollarsModel,
@@ -57,6 +59,7 @@ from .status import (
 
 
 __all__ = [
+	"CancerTermDollarsResponse",
 	"BreakdownYearModel",
 	"NamedTermModel",
 	"OverlapModel",
@@ -71,6 +74,7 @@ __all__ = [
 	"InstituteSeriesModel",
 	"TermDollarsByResponse",
 	"TermDollarsResponse",
+	"TermFundingModel",
 	"TermYearDollarsModel",
 	"YearAwardsModel",
 	"YearDollarsModel",

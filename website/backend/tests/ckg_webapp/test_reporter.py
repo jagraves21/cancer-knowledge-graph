@@ -18,6 +18,7 @@ from .conftest import make_mesh, make_pubmed, settings_for
 DOLLARS = "/api/v1/reporter/dollars-per-year"
 TERM_DOLLARS = "/api/v1/reporter/term-dollars"
 TERM_DOLLARS_BY = "/api/v1/reporter/term-dollars-by"
+CANCER_TERM_DOLLARS = "/api/v1/reporter/cancer-term-dollars"
 
 PROJECTS = [
 	(1, 2020, None, 1000, [("NCI", 1000)]),
@@ -110,6 +111,7 @@ def test_needs_the_reporter_store(stores, client_for):
 #	             the organ), and 999, not in PubMed
 #	U01CA000003: FY2022 300 supplement (NCI 300); paper 3 (Adenocarcinoma of
 #	             Lung*, only under C08)
+#	P30CA000004: FY2025 400 continuing (NCI 400), a center grant; paper 4
 
 LINKED_PROJECTS = [
 	("R01CA000001", 2020, None, 1000, "R01", "1", [("NCI", 1000)]),
@@ -117,6 +119,7 @@ LINKED_PROJECTS = [
 	("P01HL000002", 2020, None, 900, "P01", "2", [("NHLBI", 600)]),
 	("P01HL000002", 2020, "0001", None, "P01", "2", [("NHLBI", 100)]),
 	("U01CA000003", 2022, None, 300, "U01", "3", [("NCI", 300)]),
+	("P30CA000004", 2025, None, 400, "P30", "5", [("NCI", 400)]),
 ]
 
 LINKS = [
@@ -126,6 +129,7 @@ LINKS = [
 	(6, "P01HL000002"),
 	(999, "P01HL000002"),
 	(3, "U01CA000003"),
+	(4, "P30CA000004"),
 ]
 
 
@@ -194,9 +198,9 @@ def test_terms_that_do_not_overlap_add_up(linked):
 	neoplasms = dollars_of(linked.get(TERM_DOLLARS, params={"term": "D009369"}).json())
 	breast = dollars_of(linked.get(TERM_DOLLARS, params={"term": "D001943"}).json())
 
-	assert breast == {2020: 500, 2021: 1000}
+	assert breast == {2020: 500, 2021: 1000, 2022: 0, 2023: 0, 2024: 0, 2025: 400}
 	# Paper 3 is only under C08, so Neoplasms does not reach it.
-	assert neoplasms == {2020: 500 + 450 + 500, 2021: 2000}
+	assert neoplasms == {2020: 500 + 450 + 500, 2021: 2000, 2022: 0, 2023: 0, 2024: 0, 2025: 400}
 
 
 def test_term_dollars_range(linked):
@@ -287,3 +291,73 @@ def test_term_dollars_by_bad_requests(linked, stores, client_for):
 	assert linked.get(TERM_DOLLARS_BY, params={"term": "D008175", "by": "kind", "limit": 0}).status_code == 422
 	assert linked.get(TERM_DOLLARS_BY, params={"term": "D999999", "by": "kind"}).status_code == 404
 	assert client_for(settings_for(**stores)).get(TERM_DOLLARS_BY, params={"term": "D008175", "by": "kind"}).status_code == 503
+
+
+def funding_of(body):
+	return {term["ui"]: (term["dollars"], term["papers"]) for term in body["terms"]}
+
+
+def shares_of(body):
+	return {term["ui"]: term["paper_share"] for term in body["terms"]}
+
+
+def test_cancer_term_dollars(linked):
+	body = linked.get(CANCER_TERM_DOLLARS, params={"start_year": 2020, "end_year": 2022, "min_papers": 1}).json()
+
+	# R01's 3000 goes 1500 to each of papers 1 and 4, P01's 900 450 to each of
+	# papers 2 and 6, and U01's 300 to paper 3. Papers count from 2020 to 2022,
+	# so paper 1 (2019) adds dollars to Lung Neoplasms but not papers.
+	assert funding_of(body) == {
+		"D009371": (1500 + 450 + 1500, 2),
+		"D008175": (1500 + 450 + 300, 2),
+		"D001943": (1500, 1),
+		"D055752": (225, 1),
+	}
+	# Paper 2 counts half for Small Cell, as its dollars do, and whole for Lung,
+	# which holds both its cancer terms.
+	assert shares_of(body) == {"D009371": 2.0, "D008175": 2.0, "D001943": 1.0, "D055752": 0.5}
+	assert [term["ui"] for term in body["terms"]] == ["D009371", "D008175", "D001943", "D055752"]
+	assert body["all_cancer"] == {
+		"ui": "D009369", "name": "Neoplasms", "tree_numbers": ["C04"], "dollars": 3450, "papers": 2, "paper_share": 2.0,
+	}
+	assert body["terms"][1]["tree_numbers"] == ["C04.588.894.797.520"]
+	assert (body["start_year"], body["end_year"], body["include_centers"], body["excluded"]) == (2020, 2022, False, 0)
+
+
+def test_cancer_term_dollars_match_term_dollars(linked):
+	body = linked.get(CANCER_TERM_DOLLARS, params={"start_year": 2020, "end_year": 2025, "min_papers": 1, "include_centers": "true"}).json()
+	lung = linked.get(TERM_DOLLARS, params={"term": "D008175", "start_year": 2020, "end_year": 2025}).json()
+	breast = linked.get(TERM_DOLLARS, params={"term": "D001943", "start_year": 2020, "end_year": 2025}).json()
+
+	assert funding_of(body)["D008175"][0] == lung["total"]
+	assert funding_of(body)["D001943"][0] == breast["total"] == 1500 + 400
+
+
+def test_center_grants_are_left_out_by_default(linked):
+	params = {"start_year": 2020, "end_year": 2025, "min_papers": 1}
+	without = linked.get(CANCER_TERM_DOLLARS, params=params).json()
+	with_centers = linked.get(CANCER_TERM_DOLLARS, params={**params, "include_centers": "true"}).json()
+
+	assert funding_of(without)["D001943"] == (1500, 1)
+	assert funding_of(with_centers)["D001943"] == (1900, 1)
+
+
+def test_cancer_term_dollars_min_papers(linked):
+	body = linked.get(CANCER_TERM_DOLLARS, params={"start_year": 2020, "end_year": 2022, "min_papers": 2}).json()
+
+	assert set(funding_of(body)) == {"D009371", "D008175"}
+	assert body["excluded"] == 2
+
+
+def test_cancer_term_dollars_default_years(linked):
+	body = linked.get(CANCER_TERM_DOLLARS).json()
+
+	# term-growth's default recent period for papers up to 2022.
+	assert (body["start_year"], body["end_year"]) == (2016, 2020)
+
+
+def test_cancer_term_dollars_bad_requests(linked, stores, client_for):
+	assert linked.get(CANCER_TERM_DOLLARS, params={"start_year": 2022, "end_year": 2020}).status_code == 422
+	assert linked.get(CANCER_TERM_DOLLARS, params={"start_year": 2020}).status_code == 422
+	assert linked.get(CANCER_TERM_DOLLARS, params={"min_papers": 0}).status_code == 422
+	assert client_for(settings_for(**stores)).get(CANCER_TERM_DOLLARS).status_code == 503

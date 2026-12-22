@@ -138,6 +138,20 @@ var api = (function () {
 		return get("/pubmed/term-growth", params);
 	}
 
+	// GET /api/v1/reporter/cancer-term-dollars: every cancer term's NIH dollars and papers over a span of years.
+	function cancerTermDollars(options) {
+		var params = new URLSearchParams();
+		params.set("include_centers", options.includeCenters ? "true" : "false");
+		params.set("major_only", options.majorOnly ? "true" : "false");
+
+		if (options.years) {
+			params.set("start_year", String(options.years[0]));
+			params.set("end_year", String(options.years[1]));
+		}
+
+		return get("/reporter/cancer-term-dollars", params);
+	}
+
 	// GET /api/v1/pubmed/co-topics: the drugs (branch D) or techniques (E) studied with a term.
 	function coTopics(ui, options) {
 		var params = new URLSearchParams();
@@ -255,6 +269,7 @@ var api = (function () {
 		termDollarsBy: termDollarsBy,
 		coTopics: coTopics,
 		termGrowth: termGrowth,
+		cancerTermDollars: cancerTermDollars,
 		publicationTypesPerYear: publicationTypesPerYear,
 		subtermCounts: subtermCounts,
 		papersPerYear: papersPerYear,

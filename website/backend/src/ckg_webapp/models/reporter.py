@@ -220,3 +220,83 @@ class TermDollarsByResponse(BaseModel):
 		description="How many groups past limit are in the other dollars.",
 		examples=[19],
 	)
+
+
+class TermFundingModel(BaseModel):
+	ui: str = Field(
+		description="MeSH descriptor UI of the term.",
+		examples=["D008175"],
+	)
+
+	name: str = Field(
+		description="The term's name.",
+		examples=["Lung Neoplasms"],
+	)
+
+	tree_numbers: list[str] = Field(
+		description="The term's places in the cancer tree.",
+		examples=[["C04.588.894.797.520"]],
+	)
+
+	dollars: int = Field(
+		ge=0,
+		description="The term's NIH dollars over the fiscal years, traced through papers, narrower terms included.",
+		examples=[675000000],
+	)
+
+	papers: int = Field(
+		ge=0,
+		description="The term's papers published in those years that a counted project with dollars in them lists.",
+		examples=[1840],
+	)
+
+	paper_share: float = Field(
+		ge=0,
+		description=(
+			"The same papers, each counting the part of it on the term (its cancer terms at or below the term, "
+			"over all its cancer terms), as its dollars do. Papers per $1M is paper_share over dollars in millions."
+		),
+		examples=[1210.5],
+	)
+
+
+class CancerTermDollarsResponse(BaseModel):
+	start_year: int = Field(
+		description="First fiscal year of dollars, and first year of papers.",
+		examples=[2015],
+	)
+
+	end_year: int = Field(
+		description="Last fiscal year of dollars, and last year of papers.",
+		examples=[2019],
+	)
+
+	include_centers: bool = Field(
+		description="Whether center grants (P30 and P50) count, for dollars and papers alike.",
+		examples=[False],
+	)
+
+	major_only: bool = Field(
+		description="Whether a paper's cancer terms were only its major topics.",
+		examples=[False],
+	)
+
+	min_papers: int = Field(
+		ge=1,
+		description="The fewest papers a listed term has.",
+		examples=[20],
+	)
+
+	all_cancer: TermFundingModel = Field(
+		description="Neoplasms: the dollars and papers of every cancer term together, the rate the terms are compared with.",
+	)
+
+	terms: list[TermFundingModel] = Field(
+		description="Every cancer term under C04 with dollars and at least min_papers papers, most dollars first.",
+	)
+
+	excluded: int = Field(
+		ge=0,
+		description="Terms with dollars but fewer than min_papers papers.",
+		examples=[368],
+	)
