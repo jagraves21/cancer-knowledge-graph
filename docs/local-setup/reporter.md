@@ -85,7 +85,7 @@ This step is optional. In its own terminal:
 uv run sources/reporter/scripts/serve.py --root data/reporter/raw
 ```
 
-This serves the copy at `http://127.0.0.1:8002/`, with the same paths as RePORTER, until you press Ctrl+C. Anything that reads ExPORTER from a URL can then read the copy instead, for example `fetch.py --base-url` on another machine. The build can read `data/reporter/raw` directly, as the next step does.
+This serves the copy at `http://127.0.0.1:8003/`, with the same paths as RePORTER, until you press Ctrl+C. Anything that reads ExPORTER from a URL can then read the copy instead, for example `fetch.py --base-url` on another machine. The build can read `data/reporter/raw` directly, as the next step does.
 
 ### 4. Build the Parquet Files
 
@@ -109,7 +109,7 @@ Run the check from the quick build with `build-quick` changed to `build`. It sho
 
 - **`HTTP request failed`, timeouts, or `did not send a ZIP file`.** RePORTER is busy or down for maintenance. Run the same command again later; it resumes.
 - **`The API listed N projects but returned M` from `fetch_recent.py`.** NIH changed records while the year was being pulled. Run it again.
-- **`serve.py` says the address is in use.** Another mirror is already running on port 8002; stop it, or add `--port 8003`.
+- **`serve.py` says the address is in use.** Another mirror is already running on port 8003; stop it, or add `--port 8004`.
 - **The newest fiscal year has few papers.** The link tables cover papers through the end of the calendar year before each release, and the API's years have none. This is expected.
 
 See [Troubleshooting](../../sources/reporter/README.md#troubleshooting) in the source's README for the rest.

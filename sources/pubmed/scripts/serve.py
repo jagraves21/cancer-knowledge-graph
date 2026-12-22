@@ -5,7 +5,7 @@ Point fetch.py --base-url (or any BulkClient) at the URL this prints.
 
 Example:
 
-	uv run sources/pubmed/scripts/serve.py --root data/pubmed/sample10 --port 8000
+	uv run sources/pubmed/scripts/serve.py --root data/pubmed/sample10 --port 8002
 """
 
 import argparse
@@ -22,7 +22,7 @@ def parse_args():
 
 	parser.add_argument("--root", type=Path, required=True, help="Local PubMed directory to serve.")
 	parser.add_argument("--host", default="127.0.0.1", help="Interface to bind (default 127.0.0.1).")
-	parser.add_argument("--port", type=int, default=8000, help="Port to bind (default 8000).")
+	parser.add_argument("--port", type=int, default=8002, help="Port to bind (default 8002).")
 
 	return parser.parse_args()
 

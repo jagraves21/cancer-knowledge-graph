@@ -16,7 +16,7 @@ Examples:
 
 	# A 1% sample of FY2020 onward, from a local mirror instead of NIH:
 	uv run sources/reporter/scripts/fetch.py --out data/reporter/sample1 --rate 0.01 \
-		--first-year 2020 --base-url http://127.0.0.1:8002/
+		--first-year 2020 --base-url http://127.0.0.1:8003/
 """
 
 import argparse

@@ -100,23 +100,23 @@ A directory remembers its rate and salt; topping it up with different ones is an
 
 ### `serve.py`: Serve a Local Copy at RePORTER's URL Paths
 
-Serves a directory filled by `fetch.py` at `http://127.0.0.1:8002/`, answering the same two requests as RePORTER's site. Anything that takes a base URL can then use it, such as `fetch.py --base-url` to draw a smaller sample without downloading from NIH again.
+Serves a directory filled by `fetch.py` at `http://127.0.0.1:8003/`, answering the same two requests as RePORTER's site. Anything that takes a base URL can then use it, such as `fetch.py --base-url` to draw a smaller sample without downloading from NIH again.
 
 | Option | Default | What It Does |
 |---|---|---|
 | `--root` | Required | Local ExPORTER directory to serve. |
 | `--host` | `127.0.0.1` | Interface to bind. |
-| `--port` | `8002` | Port to bind. |
+| `--port` | `8003` | Port to bind. |
 
 ```bash
 # Serve the whole copy...
 uv run sources/reporter/scripts/serve.py --root data/reporter/raw
 
 # ...and, in another terminal, draw a 1% sample from it.
-uv run sources/reporter/scripts/fetch.py --out data/reporter/sample1 --rate 0.01 --base-url http://127.0.0.1:8002/
+uv run sources/reporter/scripts/fetch.py --out data/reporter/sample1 --rate 0.01 --base-url http://127.0.0.1:8003/
 ```
 
-The port is 8002 so it can run beside the PubMed mirror (8000) and the MeSH mirror (8001).
+The port is 8003 so it can run beside the PubMed mirror (8002) and the MeSH mirror (8001).
 
 ### `fetch_recent.py`: The Newest Fiscal Years, Through the RePORTER API
 
@@ -233,7 +233,7 @@ The `summary` in `build.json` becomes the `database_info` table when the directo
 ```python
 from ckg_reporter.download import ExporterClient, fetch_mirror
 
-client = ExporterClient()                          # or ExporterClient("http://127.0.0.1:8002/")
+client = ExporterClient()                          # or ExporterClient("http://127.0.0.1:8003/")
 
 for file in client.list_files("PROJECT")[-3:]:
 	print(file.doc_type, file.first_year, file.file_name, file.created)
