@@ -117,13 +117,13 @@ A directory remembers its rate and salt; topping it up with different ones is an
 
 ### `serve.py`: Serve a Local Copy at NCBI's URL Paths
 
-Serves a directory filled by `fetch.py` at `http://127.0.0.1:8000/pubmed/`, the same paths as NCBI. Anything that takes a base URL can then use it: sample a sample without downloading again, or build from it as a stream.
+Serves a directory filled by `fetch.py` at `http://127.0.0.1:8002/pubmed/`, the same paths as NCBI. Anything that takes a base URL can then use it: sample a sample without downloading again, or build from it as a stream.
 
 | Option | Default | Meaning |
 |---|---|---|
 | `--root` | required | Local PubMed directory to serve. |
 | `--host` | `127.0.0.1` | Interface to bind. |
-| `--port` | `8000` | Port to bind. |
+| `--port` | `8002` | Port to bind. |
 
 ```bash
 # Serve the 10% sample...
@@ -131,7 +131,7 @@ uv run sources/pubmed/scripts/serve.py --root data/pubmed/sample10
 
 # ...and, in another terminal, draw a 1% sample from it.
 uv run sources/pubmed/scripts/fetch.py --out data/pubmed/sample1 --rate 0.01 \
-	--base-url http://127.0.0.1:8000/pubmed/
+	--base-url http://127.0.0.1:8002/pubmed/
 ```
 
 ### `fetch_recent.py`: The Newest Days, Through E-utilities
@@ -178,7 +178,7 @@ uv run sources/pubmed/scripts/build.py --in data/pubmed/sample1 --out data/pubme
 	--mesh-filter data/mesh/build2026/neoplasms.txt
 
 # Straight from a mirror, with no local copy:
-uv run sources/pubmed/scripts/build.py --in http://127.0.0.1:8000/pubmed/ --out data/pubmed/build
+uv run sources/pubmed/scripts/build.py --in http://127.0.0.1:8002/pubmed/ --out data/pubmed/build
 
 # A small build straight from NCBI: 10% of the first baseline file and the first update file:
 uv run sources/pubmed/scripts/build.py --in https://ftp.ncbi.nlm.nih.gov/pubmed/ --out data/pubmed/build2026-quick \
@@ -271,7 +271,7 @@ import gzip
 from ckg_pubmed.download import BulkClient
 from ckg_pubmed.parse import iter_articles
 
-client = BulkClient()                       # or BulkClient("http://127.0.0.1:8000/pubmed/")
+client = BulkClient()                       # or BulkClient("http://127.0.0.1:8002/pubmed/")
 newest = client.list_files("updatefiles")[-1]
 print(newest.path, newest.modified_utc)
 

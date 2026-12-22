@@ -21,7 +21,7 @@ def parse_args():
 
 	parser.add_argument("--root", type=Path, required=True, help="Local ExPORTER directory to serve.")
 	parser.add_argument("--host", default="127.0.0.1", help="Interface to bind (default 127.0.0.1).")
-	parser.add_argument("--port", type=int, default=8002, help="Port to bind (default 8002).")
+	parser.add_argument("--port", type=int, default=8003, help="Port to bind (default 8003).")
 
 	return parser.parse_args()
 

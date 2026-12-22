@@ -33,7 +33,7 @@ Examples:
 	uv run sources/pubmed/scripts/build.py --in https://ftp.ncbi.nlm.nih.gov/pubmed/ \
 		--out data/pubmed/build2026-quick --limit 1 --rate 0.1
 
-	uv run sources/pubmed/scripts/build.py --in http://127.0.0.1:8000/pubmed/ --out data/pubmed/build
+	uv run sources/pubmed/scripts/build.py --in http://127.0.0.1:8002/pubmed/ --out data/pubmed/build
 """
 
 import argparse

@@ -15,7 +15,7 @@ Examples:
 
 	# Fill a 1% sample from a local mirror instead of NCBI:
 	uv run sources/pubmed/scripts/fetch.py --out data/pubmed/sample1 --rate 0.01 \
-		--base-url http://127.0.0.1:8000/pubmed/
+		--base-url http://127.0.0.1:8002/pubmed/
 """
 
 import argparse
