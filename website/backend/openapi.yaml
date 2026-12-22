@@ -1101,6 +1101,90 @@ paths:
             application/json:
               example:
                 detail: 'Store ''reporter'' is unavailable: No file at data/reporter/build/reporter.duckdb'
+  /api/v1/reporter/cancer-term-dollars:
+    get:
+      tags:
+      - RePORTER
+      summary: List every cancer term's NIH dollars and papers over a span of years
+      description: Returns every cancer term under C04 with its NIH dollars over the fiscal years, traced
+        through papers as term-dollars does (narrower terms included), and its papers published in those
+        years that a project NIH paid for in them lists, for papers per $1M. Center grants (P30 and P50)
+        are left out of both unless include_centers is set, since one center grant can list tens of thousands
+        of papers. Neoplasms itself is all_cancer, the rate to compare with. Without start_year and end_year,
+        the years are term-growth's default recent period.
+      operationId: get_reporter_cancer_term_dollars
+      parameters:
+      - name: start_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: First fiscal year of dollars and first year of papers.
+          title: Start Year
+        description: First fiscal year of dollars and first year of papers.
+      - name: end_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: Last fiscal year of dollars and last year of papers.
+          title: End Year
+        description: Last fiscal year of dollars and last year of papers.
+      - name: include_centers
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Count center grants (P30 and P50) too.
+          default: false
+          title: Include Centers
+        description: Count center grants (P30 and P50) too.
+      - name: major_only
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Take only a paper's major topics as its cancer terms.
+          default: false
+          title: Major Only
+        description: Take only a paper's major topics as its cancer terms.
+      - name: min_papers
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          description: The fewest papers a term needs to be listed.
+          default: 20
+          title: Min Papers
+        description: The fewest papers a term needs to be listed.
+      responses:
+        '200':
+          description: Every cancer term's dollars and papers.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CancerTermDollarsResponse'
+        '422':
+          description: start_year after end_year, only one of them, or min_papers out of range.
+          content:
+            application/json:
+              example:
+                detail: start_year (2020) is after end_year (2010)
+        '503':
+          description: The pubmed, mesh, or reporter store is not configured or could not be opened.
+          content:
+            application/json:
+              example:
+                detail: 'Store ''reporter'' is unavailable: No file at data/reporter/build/reporter.duckdb'
 components:
   schemas:
     BreakdownYearModel:
@@ -1131,6 +1215,68 @@ components:
       - papers
       - fractional
       title: BreakdownYearModel
+    CancerTermDollarsResponse:
+      properties:
+        start_year:
+          type: integer
+          title: Start Year
+          description: First fiscal year of dollars, and first year of papers.
+          examples:
+          - 2015
+        end_year:
+          type: integer
+          title: End Year
+          description: Last fiscal year of dollars, and last year of papers.
+          examples:
+          - 2019
+        include_centers:
+          type: boolean
+          title: Include Centers
+          description: Whether center grants (P30 and P50) count, for dollars and papers alike.
+          examples:
+          - false
+        major_only:
+          type: boolean
+          title: Major Only
+          description: Whether a paper's cancer terms were only its major topics.
+          examples:
+          - false
+        min_papers:
+          type: integer
+          minimum: 1.0
+          title: Min Papers
+          description: The fewest papers a listed term has.
+          examples:
+          - 20
+        all_cancer:
+          $ref: '#/components/schemas/TermFundingModel'
+          description: 'Neoplasms: the dollars and papers of every cancer term together, the rate the
+            terms are compared with.'
+        terms:
+          items:
+            $ref: '#/components/schemas/TermFundingModel'
+          type: array
+          title: Terms
+          description: Every cancer term under C04 with dollars and at least min_papers papers, most dollars
+            first.
+        excluded:
+          type: integer
+          minimum: 0.0
+          title: Excluded
+          description: Terms with dollars but fewer than min_papers papers.
+          examples:
+          - 368
+      type: object
+      required:
+      - start_year
+      - end_year
+      - include_centers
+      - major_only
+      - min_papers
+      - all_cancer
+      - terms
+      - excluded
+      title: CancerTermDollarsResponse
     CoTopicsResponse:
       properties:
         term:
@@ -2153,6 +2299,62 @@ components:
       - projects
       - dollars
       title: TermDollarsResponse
+    TermFundingModel:
+      properties:
+        ui:
+          type: string
+          title: Ui
+          description: MeSH descriptor UI of the term.
+          examples:
+          - D008175
+        name:
+          type: string
+          title: Name
+          description: The term's name.
+          examples:
+          - Lung Neoplasms
+        tree_numbers:
+          items:
+            type: string
+          type: array
+          title: Tree Numbers
+          description: The term's places in the cancer tree.
+          examples:
+          - - C04.588.894.797.520
+        dollars:
+          type: integer
+          minimum: 0.0
+          title: Dollars
+          description: The term's NIH dollars over the fiscal years, traced through papers, narrower terms
+            included.
+          examples:
+          - 675000000
+        papers:
+          type: integer
+          minimum: 0.0
+          title: Papers
+          description: The term's papers published in those years that a counted project with dollars
+            in them lists.
+          examples:
+          - 1840
+        paper_share:
+          type: number
+          minimum: 0.0
+          title: Paper Share
+          description: The same papers, each counting the part of it on the term (its cancer terms at
+            or below the term, over all its cancer terms), as its dollars do. Papers per $1M is paper_share
+            over dollars in millions.
+          examples:
+          - 1210.5
+      type: object
+      required:
+      - ui
+      - name
+      - tree_numbers
+      - dollars
+      - papers
+      - paper_share
+      title: TermFundingModel
     TermGrowthModel:
       properties:
         ui:

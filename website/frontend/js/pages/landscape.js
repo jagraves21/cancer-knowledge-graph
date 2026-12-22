@@ -9,6 +9,12 @@
  * sits on the "keeps pace" line; Show switches to the change in papers.
  * Clicking a dot offers the term on the other pages.
  *
+ * Dollars and papers (cancer-term-dollars): every cancer term as a dot,
+ * by its NIH dollars over a span of fiscal years (across) and its papers
+ * per $1M against cancer research as a whole (up), so well-funded terms
+ * with few papers for their money sit low on the right. Center grants
+ * are left out unless Include center grants is checked.
+ *
  * Cancer map (the same term-growth answer): the cancer tree one level at
  * a time as a treemap, each box a term sized by its recent papers a year
  * and colored by the change in its share of cancer papers. Clicking a box
@@ -19,7 +25,7 @@
  * subterm's own subterms; the breadcrumb goes back up.
  *
  * The view is kept in the address bar
- * (landscape.html?earlier=2010-2014&recent=2018-2022&measure=papers&min=50&major=1&map=C04.588&ranks=D009371).
+ * (landscape.html?earlier=2010-2014&recent=2018-2022&measure=papers&min=50&major=1&dyears=2015-2019&centers=1&map=C04.588&ranks=D009371).
  */
 
 (function () {
@@ -69,6 +75,15 @@
 		growthNotes: document.getElementById("growth-notes"),
 		growthTable: document.getElementById("growth-table"),
 		growthTableTitle: document.getElementById("growth-table-title"),
+		dollarsStart: document.getElementById("dollars-start"),
+		dollarsEnd: document.getElementById("dollars-end"),
+		includeCenters: document.getElementById("include-centers"),
+		dollarsSummary: document.getElementById("dollars-summary"),
+		dollarsChart: document.getElementById("dollars-chart"),
+		dollarsPicked: document.getElementById("dollars-picked"),
+		dollarsNotes: document.getElementById("dollars-notes"),
+		dollarsTable: document.getElementById("dollars-table"),
+		dollarsTableTitle: document.getElementById("dollars-table-title"),
 		mapSection: document.querySelector(".map-section"),
 		mapBreadcrumb: document.getElementById("map-breadcrumb"),
 		mapLegend: document.getElementById("map-legend"),
@@ -88,6 +103,9 @@
 		growth: null, // the last term-growth response
 		growthError: null,
 		picked: null, // ui of the dot clicked
+		funding: null, // the last cancer-term-dollars response
+		fundingError: null,
+		fundingPicked: null, // ui of the dollars dot clicked
 		mapPath: MAP_ROOT, // the tree number the map shows the children of
 		mapPicked: null, // ui of the box clicked that has no subterms
 		ranksTerm: RANKS_TERM, // {ui, name}
@@ -96,6 +114,7 @@
 	};
 
 	var growthLoad = 0;
+	var fundingLoad = 0;
 	var ranksLoad = 0;
 
 	// ---- Start up ----
@@ -106,11 +125,24 @@
 
 		elements.majorOnly.addEventListener("change", function () {
 			refreshGrowth();
+			refreshFunding();
 			refreshRanks();
+		});
+
+		[elements.dollarsStart, elements.dollarsEnd, elements.includeCenters].forEach(function (input) {
+			input.addEventListener("change", refreshFunding);
 		});
 
 		[elements.earlierStart, elements.earlierEnd, elements.recentStart, elements.recentEnd, elements.minPapers].forEach(function (input) {
 			input.addEventListener("change", refreshGrowth);
+		});
+
+		[elements.recentStart, elements.recentEnd].forEach(function (input) {
+			input.addEventListener("change", function () {
+				if (!typedPeriod(options().dollarYears)) {
+					refreshFunding();
+				}
+			});
 		});
 
 		elements.measure.addEventListener("change", function () {
@@ -120,11 +152,13 @@
 
 		util.onRedraw(function () {
 			renderGrowth(); // Draws the map too.
+			renderFunding();
 			renderRanks();
 		});
 
 		checkStores();
 		refreshGrowth();
+		refreshFunding();
 		refreshRanks();
 	}
 
@@ -143,6 +177,8 @@
 			recent: [util.parseYear(elements.recentStart.value), util.parseYear(elements.recentEnd.value)],
 			measure: MEASURES[elements.measure.value] ? elements.measure.value : "share",
 			minPapers: parseInt(elements.minPapers.value, 10) > 0 ? parseInt(elements.minPapers.value, 10) : null,
+			dollarYears: [util.parseYear(elements.dollarsStart.value), util.parseYear(elements.dollarsEnd.value)],
+			includeCenters: elements.includeCenters.checked,
 		};
 	}
 
@@ -394,6 +430,223 @@
 		addCell(total, "td", "");
 
 		elements.growthTable.appendChild(table);
+	}
+
+	// ---- Dollars and papers ----
+
+	async function refreshFunding() {
+		writeAddress();
+
+		var chosen = options();
+		var number = ++fundingLoad;
+
+		elements.dollarsSummary.textContent = "Loading…";
+		elements.dollarsSummary.classList.remove("error");
+
+		try {
+			var body = await api.cancerTermDollars({
+				years: typedPeriod(chosen.dollarYears) || typedPeriod(chosen.recent),
+				includeCenters: chosen.includeCenters,
+				majorOnly: chosen.majorOnly,
+			});
+		} catch (error) {
+			if (number === fundingLoad) {
+				state.funding = null;
+				state.fundingError = "Could not load NIH dollars: " + error.message;
+				renderFunding();
+			}
+
+			return;
+		}
+
+		if (number !== fundingLoad) {
+			return;
+		}
+
+		state.funding = body;
+		state.fundingError = null;
+		renderFunding();
+	}
+
+	// Papers per $1M of a term, or of all cancer research: its share of papers over its dollars, both shared the same way.
+	function perMillion(term) {
+		return term.dollars ? term.paper_share / (term.dollars / 1e6) : 0;
+	}
+
+	function renderFunding() {
+		var body = state.funding;
+
+		elements.dollarsChart.innerHTML = "";
+		elements.dollarsNotes.innerHTML = "";
+		elements.dollarsTable.innerHTML = "";
+		elements.dollarsPicked.hidden = true;
+		elements.dollarsSummary.classList.toggle("error", Boolean(state.fundingError));
+
+		if (!body) {
+			elements.dollarsSummary.textContent = state.fundingError || "";
+			return;
+		}
+
+		elements.dollarsStart.placeholder = String(body.start_year);
+		elements.dollarsEnd.placeholder = String(body.end_year);
+
+		var years = body.start_year === body.end_year ? "FY" + body.start_year : "FY" + body.start_year + "–FY" + body.end_year;
+		var rate = perMillion(body.all_cancer);
+
+		if (!body.all_cancer.dollars || !body.terms.length) {
+			elements.dollarsSummary.textContent = "No NIH project lists a cancer paper in " + years + ".";
+			return;
+		}
+
+		elements.dollarsSummary.textContent =
+			"NIH spent " + util.formatDollars(body.all_cancer.dollars) + " on cancer research in " + years +
+			", traced through papers, and the projects it paid for list " + util.formatNumber(body.all_cancer.papers) +
+			" cancer papers from those years: " + d3.format(",.2~f")(rate) + " papers per $1M. " +
+			util.formatNumber(body.terms.length) + " cancer terms are shown; " + util.formatNumber(body.excluded) +
+			" with fewer than " + util.formatNumber(body.min_papers) + " papers are left out.";
+
+		var points = fundingPoints(body, rate);
+
+		scatterChart.draw(elements.dollarsChart, points, {
+			xLabel: "NIH dollars, " + years + " (log scale)",
+			yLabel: "Papers per $1M against all cancer research (log scale)",
+			formatX: util.formatDollars,
+			references: [{y: 1, name: "All cancer research, " + d3.format(",.2~f")(rate) + " per $1M"}],
+			selected: state.fundingPicked,
+			onSelect: function (point) {
+				state.fundingPicked = point.id;
+				renderFunding();
+			},
+			label: "Papers per $1M against NIH dollars, " + years + ", for every cancer term shown",
+		});
+
+		renderFundingPicked(body, rate);
+		renderFundingNotes(body);
+		renderFundingTable(body, rate, years);
+	}
+
+	function fundingPoints(body, rate) {
+		var more = util.colorFor(1);
+		var fewer = util.colorFor(2);
+
+		var points = body.terms.map(function (term) {
+			var ratio = perMillion(term) / rate;
+
+			return {
+				id: term.ui,
+				name: term.name,
+				x: term.dollars,
+				y: ratio,
+				color: ratio >= 1 ? more : fewer,
+				label: false,
+				rows: [
+					{name: "NIH dollars", value: util.formatDollars(term.dollars)},
+					{name: "Papers", value: util.formatNumber(term.papers)},
+					{name: "Papers per $1M", value: d3.format(",.2~f")(perMillion(term))},
+					{name: "Against all cancer research", value: scatterChart.formatRatio(ratio)},
+				],
+			};
+		});
+
+		// Names for the most and fewest papers per dollar among the better-funded half, and the best-funded terms.
+		var median = d3.median(points, function (p) { return p.x; });
+		var bigger = points.filter(function (p) { return p.x >= median; }).sort(function (a, b) { return b.y - a.y; });
+		var labelled = bigger.slice(0, LABEL_EXTREMES).concat(bigger.slice(-LABEL_EXTREMES));
+
+		points.slice().sort(function (a, b) { return b.x - a.x; }).slice(0, LABEL_BIGGEST).forEach(function (p) {
+			labelled.push(p);
+		});
+
+		labelled.forEach(function (p) { p.label = true; });
+
+		points.forEach(function (p) {
+			if (p.id === state.fundingPicked) {
+				p.label = true;
+			}
+		});
+
+		return points;
+	}
+
+	function renderFundingPicked(body, rate) {
+		var term = body.terms.filter(function (item) { return item.ui === state.fundingPicked; })[0];
+
+		elements.dollarsPicked.innerHTML = "";
+		elements.dollarsPicked.hidden = !term;
+
+		if (!term) {
+			return;
+		}
+
+		var name = document.createElement("strong");
+		name.textContent = term.name;
+		elements.dollarsPicked.appendChild(name);
+		elements.dollarsPicked.appendChild(document.createTextNode(
+			util.formatDollars(term.dollars) + ", " + util.formatNumber(term.papers) + " papers, " +
+			d3.format(",.2~f")(perMillion(term)) + " per $1M (" + scatterChart.formatRatio(perMillion(term) / rate) + " against all cancer research)."
+		));
+
+		nav.termLinks(term).forEach(function (link) {
+			elements.dollarsPicked.appendChild(link);
+		});
+	}
+
+	function renderFundingNotes(body) {
+		var notes = [
+			"Across is each term's NIH dollars, traced through papers as on the Profile page: a project's dollars each year are shared equally among the papers it lists, and each paper's share among its cancer terms. A term counts its narrower terms, so broad terms such as Neoplasms by Site include their subterms.",
+			"Up is the term's papers per $1M against all cancer research: its papers from these years that a project NIH paid for in them lists, over its dollars. A paper with several cancer terms counts in part for each, as its dollars do, so a term gains nothing from sharing papers with others. Dots above the dashed line got more papers for their money than cancer research as a whole; dots low on the right are well funded but publish less for it. Both axes are logarithmic.",
+			body.include_centers
+				? "Center grants (P30 and P50) are included. One cancer center grant can list tens of thousands of papers, so they can swamp papers per $1M."
+				: "Center grants (P30 and P50) are left out of dollars and papers alike: one cancer center grant can list tens of thousands of papers, which would swamp papers per $1M. Check Include center grants to count them.",
+			"Papers come years after the money, and projects that have not published yet add nothing, so recent years show fewer papers and dollars than they will. Dollars are NIH's alone, not adjusted for inflation. Years are fiscal years for dollars, October to September, and calendar years for papers.",
+		];
+
+		if (!typedPeriod(options().dollarYears)) {
+			notes.push("Unless years are typed here, they are the recent period of Rising and falling.");
+		}
+
+		if (options().majorOnly) {
+			notes.push("Major topic only: a paper's cancer terms are only its major topics, for dollars and papers alike.");
+		}
+
+		addNotes(elements.dollarsNotes, notes);
+	}
+
+	function renderFundingTable(body, rate, years) {
+		elements.dollarsTableTitle.textContent = "Cancer terms by NIH dollars, " + years;
+
+		var table = document.createElement("table");
+		var head = table.createTHead().insertRow();
+
+		["Term", "NIH Dollars", "Papers", "Papers per $1M", "Against All Cancer", ""].forEach(function (text) {
+			addCell(head, "th", text);
+		});
+
+		var rows = table.createTBody();
+
+		body.terms.forEach(function (term) {
+			var row = rows.insertRow();
+			addCell(row, "td", term.name);
+			addCell(row, "td", util.formatDollars(term.dollars));
+			addCell(row, "td", util.formatNumber(term.papers));
+			addCell(row, "td", d3.format(",.2~f")(perMillion(term)));
+			addCell(row, "td", scatterChart.formatRatio(perMillion(term) / rate));
+
+			var actions = document.createElement("td");
+			actions.className = "actions";
+			nav.termLinks(term).forEach(function (link) { actions.appendChild(link); });
+			row.appendChild(actions);
+		});
+
+		var total = table.createTFoot().insertRow();
+		addCell(total, "td", "All cancer research");
+		addCell(total, "td", util.formatDollars(body.all_cancer.dollars));
+		addCell(total, "td", util.formatNumber(body.all_cancer.papers));
+		addCell(total, "td", d3.format(",.2~f")(rate));
+		addCell(total, "td", "0%");
+		addCell(total, "td", "");
+
+		elements.dollarsTable.appendChild(table);
 	}
 
 	// ---- Cancer map ----
@@ -879,6 +1132,11 @@
 		elements.minPapers.value = /^\d+$/.test(params.get("min") || "") ? params.get("min") : "";
 		elements.majorOnly.checked = params.get("major") === "1";
 
+		var dollarYears = /^(\d{4})-(\d{4})$/.exec(params.get("dyears") || "");
+		elements.dollarsStart.value = dollarYears ? dollarYears[1] : "";
+		elements.dollarsEnd.value = dollarYears ? dollarYears[2] : "";
+		elements.includeCenters.checked = params.get("centers") === "1";
+
 		var map = params.get("map");
 
 		if (/^C04(\.\d+)*$/.test(map || "")) {
@@ -912,6 +1170,14 @@
 
 		if (chosen.majorOnly) {
 			params.set("major", "1");
+		}
+
+		if (typedPeriod(chosen.dollarYears)) {
+			params.set("dyears", chosen.dollarYears[0] + "-" + chosen.dollarYears[1]);
+		}
+
+		if (chosen.includeCenters) {
+			params.set("centers", "1");
 		}
 
 		if (state.mapPath !== MAP_ROOT) {
