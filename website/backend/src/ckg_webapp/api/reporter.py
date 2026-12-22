@@ -10,19 +10,23 @@ from fastapi import (
 
 from ..exceptions import InvalidRequestError, NotFoundError
 from ..models import (
+	CancerTermDollarsResponse,
 	DollarGroupModel,
 	DollarsPerYearResponse,
 	InstituteSeriesModel,
 	NamedTermModel,
 	TermDollarsByResponse,
 	TermDollarsResponse,
+	TermFundingModel,
 	TermYearDollarsModel,
 	YearAwardsModel,
 	YearDollarsModel,
 )
-from ..services import dollars_per_year, term_dollars, term_dollars_by
+from ..services import cancer_term_dollars, dollars_per_year, term_dollars, term_dollars_by, yearly_totals
+from ..services.landscape import default_periods
 from ..services.reporter import (
 	DEFAULT_GROUPS,
+	DEFAULT_MIN_LINKED_PAPERS,
 	DEFAULT_INSTITUTES,
 	MAX_GROUPS,
 	MAX_INSTITUTES,
@@ -329,4 +333,110 @@ def term_dollars_by_endpoint(
 		other_total=result.other_total,
 		other_dollars=[YearDollarsModel(fiscal_year=year, dollars=dollars) for year, dollars in result.other_dollars],
 		other_groups=result.other_groups,
+	)
+
+
+def _funding_model(term):
+	return TermFundingModel(
+		ui=term.ui,
+		name=term.name,
+		tree_numbers=term.tree_numbers,
+		dollars=term.dollars,
+		papers=term.papers,
+		paper_share=term.paper_share,
+	)
+
+
+@router.get(
+	"/cancer-term-dollars",
+	response_model=CancerTermDollarsResponse,
+	summary="List every cancer term's NIH dollars and papers over a span of years",
+	description=(
+		"Returns every cancer term under C04 with its NIH dollars over the fiscal years, traced through "
+		"papers as term-dollars does (narrower terms included), and its papers published in those years "
+		"that a project NIH paid for in them lists, for papers per $1M. Center grants (P30 and P50) are "
+		"left out of both unless include_centers is set, since one center grant can list tens of thousands "
+		"of papers. Neoplasms itself is all_cancer, the rate to compare with. Without start_year and "
+		"end_year, the years are term-growth's default recent period."
+	),
+	operation_id="get_reporter_cancer_term_dollars",
+	response_description="Every cancer term's dollars and papers.",
+	responses={
+		422: {
+			"description": "start_year after end_year, only one of them, or min_papers out of range.",
+			"content": {"application/json": {"example": {"detail": "start_year (2020) is after end_year (2010)"}}},
+		},
+		503: {
+			"description": "The pubmed, mesh, or reporter store is not configured or could not be opened.",
+			"content": {
+				"application/json": {
+					"example": {"detail": "Store 'reporter' is unavailable: No file at data/reporter/build/reporter.duckdb"},
+				},
+			},
+		},
+	},
+)
+def cancer_term_dollars_endpoint(
+	database: Annotated[Database, Depends(get_database)],
+	start_year: Annotated[
+		int | None,
+		Query(ge=1000, le=9999, description="First fiscal year of dollars and first year of papers."),
+	] = None,
+	end_year: Annotated[
+		int | None,
+		Query(ge=1000, le=9999, description="Last fiscal year of dollars and last year of papers."),
+	] = None,
+	include_centers: Annotated[
+		bool,
+		Query(description="Count center grants (P30 and P50) too."),
+	] = False,
+	major_only: Annotated[
+		bool,
+		Query(description="Take only a paper's major topics as its cancer terms."),
+	] = False,
+	min_papers: Annotated[
+		int,
+		Query(ge=1, description="The fewest papers a term needs to be listed."),
+	] = DEFAULT_MIN_LINKED_PAPERS,
+) -> CancerTermDollarsResponse:
+	if (start_year is None) != (end_year is None):
+		raise HTTPException(status_code=422, detail="Give both start_year and end_year, or neither")
+
+	database.require(*TERM_STORES)
+
+	cursor = database.cursor()
+
+	if start_year is None:
+		totals = database.memo(("pubmed.yearly_totals", False), lambda: yearly_totals(database.cursor(), major_only=False))
+
+		if not totals:
+			raise HTTPException(status_code=422, detail="There are no papers to take the default years from")
+
+		start_year, end_year = default_periods(totals[-1].year)[1]
+
+	cancer = database.memo(("cancer_descriptors",), lambda: cancer_descriptors(cursor))
+
+	try:
+		result = cancer_term_dollars(
+			cursor,
+			start_year=start_year,
+			end_year=end_year,
+			include_centers=include_centers,
+			major_only=major_only,
+			min_papers=min_papers,
+			cancer=cancer,
+		)
+	except InvalidRequestError as exc:
+		logger.warning("Invalid request: start_year=%s, end_year=%s, error=%s", start_year, end_year, exc)
+		raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+	return CancerTermDollarsResponse(
+		start_year=result.start_year,
+		end_year=result.end_year,
+		include_centers=result.include_centers,
+		major_only=result.major_only,
+		min_papers=result.min_papers,
+		all_cancer=_funding_model(result.all_cancer),
+		terms=[_funding_model(term) for term in result.terms],
+		excluded=result.excluded,
 	)

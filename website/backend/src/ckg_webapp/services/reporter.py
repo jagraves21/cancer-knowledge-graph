@@ -545,3 +545,207 @@ def term_dollars_by(
 		other_dollars=other_dollars,
 		other_groups=len(by_key) - len(groups),
 	)
+
+
+# Center grants, left out of every term's papers per $1M by default: one
+# cancer center grant can list tens of thousands of papers.
+CENTER_ACTIVITIES = ("P30", "P50")
+
+DEFAULT_MIN_LINKED_PAPERS = 20
+
+
+@dataclass(frozen=True)
+class TermFunding:
+	ui: str
+	name: str
+	tree_numbers: list[str]
+	dollars: int  # traced through papers, over the fiscal years
+	papers: int  # the term's papers in those years that a counted project lists
+	paper_share: float  # the same papers, each counting the part of it on the term, as its dollars do
+
+
+@dataclass(frozen=True)
+class CancerTermDollars:
+	start_year: int
+	end_year: int
+	include_centers: bool
+	major_only: bool
+	min_papers: int
+	all_cancer: TermFunding  # Neoplasms: every cancer term's dollars and papers together
+	terms: list[TermFunding]  # most dollars first
+	excluded: int  # terms with dollars but fewer than min_papers papers
+
+
+def cancer_term_dollars(
+	cursor,
+	*,
+	start_year,
+	end_year,
+	include_centers=False,
+	major_only=False,
+	min_papers=DEFAULT_MIN_LINKED_PAPERS,
+	cancer=None,
+):
+	"""Every cancer term's NIH dollars over fiscal years ``start_year`` to ``end_year``, and its papers.
+
+	A term's dollars are traced through papers as in ``term_dollars``,
+	narrower terms included, but summed over the years. Its papers are
+	those at or below it, published in ``start_year`` to ``end_year``
+	(as calendar years), that a counted project lists; ``paper_share``
+	counts each of them by the part of it on the term, as its dollars do,
+	so papers per dollar compare fairly across terms. Without
+	``include_centers``, center grants (``CENTER_ACTIVITIES``) count for
+	neither, so papers per dollar are not swamped by them. Terms are
+	those under C04, as on the Landscape page's other charts; Neoplasms
+	itself is ``all_cancer``. A term is listed with at least
+	``min_papers`` papers.
+
+	Raises:
+		InvalidRequestError: ``start_year`` is after ``end_year``.
+	"""
+	if start_year > end_year:
+		raise InvalidRequestError(f"start_year ({start_year}) is after end_year ({end_year})")
+
+	if cancer is None:
+		cancer = cancer_descriptors(cursor)
+
+	years = {"start": start_year, "end": end_year}
+
+	try:
+		# Each counted project's dollars per paper over the years, and each paper's sum of them.
+		cursor.execute(
+			"""
+			CREATE OR REPLACE TEMP TABLE paper_dollars AS
+			WITH counted AS (
+				SELECT core_project_num, sum(total_cost) AS dollars
+				FROM reporter.projects
+				WHERE subproject_id IS NULL
+					AND total_cost IS NOT NULL
+					AND fiscal_year BETWEEN $start AND $end
+					AND (activity IS NULL OR NOT list_contains($centers, activity))
+				GROUP BY core_project_num
+			),
+			listed AS (
+				SELECT DISTINCT l.core_project_num, l.pmid
+				FROM reporter.project_publications AS l
+				JOIN pubmed.articles AS p ON p.pmid = l.pmid
+			),
+			project_papers AS (
+				SELECT core_project_num, count(*) AS papers FROM listed GROUP BY core_project_num
+			)
+			SELECT l.pmid, sum(c.dollars / n.papers) AS dollars
+			FROM listed AS l
+			JOIN counted AS c USING (core_project_num)
+			JOIN project_papers AS n USING (core_project_num)
+			GROUP BY l.pmid
+			""",
+			{**years, "centers": [] if include_centers else list(CENTER_ACTIVITIES)},
+		)
+
+		# Each paper's cancer headings, each with its equal part of the paper.
+		cursor.execute(
+			"""
+			CREATE OR REPLACE TEMP TABLE heading_weights AS
+			WITH headings AS (
+				SELECT DISTINCT a.pmid, a.ui
+				FROM pubmed.article_mesh AS a
+				JOIN (SELECT unnest($cancer) AS ui) USING (ui)
+				JOIN paper_dollars USING (pmid)
+				WHERE NOT $major_only OR a.major
+			)
+			SELECT pmid, ui, 1.0 / count(*) OVER (PARTITION BY pmid) AS weight
+			FROM headings
+			""",
+			{"cancer": cancer, "major_only": major_only},
+		)
+
+		rows = cursor.execute(
+			"""
+			WITH terms AS (
+				SELECT DISTINCT ui FROM mesh.tree_numbers
+				WHERE tree_number = $root OR starts_with(tree_number, $root || '.')
+			),
+			pairs AS (
+				SELECT DISTINCT t.ui AS term, n.ui AS narrower
+				FROM mesh.tree_numbers AS t
+				JOIN terms USING (ui)
+				JOIN mesh.tree_numbers AS n
+					ON n.tree_number = t.tree_number OR starts_with(n.tree_number, t.tree_number || '.')
+				UNION
+				SELECT ui, ui FROM terms
+			),
+			term_papers AS (
+				SELECT pairs.term, h.pmid, sum(h.weight) AS weight
+				FROM heading_weights AS h
+				JOIN pairs ON pairs.narrower = h.ui
+				GROUP BY pairs.term, h.pmid
+			)
+			SELECT
+				t.term,
+				d.name,
+				sum(t.weight * p.dollars),
+				count(*) FILTER (WHERE a.year BETWEEN $start AND $end),
+				coalesce(sum(t.weight) FILTER (WHERE a.year BETWEEN $start AND $end), 0)
+			FROM term_papers AS t
+			JOIN paper_dollars AS p USING (pmid)
+			JOIN pubmed.articles AS a USING (pmid)
+			JOIN mesh.descriptors AS d ON d.ui = t.term
+			GROUP BY t.term, d.name
+			""",
+			{**years, "root": CANCER_TREE},
+		).fetchall()
+
+		tree_numbers = dict(
+			cursor.execute(
+				"""
+				SELECT ui, list(tree_number ORDER BY tree_number)
+				FROM mesh.tree_numbers
+				WHERE starts_with(tree_number, $root || '.')
+				GROUP BY ui
+				""",
+				{"root": CANCER_TREE},
+			).fetchall()
+		)
+		root = cursor.execute(
+			"SELECT ui FROM mesh.tree_numbers WHERE tree_number = $root", {"root": CANCER_TREE}
+		).fetchone()
+	finally:
+		cursor.execute("DROP TABLE IF EXISTS heading_weights")
+		cursor.execute("DROP TABLE IF EXISTS paper_dollars")
+
+	root_ui = root[0] if root else None
+	all_cancer = TermFunding(ui=root_ui or "", name="Neoplasms", tree_numbers=[CANCER_TREE], dollars=0, papers=0, paper_share=0.0)
+	terms = []
+	excluded = 0
+
+	for ui, name, dollars, papers, share in rows:
+		funding = TermFunding(
+			ui=ui,
+			name=name,
+			tree_numbers=[CANCER_TREE] if ui == root_ui else tree_numbers.get(ui, []),
+			dollars=round(dollars or 0),
+			papers=papers,
+			paper_share=round(float(share), 4),
+		)
+
+		if ui == root_ui:
+			all_cancer = funding
+		elif funding.dollars <= 0:
+			continue
+		elif papers < min_papers:
+			excluded += 1
+		else:
+			terms.append(funding)
+
+	terms.sort(key=lambda term: (-term.dollars, term.ui))
+
+	return CancerTermDollars(
+		start_year=start_year,
+		end_year=end_year,
+		include_centers=include_centers,
+		major_only=major_only,
+		min_papers=min_papers,
+		all_cancer=all_cancer,
+		terms=terms,
+		excluded=excluded,
+	)
