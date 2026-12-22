@@ -22,7 +22,7 @@ Every package in `sources/` provides the same four things for its data source:
 |---|---|---|
 | [PubMed](sources/pubmed/) | `ckg_pubmed` | Biomedical papers: titles, journals, authors, MeSH indexing, grants. |
 | [MeSH](sources/mesh/) | `ckg_mesh` | NLM's Medical Subject Headings: descriptor names and the subject tree. |
-| [NIH RePORTER](sources/reporter/) | `ckg_reporter` | NIH-funded projects by fiscal year: costs, institutes, and organizations, and the papers each project lists. |
+| [NIH RePORTER](sources/reporter/) | `ckg_reporter` | NIH-funded projects by fiscal year: costs, institutes, and organizations, and the papers, clinical studies, and patents that go with each project. |
 
 ## Project Tree
 
@@ -89,9 +89,10 @@ The guides in [`docs/local-setup/`](docs/local-setup/) build every database on y
 
 1. [Setting Up MeSH](docs/local-setup/mesh.md): the MeSH database and the cancer filter file.
 2. [Setting Up PubMed](docs/local-setup/pubmed.md): the PubMed database and the RDF in Jena and Fuseki, as a quick build or a 10% sample.
-3. [Running the Website](docs/local-setup/website.md): the API and the website, on one server or two.
+3. [Setting Up RePORTER](docs/local-setup/reporter.md): the database of NIH's funded projects, as a quick build or a full build.
+4. [Running the Website](docs/local-setup/website.md): the API and the website, on one server or two.
 
-[Setting Up RePORTER](docs/local-setup/reporter.md) builds NIH's funded projects and the papers that list them. The website does not read it yet, and it needs none of the steps above.
+To see it working first, the overview's [Quick Start](docs/local-setup/README.md#quick-start) has every command for a small version. [The website's README](website/README.md) says what each page shows, and which of the files you build it uses.
 
 ## Development
 

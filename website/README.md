@@ -1,17 +1,79 @@
 # The Website
 
-The website that explores the project's data, in two parts:
+The website that explores the project's data. This page says what each page shows, and which of the files built from the data sources the website uses and which it ignores. To build those files and start the website, follow the guides in [`docs/local-setup/`](../docs/local-setup/).
 
-| Directory | What It Holds |
-|---|---|
-| [`backend/`](backend/) | The `ckg_webapp` package: a FastAPI app that reads the databases built from the sources and serves the API under `/api/v1`. Its README covers the API, the config file, and the code layout. |
-| [`frontend/`](frontend/) | The website itself: plain HTML, CSS, and JavaScript with no build step, which gets all its data from the API. |
+**Contents**
 
-The backend can serve both, from the repository root, once the databases are built ([`docs/local-setup/`](../docs/local-setup/) covers it all):
+1. [Quick Start](#quick-start)
+2. [The Two Parts](#the-two-parts)
+3. [The Pages](#the-pages)
+4. [Files the Website Uses](#files-the-website-uses)
+5. [Files the Website Ignores](#files-the-website-ignores)
+6. [When a Database Is Missing](#when-a-database-is-missing)
+
+## Quick Start
+
+From the repository root, once the databases for the quick builds are made:
 
 ```bash
 cp website/frontend/examples/one-server.js website/frontend/config.js
-uv run website/backend/scripts/serve.py --config website/backend/examples/build2026-quick.toml --frontend website/frontend
+uv run website/backend/scripts/serve.py \
+	--config website/backend/examples/build2026-quick.toml \
+	--frontend website/frontend
 ```
 
-Then open <http://127.0.0.1:8080/>.
+Then open <http://127.0.0.1:8080/>. [Running the Website](../docs/local-setup/website.md) covers the other builds, running it on two servers, and what to do when something goes wrong.
+
+## The Two Parts
+
+| Directory | What It Holds |
+|---|---|
+| [`backend/`](backend/) | The `ckg_webapp` package: a FastAPI app that reads the databases and serves the API under `/api/v1`. Its README covers the API, the config file, and the code layout. |
+| [`frontend/`](frontend/) | The website itself: plain HTML, CSS, and JavaScript with no build step. It gets all its data from the API. |
+
+The website only reads data. It never downloads or builds any, and it opens every database read-only.
+
+## The Pages
+
+| Page | What It Shows | Databases It Uses |
+|---|---|---|
+| Trends (`index.html`) | Papers and NIH dollars per year for the cancer terms you pick. | MeSH, PubMed, and RePORTER |
+| Breakdown (`breakdown.html`) | A term's papers per year, split by its subterms. | MeSH and PubMed |
+| Profile (`profile.html`) | A term's kinds of research, drugs, techniques, and funders, and where its NIH dollars go. | MeSH, PubMed, and RePORTER |
+| Landscape (`landscape.html`) | Every cancer term at once: which are growing, how they rank, and what NIH spends on them. | MeSH, PubMed, and RePORTER |
+| Tree (`tree.html`) | Where each term sits in the MeSH tree. | MeSH and PubMed |
+
+## Files the Website Uses
+
+The website reads three DuckDB files. Its config file says where each one is.
+
+| Database | Made By | Tables It Reads | What They Are For |
+|---|---|---|---|
+| `mesh.duckdb` | [Setting Up MeSH](../docs/local-setup/mesh.md) | `descriptors` and `tree_numbers` | Finding terms by name, and knowing which terms are under which. |
+| `pubmed.duckdb` | [Setting Up PubMed](../docs/local-setup/pubmed.md) | `articles` and `article_mesh` | Counting papers by year, term, kind of research, and funder. |
+| `reporter.duckdb` | [Setting Up RePORTER](../docs/local-setup/reporter.md) | `projects` and `project_publications` | NIH's dollars, who received them, and the papers each project lists. |
+
+## Files the Website Ignores
+
+These files are built too, but no page or API route in the current version reads them. Nothing on the website changes if they are missing.
+
+| File or Table | Made By | What It Is For |
+|---|---|---|
+| `rdf/*.nt.gz`, and the Jena database and Fuseki server made from them | [Setting Up PubMed](../docs/local-setup/pubmed.md) | Querying the cancer papers as a graph, with SPARQL. If you only want the website, skip the Jena and Fuseki steps. |
+| `latest` in `pubmed.duckdb` | [Setting Up PubMed](../docs/local-setup/pubmed.md) | Which input file each paper's newest record came from. |
+| `clinical_studies` in `reporter.duckdb` | [Setting Up RePORTER](../docs/local-setup/reporter.md) | The clinical studies NIH ties to each project. |
+| `patents` in `reporter.duckdb` | [Setting Up RePORTER](../docs/local-setup/reporter.md) | The patents NIH ties to each project. |
+| `database_info` in all three databases | Every Guide | What each database was built from, for people to check. |
+| The Parquet files and `build.json` | Every Guide | Making the DuckDB files. The website does not open them itself. |
+| `neoplasms.txt` | [Setting Up MeSH](../docs/local-setup/mesh.md) | Choosing which papers go into the RDF when PubMed is built. |
+
+When a page starts or stops using one of these, update this section and the tables above in the same pull request.
+
+## When a Database Is Missing
+
+The server still starts, and `/api/v1/status` says which database is down.
+
+| Missing Database | What Happens |
+|---|---|
+| `mesh.duckdb` or `pubmed.duckdb` | No page can show its data. |
+| `reporter.duckdb` | Breakdown and Tree work in full. On Trends, Profile, and Landscape, the parts about NIH projects and dollars show an error, and the rest works. |
