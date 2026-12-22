@@ -11,8 +11,7 @@ fiscal year: costs, institutes, organization, PIs, spending categories),
 project_publications.parquet (PMID and core project number),
 clinical_studies.parquet (ClinicalTrials.gov ID and core project
 number), patents.parquet (patent number and core project number), and
-build.json, which summarises the build. Load it into DuckDB with
-libs/ckg_duckdb/scripts/load.py.
+build.json, which summarises the build.
 
 Examples:
 

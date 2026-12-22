@@ -4,8 +4,7 @@ Every run of ``scripts/build.py`` writes ``logs/build_YYYY-MM-DD_HH-MM-SS.log``
 in the output directory, named by the local time it started, even when
 nothing was left out. The log starts with a short header about the run
 and ends with a tab-separated table of the articles left out because
-they do not match the PubMed DTD. ``ckg_duckdb`` reads only the top-level
-Parquet files and ``build.json``, so the logs never reach DuckDB.
+they do not match the PubMed DTD.
 """
 
 from pathlib import Path
