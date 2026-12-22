@@ -27,6 +27,8 @@ Use `GET /api/v1/reporter/dollars-per-year` for the dollars NIH awarded
 each fiscal year, in all and by institute, and
 `GET /api/v1/reporter/term-dollars?term=D008175` for the dollars that
 go to a cancer term, traced through the papers projects list.
+`GET /api/v1/reporter/cancer-categories` gives the dollars in NIH's own
+cancer spending categories.
 """
 
 OPENAPI_TAGS = [

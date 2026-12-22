@@ -13,7 +13,7 @@
 			<nav id="site-nav" class="site-nav" aria-label="Pages"></nav>
 		</div>
 		<h1>Where cancer research is moving</h1>
-		<p class="lead">Every cancer term at once: which are gaining ground and which are losing it, where they sit in the cancer tree, and how the biggest topics have traded places decade by decade.</p>
+		<p class="lead">Every cancer term at once: which are gaining ground and which are losing it, where they sit in the cancer tree, and how the biggest topics have traded places decade by decade, and what NIH spends in its own cancer categories.</p>
 	</header>
 
 	<main>
@@ -83,6 +83,23 @@
 			<ul id="ranks-notes" class="notes"></ul>
 			<h3 id="ranks-table-title">Ranks</h3>
 			<div id="ranks-table" class="table-wrap"></div>
+		</section>
+
+		<section class="categories-section" aria-labelledby="categories-title">
+			<h2 id="categories-title">NIH's cancer categories</h2>
+			<p class="lead">The dollars NIH itself counts for cancer: each award tagged with one of NIH's own cancer spending categories, counted in full.</p>
+			<div class="options">
+				<label>
+					Years
+					<input id="categories-start" type="number" min="1000" max="9999" step="1" placeholder="auto" aria-label="First fiscal year">
+					to
+					<input id="categories-end" type="number" min="1000" max="9999" step="1" placeholder="auto" aria-label="Last fiscal year">
+				</label>
+			</div>
+			<p id="categories-summary" class="summary"></p>
+			<ul id="categories-notes" class="notes"></ul>
+			<h3 id="categories-table-title">Categories</h3>
+			<div id="categories-table" class="table-wrap"></div>
 		</section>
 	</main>
 

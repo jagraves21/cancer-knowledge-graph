@@ -229,6 +229,19 @@ var api = (function () {
 		return get("/reporter/term-dollars-by", params);
 	}
 
+	// GET /api/v1/reporter/cancer-categories: NIH's dollars in its own cancer categories.
+	function cancerCategories(options) {
+		var params = new URLSearchParams();
+		options = options || {};
+
+		if (options.years) {
+			params.set("start_year", String(options.years[0]));
+			params.set("end_year", String(options.years[1]));
+		}
+
+		return get("/reporter/cancer-categories", params);
+	}
+
 	// GET /api/v1/pubmed/tree/children: what sits directly under a tree number.
 	function treeChildren(parent) {
 		var params = new URLSearchParams();
@@ -251,6 +264,7 @@ var api = (function () {
 		treeLocations: treeLocations,
 		funding: funding,
 		dollarsPerYear: dollarsPerYear,
+		cancerCategories: cancerCategories,
 		termDollars: termDollars,
 		termDollarsBy: termDollarsBy,
 		coTopics: coTopics,

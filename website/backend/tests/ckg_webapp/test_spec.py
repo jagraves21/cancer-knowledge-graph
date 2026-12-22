@@ -33,6 +33,7 @@ def test_documents_every_route():
 		"/api/v1/pubmed/funding",
 		"/api/v1/pubmed/tree/children",
 		"/api/v1/pubmed/tree/locations",
+		"/api/v1/reporter/cancer-categories",
 		"/api/v1/reporter/dollars-per-year",
 		"/api/v1/reporter/term-dollars",
 		"/api/v1/reporter/term-dollars-by",

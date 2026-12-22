@@ -18,8 +18,13 @@
  * papers in each decade, as a bump chart. Clicking a name ranks that
  * subterm's own subterms; the breadcrumb goes back up.
  *
+ * NIH's cancer categories (reporter/cancer-categories): the dollars in
+ * NIH's own cancer spending categories over a span of fiscal years, as a
+ * table, with links to the MeSH term each matches. Without typed years
+ * the span is the recent period of Rising and falling.
+ *
  * The view is kept in the address bar
- * (landscape.html?earlier=2010-2014&recent=2018-2022&measure=papers&min=50&major=1&map=C04.588&ranks=D009371).
+ * (landscape.html?earlier=2010-2014&recent=2018-2022&measure=papers&min=50&major=1&map=C04.588&ranks=D009371&cyears=2015-2019).
  */
 
 (function () {
@@ -82,6 +87,12 @@
 		ranksNotes: document.getElementById("ranks-notes"),
 		ranksTable: document.getElementById("ranks-table"),
 		ranksTableTitle: document.getElementById("ranks-table-title"),
+		categoriesStart: document.getElementById("categories-start"),
+		categoriesEnd: document.getElementById("categories-end"),
+		categoriesSummary: document.getElementById("categories-summary"),
+		categoriesNotes: document.getElementById("categories-notes"),
+		categoriesTable: document.getElementById("categories-table"),
+		categoriesTableTitle: document.getElementById("categories-table-title"),
 	};
 
 	var state = {
@@ -93,10 +104,13 @@
 		ranksTerm: RANKS_TERM, // {ui, name}
 		ranks: null, // the last subterm-counts response
 		provisionalFrom: null,
+		categories: null, // the last cancer-categories response
+		categoriesError: null,
 	};
 
 	var growthLoad = 0;
 	var ranksLoad = 0;
+	var categoriesLoad = 0;
 
 	// ---- Start up ----
 
@@ -113,6 +127,10 @@
 			input.addEventListener("change", refreshGrowth);
 		});
 
+		[elements.categoriesStart, elements.categoriesEnd].forEach(function (input) {
+			input.addEventListener("change", refreshCategories);
+		});
+
 		elements.measure.addEventListener("change", function () {
 			writeAddress();
 			renderGrowth();
@@ -124,7 +142,7 @@
 		});
 
 		checkStores();
-		refreshGrowth();
+		refreshGrowth(); // Loads the categories once the recent period is known.
 		refreshRanks();
 	}
 
@@ -141,6 +159,7 @@
 			majorOnly: elements.majorOnly.checked,
 			earlier: [util.parseYear(elements.earlierStart.value), util.parseYear(elements.earlierEnd.value)],
 			recent: [util.parseYear(elements.recentStart.value), util.parseYear(elements.recentEnd.value)],
+			categoryYears: [util.parseYear(elements.categoriesStart.value), util.parseYear(elements.categoriesEnd.value)],
 			measure: MEASURES[elements.measure.value] ? elements.measure.value : "share",
 			minPapers: parseInt(elements.minPapers.value, 10) > 0 ? parseInt(elements.minPapers.value, 10) : null,
 		};
@@ -178,6 +197,7 @@
 				state.growth = null;
 				state.growthError = "Could not compare the terms: " + error.message;
 				renderGrowth();
+				refreshCategories();
 			}
 
 			return;
@@ -192,6 +212,7 @@
 		state.provisionalFrom = body.provisional_from;
 		renderGrowth();
 		renderRanks(); // The provisional years are known now.
+		refreshCategories(); // So is the recent period.
 	}
 
 	function renderGrowth() {
@@ -844,6 +865,124 @@
 		elements.ranksTable.appendChild(table);
 	}
 
+	// ---- NIH's cancer categories ----
+
+	// Typed years, else the recent period of Rising and falling, else the server's default.
+	function categoryYears() {
+		var typed = typedPeriod(options().categoryYears);
+
+		if (typed) {
+			return typed;
+		}
+
+		var recent = state.growth && state.growth.recent;
+		return recent ? [recent.start_year, recent.end_year] : null;
+	}
+
+	async function refreshCategories() {
+		writeAddress();
+
+		var number = ++categoriesLoad;
+
+		elements.categoriesSummary.textContent = "Loading…";
+		elements.categoriesSummary.classList.remove("error");
+
+		try {
+			var body = await api.cancerCategories({years: categoryYears()});
+		} catch (error) {
+			if (number === categoriesLoad) {
+				state.categories = null;
+				state.categoriesError = "Could not sum NIH's cancer categories: " + error.message;
+				renderCategories();
+			}
+
+			return;
+		}
+
+		if (number !== categoriesLoad) {
+			return;
+		}
+
+		state.categories = body;
+		state.categoriesError = null;
+		renderCategories();
+	}
+
+	function fiscalLabel(body) {
+		return body.start_year === body.end_year ? "FY" + body.start_year : "FY" + body.start_year + "–FY" + body.end_year;
+	}
+
+	function renderCategories() {
+		var body = state.categories;
+
+		elements.categoriesNotes.innerHTML = "";
+		elements.categoriesTable.innerHTML = "";
+		elements.categoriesSummary.classList.toggle("error", Boolean(state.categoriesError));
+
+		if (!body) {
+			elements.categoriesSummary.textContent = state.categoriesError || "";
+			return;
+		}
+
+		if (body.start_year !== null) {
+			elements.categoriesStart.placeholder = String(body.start_year);
+			elements.categoriesEnd.placeholder = String(body.end_year);
+		}
+
+		var span = body.start_year === null ? "" : fiscalLabel(body);
+		var cancer = body.categories.filter(function (item) { return item.name === "Cancer"; })[0];
+
+		if (!body.categories.length) {
+			elements.categoriesSummary.textContent = "NIH's cancer categories have no dollars" + (span ? " in " + span : "") + ".";
+			return;
+		}
+
+		elements.categoriesSummary.textContent = cancer
+			? "NIH counted " + util.formatDollars(cancer.dollars) + " as cancer research in " + span + ", over " +
+				util.formatNumber(cancer.awards) + " projects. The other " + (body.categories.length - 1) + " cancer categories below overlap with it and with each other."
+			: "NIH's cancer categories in " + span + ".";
+
+		addNotes(elements.categoriesNotes, [
+			"These are NIH's own numbers, not traced through papers. NIH's RCDC system tags each award with its spending categories from the award's text, from FY2008 on, and an award counts in full in every category it has.",
+			"So the categories overlap: a lung cancer award is in Cancer and Lung Cancer alike, and an award on several cancers is in each. They add up to more than Cancer.",
+			"Some categories began later than others, and NIH renames them now and then: Colo-Rectal Cancer became Colorectal Cancer in FY2024, and both count here. Since gives the first fiscal year a category has awards.",
+			"Dollars are what each award got in each fiscal year, October to September, not adjusted for inflation. The parts of center grants are not counted on their own, since their parent's dollars include them.",
+		]);
+
+		elements.categoriesTableTitle.textContent = "NIH's cancer categories, " + span;
+
+		var table = document.createElement("table");
+		var head = table.createTHead().insertRow();
+
+		["Category", "NIH Dollars", "Projects", "Share of Cancer", "Since", ""].forEach(function (text) {
+			addCell(head, "th", text);
+		});
+
+		var rows = table.createTBody();
+
+		body.categories.forEach(function (item) {
+			var row = rows.insertRow();
+			var name = item.names.length > 1 ? item.name + " (also " + item.names.slice(1).join(", ") + ")" : item.name;
+
+			addCell(row, "td", name);
+			addCell(row, "td", util.formatDollars(item.dollars));
+			addCell(row, "td", util.formatNumber(item.awards));
+			addCell(row, "td", cancer ? util.formatPercent(100 * item.dollars / cancer.dollars) : "–");
+			addCell(row, "td", item.first_year === null ? "–" : "FY" + item.first_year);
+
+			var actions = document.createElement("td");
+			actions.className = "actions";
+
+			if (item.ui) {
+				nav.termLinks({ui: item.ui, name: item.name}).forEach(function (link) { actions.appendChild(link); });
+			}
+
+			row.appendChild(actions);
+		});
+
+		elements.categoriesTable.appendChild(table);
+	}
+
 	// ---- Shared bits ----
 
 	function addNotes(list, notes) {
@@ -890,13 +1029,17 @@
 		if (/^D\d+$/.test(ranks || "")) {
 			state.ranksTerm = {ui: ranks, name: ranks}; // The name arrives with the first answer.
 		}
+
+		var cyears = /^(\d{4})-(\d{4})$/.exec(params.get("cyears") || "");
+		elements.categoriesStart.value = cyears ? cyears[1] : "";
+		elements.categoriesEnd.value = cyears ? cyears[2] : "";
 	}
 
 	function writeAddress() {
 		var params = new URLSearchParams();
 		var chosen = options();
 
-		[["earlier", chosen.earlier], ["recent", chosen.recent]].forEach(function (period) {
+		[["earlier", chosen.earlier], ["recent", chosen.recent], ["cyears", chosen.categoryYears]].forEach(function (period) {
 			if (typedPeriod(period[1])) {
 				params.set(period[0], period[1][0] + "-" + period[1][1]);
 			}
