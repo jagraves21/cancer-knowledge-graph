@@ -17,8 +17,13 @@ flowchart LR
 [`docs/local-setup/`](../../docs/local-setup/) covers building the databases and running the website, on one server or on two. In short, from the repository root:
 
 ```bash
-cp website/frontend/examples/one-server.js website/frontend/config.js
-uv run website/backend/scripts/serve.py --config website/backend/examples/build2026-quick.toml --frontend website/frontend
+cp website/backend/examples/2026-pubmed-quick-reporter-quick.toml \
+	website/backend/webapp.toml
+cp website/frontend/examples/one-server.js \
+	website/frontend/config.js
+uv run website/backend/scripts/serve.py \
+	--config website/backend/webapp.toml \
+	--frontend website/frontend
 ```
 
 Then open <http://127.0.0.1:8080/>. The interactive API documentation is at `/docs`, and the machine-readable schema at `/openapi.json`.
@@ -33,7 +38,7 @@ Then open <http://127.0.0.1:8080/>. The interactive API documentation is at `/do
 
 ## Config
 
-A config file has one `[stores.<name>]` table per data store. `examples/` has one for each build in [`docs/local-setup/`](../../docs/local-setup/), ready to use as they are: `build2026-quick.toml` and `build2026-10.toml`. For other paths, copy one to `webapp.toml` (git-ignored) and edit it there.
+A config file has one `[stores.<name>]` table per data store. [`examples/`](examples/) has a complete file for each pair of PubMed and RePORTER builds in [`docs/local-setup/`](../../docs/local-setup/), named for the MeSH and PubMed year and the two builds, such as `2026-pubmed-quick-reporter-full.toml`. Copy one to `webapp.toml` (git-ignored). It needs editing only for paths the guides don't use.
 
 ```toml
 [stores.pubmed]
@@ -748,7 +753,7 @@ A test fails when the committed file no longer matches the code.
 | --- | --- |
 | `scripts/serve.py` | Command line options; loads the config and calls `main.run`. |
 | `scripts/export_openapi.py` | Writes `openapi.yaml` from the code. |
-| `examples/` | Config files for the builds in `docs/local-setup/`, ready to pass to `--config`. |
+| `examples/` | Config files for the builds in `docs/local-setup/`, ready to copy to `webapp.toml`. |
 | `openapi.yaml` | The API's OpenAPI document, generated; do not edit by hand. |
 | `src/ckg_webapp/main.py` | `create_app` (routers under `/api/v1`, the website at `/`, CORS, the `503` handler) and `run`. |
 | `src/ckg_webapp/config.py` | `load_settings`: the config file into `Settings`. |

@@ -132,13 +132,9 @@ print(db.sql('SELECT ui, name FROM tree_numbers JOIN descriptors USING (ui) WHER
 
 ### Use Another MeSH Year
 
-When NLM publishes the 2027 PubMed baseline (`pubmed27n…`), move MeSH and PubMed to 2027 together:
+These guides, and the website's config files, cover 2026. MeSH and PubMed have to be the same year. `fetch.py --year` downloads other years, but using one means changing the paths in the guides and in the website's config yourself.
 
-1. Replace `2026` in every command and path in this guide, and in the MeSH paths in [Setting Up PubMed](pubmed.md).
-2. Copy one of the configs in [`website/backend/examples/`](../../website/backend/examples/) to `website/backend/webapp.toml` and change the MeSH path there.
-3. Start the website with that config (see [Configuring the API](website.md#configuring-the-api)).
-
-Old years keep working. When a new MeSH year comes out, NLM moves the old year's files to a folder named for that year, and `fetch.py` looks there too.
+The 2026 files keep working after 2027 arrives. When a new MeSH year comes out, NLM moves the old year's files to a folder named for that year, and `fetch.py` looks there too.
 
 ### Make a List for Another Part of the Tree
 

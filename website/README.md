@@ -16,9 +16,12 @@ The website that explores the project's data. This page says what each page show
 From the repository root, once the databases for the quick builds are made:
 
 ```bash
-cp website/frontend/examples/one-server.js website/frontend/config.js
+cp website/backend/examples/2026-pubmed-quick-reporter-quick.toml \
+	website/backend/webapp.toml
+cp website/frontend/examples/one-server.js \
+	website/frontend/config.js
 uv run website/backend/scripts/serve.py \
-	--config website/backend/examples/build2026-quick.toml \
+	--config website/backend/webapp.toml \
 	--frontend website/frontend
 ```
 
@@ -45,7 +48,7 @@ The website only reads data. It never downloads or builds any, and it opens ever
 
 ## Files the Website Uses
 
-The website reads three DuckDB files. Its config file says where each one is.
+The website reads three DuckDB files. Its config file, `website/backend/webapp.toml`, says where each one is. [`backend/examples/`](backend/examples/) has one to copy for every pair of builds in the guides.
 
 | Database | Made By | Tables It Reads | What They Are For |
 |---|---|---|---|

@@ -5,7 +5,7 @@ The website has two parts, both in [`website/`](../../website/):
 - **The API** ([`website/backend/`](../../website/backend/)) is a [FastAPI](https://fastapi.tiangolo.com/) app run by [Uvicorn](https://www.uvicorn.org/). It reads the databases the other guides build and answers under `/api/v1`, for example `/api/v1/pubmed/publications-per-year?term=D008175` for papers per year about Lung Neoplasms.
 - **The frontend** ([`website/frontend/`](../../website/frontend/)) is plain HTML, CSS, and JavaScript with no build step. The browser loads it and gets all its data from the API.
 
-Each part has a config file. The API's says where the databases are, and the frontend's says where the API is. This guide sets both and starts the website.
+Each part has a config file. The API's says where the databases are, and the frontend's says where the API is. You copy a ready-made file for each, and then start the website.
 
 See [`website/README.md`](../../website/README.md) for what each page shows, and which of the files you built the website uses.
 
@@ -34,16 +34,25 @@ See [`website/README.md`](../../website/README.md) for what each page shows, and
 
 ### Configuring the API
 
-The API's config file says where each database is. [`website/backend/examples/`](../../website/backend/examples/) has two, so there is nothing to edit if you used the paths in the guides:
+The API's config file says where each database is. [`website/backend/examples/`](../../website/backend/examples/) has one for each pair of builds in the guides, so you copy one and never edit it:
 
-| Config | PubMed | MeSH | RePORTER |
+| File | PubMed | RePORTER | Good For |
 |---|---|---|---|
-| `build2026-quick.toml` | `data/pubmed/build2026-quick/pubmed.duckdb` | `data/mesh/build2026/mesh.duckdb` | `data/reporter/build-quick/reporter.duckdb` |
-| `build2026-10.toml` | `data/pubmed/build2026-10/pubmed.duckdb` | `data/mesh/build2026/mesh.duckdb` | `data/reporter/build/reporter.duckdb` |
+| `2026-pubmed-quick-reporter-quick.toml` | Quick Build | Quick Build | Trying everything out in minutes. |
+| `2026-pubmed-quick-reporter-full.toml` | Quick Build | Full Build | NIH dollars for every year, without the hours the PubMed sample takes. |
+| `2026-pubmed-10-reporter-quick.toml` | 10% Sample | Quick Build | Fuller paper counts, with one year of NIH dollars. |
+| `2026-pubmed-10-reporter-full.toml` | 10% Sample | Full Build | Charts close to what the full data would show. |
 
-The commands below use `build2026-quick.toml`, for the two quick builds. If you made the 10% PubMed sample and the full RePORTER build, use `build2026-10.toml` instead.
+All four use the 2026 MeSH database. Copy the one for your builds to `website/backend/webapp.toml`, such as this one for the two quick builds, which the examples below use:
 
-For any other mix, or if you put your files somewhere else, copy one to `website/backend/webapp.toml`, edit the paths there, and pass `--config website/backend/webapp.toml`. Paths are relative to the directory the server starts in, which is the repository root here. `webapp.toml` is ignored by git, so your paths stay on your machine.
+```bash
+cp website/backend/examples/2026-pubmed-quick-reporter-quick.toml \
+	website/backend/webapp.toml
+```
+
+The start commands are the same whichever file you copy. To change builds, copy another file and start the server again.
+
+You only need to edit `webapp.toml` for something outside these guides, such as your own folder names. Paths in it are relative to the directory the server starts in, which is the repository root here. `webapp.toml` is ignored by git.
 
 ### Configuring the Frontend
 
@@ -58,17 +67,20 @@ The frontend reads `website/frontend/config.js`, which sets one value, `apiBase`
 
 ## Example 1: One Server
 
-### 1. Set the Frontend's Config
+### 1. Copy the Config Files
 
 ```bash
-cp website/frontend/examples/one-server.js website/frontend/config.js
+cp website/backend/examples/2026-pubmed-quick-reporter-quick.toml \
+	website/backend/webapp.toml
+cp website/frontend/examples/one-server.js \
+	website/frontend/config.js
 ```
 
 ### 2. Start the Website
 
 ```bash
 uv run website/backend/scripts/serve.py \
-	--config website/backend/examples/build2026-quick.toml \
+	--config website/backend/webapp.toml \
 	--frontend website/frontend
 ```
 
@@ -95,9 +107,12 @@ Then open <http://127.0.0.1:8080/>, type `lung` in the search box, and pick **Lu
 Every step above, in order. The server runs in the foreground, so it comes last:
 
 ```bash
-cp website/frontend/examples/one-server.js website/frontend/config.js
+cp website/backend/examples/2026-pubmed-quick-reporter-quick.toml \
+	website/backend/webapp.toml
+cp website/frontend/examples/one-server.js \
+	website/frontend/config.js
 uv run website/backend/scripts/serve.py \
-	--config website/backend/examples/build2026-quick.toml \
+	--config website/backend/webapp.toml \
 	--frontend website/frontend
 ```
 
@@ -114,10 +129,13 @@ Here the API runs on port 8080 and the frontend on port 8000. The browser loads 
 - **The frontend** needs the API's full address, which is what `two-servers.js` gives it.
 - **The API** has to allow calls from a page on another address. Browsers block them otherwise (this is [CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS)). `--cors-origins` lists the addresses that may call it, which is the frontend's address with no trailing slash.
 
-### 1. Set the Frontend's Config
+### 1. Copy the Config Files
 
 ```bash
-cp website/frontend/examples/two-servers.js website/frontend/config.js
+cp website/backend/examples/2026-pubmed-quick-reporter-quick.toml \
+	website/backend/webapp.toml
+cp website/frontend/examples/two-servers.js \
+	website/frontend/config.js
 ```
 
 ### 2. Start the API
@@ -126,7 +144,7 @@ In one terminal, without `--frontend`:
 
 ```bash
 uv run website/backend/scripts/serve.py \
-	--config website/backend/examples/build2026-quick.toml \
+	--config website/backend/webapp.toml \
 	--port 8080 --cors-origins http://127.0.0.1:8000
 ```
 
@@ -139,7 +157,7 @@ uv run python -m http.server 8000 --bind 127.0.0.1 \
 	--directory website/frontend
 ```
 
-Press Ctrl+C in each terminal to stop the servers. To go back to Example 1, copy `one-server.js` to `config.js` again.
+Press Ctrl+C in each terminal to stop the servers. To go back to Example 1, copy `one-server.js` to `config.js` again. `webapp.toml` stays the same.
 
 ### 4. Check the Result
 
@@ -150,9 +168,12 @@ Run the check from Example 1, but open the page at <http://127.0.0.1:8000/>. The
 Every step above, in order. In the first terminal:
 
 ```bash
-cp website/frontend/examples/two-servers.js website/frontend/config.js
+cp website/backend/examples/2026-pubmed-quick-reporter-quick.toml \
+	website/backend/webapp.toml
+cp website/frontend/examples/two-servers.js \
+	website/frontend/config.js
 uv run website/backend/scripts/serve.py \
-	--config website/backend/examples/build2026-quick.toml \
+	--config website/backend/webapp.toml \
 	--port 8080 --cors-origins http://127.0.0.1:8000
 ```
 
@@ -187,7 +208,8 @@ In PowerShell, put each `uv run` command on one line: where a line ends with `\`
 
 | Problem | Cause and Fix |
 |---|---|
-| The page says the server is missing data, or that a store is unavailable. | The API could not open a database. Its terminal says why when it starts, usually `no file at ...`. Check that you made the build named in `--config`, up to its DuckDB step, and that you started the server from the repository root. |
+| The page says the server is missing data, or that a store is unavailable. | The API could not open a database. Its terminal says why when it starts, usually `no file at ...`. Check that you made the builds named in the file you copied to `webapp.toml`, up to their DuckDB steps, and that you started the server from the repository root. |
+| `serve.py` says it cannot read `webapp.toml`. | You have not copied a config file yet. See [Configuring the API](#configuring-the-api). |
 | The page loads but shows no data, and the browser console mentions CORS (Example 2). | The page's address must match `--cors-origins` exactly. `http://localhost:8000` and `http://127.0.0.1:8000` are different addresses to a browser, so open the one you listed, or list both: `--cors-origins http://127.0.0.1:8000 http://localhost:8000`. |
 | The page shows a network error (Example 2). | The API is not running, or `apiBase` in `config.js` has the wrong port. Opening `apiBase` plus `/status` in the browser should show the status JSON. |
 | The page still calls the old address after changing `config.js`. | The browser cached the old file. Reload with Shift held down. |

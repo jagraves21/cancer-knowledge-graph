@@ -67,7 +67,7 @@ flowchart LR
 - **The website** gets all its data from the backend API. It knows nothing about the data sources or how the data is stored.
 - **The backend API** reads databases and files. It knows how to query them, but nothing about the packages in `sources/`: it never imports them, and it never downloads or builds data.
 - **The source packages** prepare the data. Their scripts write it out as files, such as Parquet and RDF, which are then loaded into databases the API can reach.
-- **The config** (a TOML file, such as `website/backend/examples/build2026-quick.toml`) tells the API where each database or file lives. Pointing the API at new data is a config change, not a code change.
+- **The config** (a TOML file, `website/backend/webapp.toml`, copied from `website/backend/examples/`) tells the API where each database or file lives. Pointing the API at new data is a config change, not a code change.
 
 ## Running the Website
 
