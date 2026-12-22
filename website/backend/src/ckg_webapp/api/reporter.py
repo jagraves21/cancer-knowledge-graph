@@ -1,5 +1,5 @@
 import logging
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import (
 	APIRouter,
@@ -10,16 +10,26 @@ from fastapi import (
 
 from ..exceptions import InvalidRequestError, NotFoundError
 from ..models import (
+	DollarGroupModel,
 	DollarsPerYearResponse,
 	InstituteSeriesModel,
 	NamedTermModel,
+	TermDollarsByResponse,
 	TermDollarsResponse,
 	TermYearDollarsModel,
 	YearAwardsModel,
 	YearDollarsModel,
 )
-from ..services import dollars_per_year, term_dollars
-from ..services.reporter import DEFAULT_INSTITUTES, MAX_INSTITUTES, STORES, TERM_STORES, cancer_descriptors
+from ..services import dollars_per_year, term_dollars, term_dollars_by
+from ..services.reporter import (
+	DEFAULT_GROUPS,
+	DEFAULT_INSTITUTES,
+	MAX_GROUPS,
+	MAX_INSTITUTES,
+	STORES,
+	TERM_STORES,
+	cancer_descriptors,
+)
 from ..stores import Database
 from .dependencies import get_database
 
@@ -201,4 +211,122 @@ def term_dollars_endpoint(
 			TermYearDollarsModel(fiscal_year=year, dollars=dollars, projects=projects)
 			for year, dollars, projects in result.dollars
 		],
+	)
+
+
+@router.get(
+	"/term-dollars-by",
+	response_model=TermDollarsByResponse,
+	summary="Split a cancer term's NIH dollars by institute, kind of grant, activity code, or award type",
+	description=(
+		"Returns a cancer term's dollars per fiscal year, traced through papers as term-dollars does, "
+		"split into groups. institute splits each award by the shares its institutes paid; kind groups "
+		"activity codes into research projects (R and DP codes), centers and program projects (P), "
+		"cooperative agreements (U), small business (R41 to R44, U43, U44, SB1), training and careers "
+		"(T, F, K, and D), intramural research (Z), contracts (N and Y), and other; activity gives the "
+		"codes themselves, such as R01 or P30; award splits new awards, renewals, continuing years, and "
+		"supplements and other changes. The groups and other_dollars add up to the term's dollars."
+	),
+	operation_id="get_reporter_term_dollars_by",
+	response_description="The term's dollars per fiscal year, by group.",
+	responses={
+		404: {
+			"description": "The term is not a MeSH descriptor.",
+			"content": {"application/json": {"example": {"detail": "Not a MeSH descriptor: D999999"}}},
+		},
+		422: {
+			"description": "A malformed UI, an unknown split, a limit out of range, or start_year after end_year.",
+			"content": {"application/json": {"example": {"detail": "start_year (2020) is after end_year (2010)"}}},
+		},
+		503: {
+			"description": "The pubmed, mesh, or reporter store is not configured or could not be opened.",
+			"content": {
+				"application/json": {
+					"example": {"detail": "Store 'reporter' is unavailable: No file at data/reporter/build/reporter.duckdb"},
+				},
+			},
+		},
+	},
+)
+def term_dollars_by_endpoint(
+	database: Annotated[Database, Depends(get_database)],
+	term: Annotated[
+		str,
+		Query(
+			description="MeSH descriptor UI of the term.",
+			examples=["D008175"],
+		),
+	],
+	by: Annotated[
+		Literal["institute", "kind", "activity", "award"],
+		Query(description="How to split the dollars."),
+	],
+	include_narrower: Annotated[
+		bool,
+		Query(description="Also count the term's narrower terms."),
+	] = True,
+	major_only: Annotated[
+		bool,
+		Query(description="Take only a paper's major topics as its cancer terms."),
+	] = False,
+	start_year: Annotated[
+		int | None,
+		Query(ge=1000, le=9999, description="First fiscal year to sum."),
+	] = None,
+	end_year: Annotated[
+		int | None,
+		Query(ge=1000, le=9999, description="Last fiscal year to sum."),
+	] = None,
+	limit: Annotated[
+		int,
+		Query(ge=1, le=MAX_GROUPS, description="Most institutes or activity codes to return; kinds and award types are always all returned."),
+	] = DEFAULT_GROUPS,
+) -> TermDollarsByResponse:
+	if not term.startswith("D") or not term[1:].isdigit():
+		raise HTTPException(status_code=422, detail=f"Not a MeSH descriptor UI: {term!r}")
+
+	database.require(*TERM_STORES)
+
+	cursor = database.cursor()
+	cancer = database.memo(("cancer_descriptors",), lambda: cancer_descriptors(cursor))
+
+	try:
+		result = term_dollars_by(
+			cursor,
+			term,
+			by,
+			include_narrower=include_narrower,
+			major_only=major_only,
+			start_year=start_year,
+			end_year=end_year,
+			limit=limit,
+			cancer=cancer,
+		)
+	except NotFoundError as exc:
+		logger.warning("Unknown term: term=%s, error=%s", term, exc)
+		raise HTTPException(status_code=404, detail=str(exc)) from exc
+	except InvalidRequestError as exc:
+		logger.warning("Invalid request: term=%s, by=%s, start_year=%s, end_year=%s, error=%s", term, by, start_year, end_year, exc)
+		raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+	return TermDollarsByResponse(
+		term=NamedTermModel(ui=result.ui, name=result.name),
+		by=result.by,
+		start_year=result.start_year,
+		end_year=result.end_year,
+		include_narrower=result.include_narrower,
+		major_only=result.major_only,
+		total=result.total,
+		groups=[
+			DollarGroupModel(
+				key=group.key,
+				name=group.name,
+				total=group.total,
+				dollars=[YearDollarsModel(fiscal_year=year, dollars=dollars) for year, dollars in group.dollars],
+			)
+			for group in result.groups
+		],
+		other_total=result.other_total,
+		other_dollars=[YearDollarsModel(fiscal_year=year, dollars=dollars) for year, dollars in result.other_dollars],
+		other_groups=result.other_groups,
 	)

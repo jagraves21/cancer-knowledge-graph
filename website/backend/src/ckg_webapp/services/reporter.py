@@ -19,6 +19,7 @@ overlap in the tree add up, and Neoplasms gets the dollars of every paper
 whose cancer terms all sit under C04.
 """
 
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 from ..exceptions import InvalidRequestError, NotFoundError
@@ -187,61 +188,46 @@ def cancer_descriptors(cursor):
 	return [ui for (ui,) in rows]
 
 
-def term_dollars(cursor, ui, *, include_narrower=True, major_only=False, start_year=None, end_year=None, cancer=None):
-	"""NIH's dollars for a cancer term per fiscal year, traced through the papers projects list.
+@contextmanager
+def _term_projects(cursor, ui, *, include_narrower, major_only, cancer):
+	"""Make the temp tables ``term_weights`` (pmid, weight) and ``term_projects`` (core_project_num, fraction).
 
-	Dollars are rounded to whole dollars per year after sharing. Every
-	fiscal year from ``start_year`` to ``end_year`` gets an entry, zeros
-	included; without them the range is the first to the last year the
-	term has dollars. With ``major_only``, a paper's cancer terms are only
-	its major topics, for the term and for the split alike. A term outside
-	the cancer tree gets no dollars. ``cancer`` is ``cancer_descriptors``,
-	worked out here when not given.
-
-	Raises:
-		InvalidRequestError: ``start_year`` is after ``end_year``.
-		NotFoundError: ``ui`` is not a MeSH descriptor.
+	A paper's weight is the part of its cancer terms that falls on the
+	term; a project's fraction is the part of its dollars that goes to the
+	term: its papers' weights over all its papers in the PubMed store.
+	The tables are dropped on the way out.
 	"""
-	if start_year is not None and end_year is not None and start_year > end_year:
-		raise InvalidRequestError(f"start_year ({start_year}) is after end_year ({end_year})")
-
-	row = cursor.execute("SELECT name FROM mesh.descriptors WHERE ui = $ui", {"ui": ui}).fetchone()
-
-	if row is None:
-		raise NotFoundError(f"Not a MeSH descriptor: {ui}")
-
 	if cancer is None:
 		cancer = cancer_descriptors(cursor)
 
-	# Each paper's weight: the part of its cancer terms that falls on the term.
-	cursor.execute(
-		f"""
-		CREATE OR REPLACE TEMP TABLE term_weights AS
-		WITH expanded AS ({narrower_terms_sql(include_narrower)}),
-		cancer_descriptors AS (SELECT unnest($cancer) AS ui),
-		term_headings AS (
-			SELECT DISTINCT e.narrower AS ui
-			FROM expanded AS e
-			JOIN cancer_descriptors AS c ON c.ui = e.narrower
-		),
-		hits AS (
-			SELECT a.pmid, count(DISTINCT a.ui) AS hits
-			FROM pubmed.article_mesh AS a
-			JOIN term_headings USING (ui)
-			WHERE NOT $major_only OR a.major
-			GROUP BY a.pmid
-		)
-		SELECT h.pmid, h.hits / count(DISTINCT a.ui) AS weight
-		FROM hits AS h
-		JOIN pubmed.article_mesh AS a ON a.pmid = h.pmid
-		JOIN cancer_descriptors AS c ON c.ui = a.ui
-		WHERE NOT $major_only OR a.major
-		GROUP BY h.pmid, h.hits
-		""",
-		{"uis": [ui], "cancer": cancer, "major_only": major_only},
-	)
-
 	try:
+		cursor.execute(
+			f"""
+			CREATE OR REPLACE TEMP TABLE term_weights AS
+			WITH expanded AS ({narrower_terms_sql(include_narrower)}),
+			cancer_descriptors AS (SELECT unnest($cancer) AS ui),
+			term_headings AS (
+				SELECT DISTINCT e.narrower AS ui
+				FROM expanded AS e
+				JOIN cancer_descriptors AS c ON c.ui = e.narrower
+			),
+			hits AS (
+				SELECT a.pmid, count(DISTINCT a.ui) AS hits
+				FROM pubmed.article_mesh AS a
+				JOIN term_headings USING (ui)
+				WHERE NOT $major_only OR a.major
+				GROUP BY a.pmid
+			)
+			SELECT h.pmid, h.hits / count(DISTINCT a.ui) AS weight
+			FROM hits AS h
+			JOIN pubmed.article_mesh AS a ON a.pmid = h.pmid
+			JOIN cancer_descriptors AS c ON c.ui = a.ui
+			WHERE NOT $major_only OR a.major
+			GROUP BY h.pmid, h.hits
+			""",
+			{"uis": [ui], "cancer": cancer, "major_only": major_only},
+		)
+
 		# Each project's fraction of its dollars that goes to the term: its
 		# papers' weights over all its papers in the PubMed store.
 		cursor.execute(
@@ -266,6 +252,36 @@ def term_dollars(cursor, ui, *, include_narrower=True, major_only=False, start_y
 			"""
 		)
 
+		yield
+	finally:
+		cursor.execute("DROP TABLE IF EXISTS term_projects")
+		cursor.execute("DROP TABLE IF EXISTS term_weights")
+
+
+def term_dollars(cursor, ui, *, include_narrower=True, major_only=False, start_year=None, end_year=None, cancer=None):
+	"""NIH's dollars for a cancer term per fiscal year, traced through the papers projects list.
+
+	Dollars are rounded to whole dollars per year after sharing. Every
+	fiscal year from ``start_year`` to ``end_year`` gets an entry, zeros
+	included; without them the range is the first to the last year the
+	term has dollars. With ``major_only``, a paper's cancer terms are only
+	its major topics, for the term and for the split alike. A term outside
+	the cancer tree gets no dollars. ``cancer`` is ``cancer_descriptors``,
+	worked out here when not given.
+
+	Raises:
+		InvalidRequestError: ``start_year`` is after ``end_year``.
+		NotFoundError: ``ui`` is not a MeSH descriptor.
+	"""
+	if start_year is not None and end_year is not None and start_year > end_year:
+		raise InvalidRequestError(f"start_year ({start_year}) is after end_year ({end_year})")
+
+	row = cursor.execute("SELECT name FROM mesh.descriptors WHERE ui = $ui", {"ui": ui}).fetchone()
+
+	if row is None:
+		raise NotFoundError(f"Not a MeSH descriptor: {ui}")
+
+	with _term_projects(cursor, ui, include_narrower=include_narrower, major_only=major_only, cancer=cancer):
 		papers = cursor.execute(
 			"""
 			SELECT count(DISTINCT w.pmid)
@@ -301,9 +317,6 @@ def term_dollars(cursor, ui, *, include_narrower=True, major_only=False, start_y
 			""",
 			{"start": start_year, "end": end_year},
 		).fetchone()[0]
-	finally:
-		cursor.execute("DROP TABLE IF EXISTS term_projects")
-		cursor.execute("DROP TABLE IF EXISTS term_weights")
 
 	years = {year: (round(amount), count) for year, amount, count in rows}
 
@@ -324,4 +337,211 @@ def term_dollars(cursor, ui, *, include_narrower=True, major_only=False, start_y
 		papers=papers,
 		projects=projects,
 		dollars=dollars,
+	)
+
+
+# Ways to split a term's dollars (term_dollars_by).
+SPLITS = ("institute", "kind", "activity", "award")
+
+# Kinds of grant, from the activity code's first letters, in the order shown.
+GRANT_KINDS = (
+	("research", "Research projects"),
+	("centers", "Centers and program projects"),
+	("cooperative", "Cooperative agreements"),
+	("small_business", "Small business"),
+	("training", "Training and careers"),
+	("intramural", "Intramural research"),
+	("contracts", "Contracts"),
+	("other", "Other"),
+)
+
+GRANT_KIND_SQL = """
+	CASE
+		WHEN p.activity IN ('R41', 'R42', 'R43', 'R44', 'U43', 'U44', 'SB1') THEN 'small_business'
+		WHEN p.activity LIKE 'R%' OR p.activity LIKE 'DP%' THEN 'research'
+		WHEN p.activity LIKE 'P%' THEN 'centers'
+		WHEN p.activity LIKE 'U%' THEN 'cooperative'
+		WHEN p.activity LIKE 'T%' OR p.activity LIKE 'F%' OR p.activity LIKE 'K%' OR p.activity LIKE 'D%' THEN 'training'
+		WHEN p.activity LIKE 'Z%' THEN 'intramural'
+		WHEN p.activity LIKE 'N%' OR p.activity LIKE 'Y%' THEN 'contracts'
+		ELSE 'other'
+	END
+"""
+
+# Award types, from RePORTER's application type, in the order shown.
+AWARD_TYPES = (
+	("new", "New awards"),
+	("renewal", "Renewals"),
+	("continuing", "Continuing years"),
+	("other", "Supplements and other changes"),
+)
+
+AWARD_TYPE_SQL = """
+	CASE p.application_type
+		WHEN '1' THEN 'new'
+		WHEN '2' THEN 'renewal'
+		WHEN '5' THEN 'continuing'
+		ELSE 'other'
+	END
+"""
+
+DEFAULT_GROUPS = 8
+MAX_GROUPS = 30
+
+
+@dataclass(frozen=True)
+class DollarGroup:
+	key: str
+	name: str
+	total: int
+	dollars: list[tuple[int, int]]  # fiscal year, dollars
+
+
+@dataclass(frozen=True)
+class TermDollarsBy:
+	ui: str
+	name: str
+	by: str
+	start_year: int | None
+	end_year: int | None
+	include_narrower: bool
+	major_only: bool
+	total: int
+	groups: list[DollarGroup]
+	other_total: int
+	other_dollars: list[tuple[int, int]]  # fiscal year, dollars in no listed group
+	other_groups: int  # groups folded into the other dollars
+
+
+def term_dollars_by(
+	cursor,
+	ui,
+	by,
+	*,
+	include_narrower=True,
+	major_only=False,
+	start_year=None,
+	end_year=None,
+	limit=DEFAULT_GROUPS,
+	cancer=None,
+):
+	"""A term's dollars (as ``term_dollars``) per fiscal year, split ``by`` one of ``SPLITS``.
+
+	- ``institute``: the institutes that paid for each award, by their
+	  shares of it (``funding_ics``), the ``limit`` that paid most first.
+	- ``kind``: the kind of grant, from the activity code (``GRANT_KINDS``).
+	- ``activity``: the activity code itself, such as R01 or P30, the
+	  ``limit`` with the most dollars first.
+	- ``award``: new, renewal, continuing, or other (``AWARD_TYPES``).
+
+	The groups and ``other_dollars`` add up to the term's dollars each
+	year. For institutes, ``other_dollars`` also holds any part of an
+	award no institute is recorded as paying.
+
+	Raises:
+		InvalidRequestError: ``by`` is not one of ``SPLITS``, or ``start_year`` is after ``end_year``.
+		NotFoundError: ``ui`` is not a MeSH descriptor.
+	"""
+	if by not in SPLITS:
+		raise InvalidRequestError(f"by must be one of {', '.join(SPLITS)}, not {by!r}")
+
+	if start_year is not None and end_year is not None and start_year > end_year:
+		raise InvalidRequestError(f"start_year ({start_year}) is after end_year ({end_year})")
+
+	row = cursor.execute("SELECT name FROM mesh.descriptors WHERE ui = $ui", {"ui": ui}).fetchone()
+
+	if row is None:
+		raise NotFoundError(f"Not a MeSH descriptor: {ui}")
+
+	where = """
+		p.subproject_id IS NULL
+		AND p.fiscal_year IS NOT NULL
+		AND p.total_cost IS NOT NULL
+		AND ($start::INTEGER IS NULL OR p.fiscal_year >= $start)
+		AND ($end::INTEGER IS NULL OR p.fiscal_year <= $end)
+	"""
+	params = {"start": start_year, "end": end_year}
+
+	if by == "institute":
+		grouped = f"""
+			SELECT p.fiscal_year, p.funding.ic AS key, sum(p.funding.amount * t.fraction) AS dollars
+			FROM (
+				SELECT p.fiscal_year, p.core_project_num, unnest(p.funding_ics) AS funding
+				FROM reporter.projects AS p
+				WHERE {where}
+			) AS p
+			JOIN term_projects AS t USING (core_project_num)
+			WHERE p.funding.ic IS NOT NULL AND p.funding.amount IS NOT NULL
+			GROUP BY ALL
+		"""
+	else:
+		key = {"kind": GRANT_KIND_SQL, "activity": "p.activity", "award": AWARD_TYPE_SQL}[by]
+		grouped = f"""
+			SELECT p.fiscal_year, {key} AS key, sum(p.total_cost * t.fraction) AS dollars
+			FROM reporter.projects AS p
+			JOIN term_projects AS t USING (core_project_num)
+			WHERE {where}
+			GROUP BY ALL
+		"""
+
+	with _term_projects(cursor, ui, include_narrower=include_narrower, major_only=major_only, cancer=cancer):
+		totals = cursor.execute(
+			f"""
+			SELECT p.fiscal_year, sum(p.total_cost * t.fraction)
+			FROM reporter.projects AS p
+			JOIN term_projects AS t USING (core_project_num)
+			WHERE {where}
+			GROUP BY p.fiscal_year
+			""",
+			params,
+		).fetchall()
+
+		rows = cursor.execute(grouped, params).fetchall()
+
+	years = dict(totals)
+
+	first = start_year if start_year is not None else (min(years) if years else None)
+	last = end_year if end_year is not None else (max(years) if years else None)
+	span = list(range(first, last + 1)) if first is not None and last is not None else []
+
+	by_key = {}
+
+	for year, key, amount in rows:
+		if key is not None and amount:
+			by_key.setdefault(key, {})[year] = amount
+
+	ranked = {key: sum(values.values()) for key, values in by_key.items()}
+
+	if by in ("kind", "award"):
+		names = dict(GRANT_KINDS if by == "kind" else AWARD_TYPES)
+		listed = [key for key in names if key in by_key]
+	else:
+		names = {key: key for key in by_key}
+		listed = sorted(by_key, key=lambda key: (-ranked[key], key))[:limit]
+
+	groups = []
+
+	for key in listed:
+		dollars = [(year, round(by_key[key].get(year, 0))) for year in span]
+		groups.append(DollarGroup(key=key, name=names[key], total=sum(amount for _, amount in dollars), dollars=dollars))
+
+	# What no listed group holds, worked out before rounding so it is 0 when every group is listed.
+	other_dollars = [
+		(year, max(0, round(years.get(year, 0) - sum(by_key[key].get(year, 0) for key in listed))))
+		for year in span
+	]
+
+	return TermDollarsBy(
+		ui=ui,
+		name=row[0],
+		by=by,
+		start_year=span[0] if span else start_year,
+		end_year=span[-1] if span else end_year,
+		include_narrower=include_narrower,
+		major_only=major_only,
+		total=sum(round(years.get(year, 0)) for year in span),
+		groups=groups,
+		other_total=sum(amount for _, amount in other_dollars),
+		other_dollars=other_dollars,
+		other_groups=len(by_key) - len(groups),
 	)

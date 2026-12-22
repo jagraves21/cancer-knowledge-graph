@@ -124,6 +124,16 @@
 			<h3 id="dollars-title">NIH dollars</h3>
 			<div class="options">
 				<label>
+					Split by
+					<select id="dollars-by">
+						<option value="">Nothing</option>
+						<option value="institute">Institute</option>
+						<option value="kind">Kind of grant</option>
+						<option value="activity">Activity code</option>
+						<option value="award">New or continuing</option>
+					</select>
+				</label>
+				<label>
 					Show
 					<select id="dollars-measure">
 						<option value="dollars">Dollars</option>
@@ -132,6 +142,7 @@
 				</label>
 			</div>
 			<p id="dollars-message" class="summary"></p>
+			<ul id="dollars-legend" class="legend" aria-label="Groups of NIH dollars"></ul>
 			<div id="dollars-chart" class="chart"></div>
 			<ul id="dollars-notes" class="notes"></ul>
 			<h3 id="dollars-table-title">NIH dollars per fiscal year</h3>
