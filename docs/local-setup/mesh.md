@@ -102,7 +102,7 @@ print(db.sql('SELECT ui, name FROM tree_numbers JOIN descriptors USING (ui) WHER
 
 The first table shows MeSH year 2026 with 31,110 descriptors and 65,360 tree numbers, and the second shows D009369 Neoplasms. The numbers can differ a little if NLM has refreshed the file since December 2026.
 
-## 6. Summary
+## Summary
 
 Every step above, in order, from the repository root. Each command can be run again: `fetch.py` skips a file it already has, `build.py` and `expand.py` replace their outputs, and `load.py` has `--overwrite`. The last command is the check from step 5.
 
