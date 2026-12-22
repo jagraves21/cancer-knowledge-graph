@@ -256,6 +256,26 @@ var api = (function () {
 		return get("/reporter/cancer-categories", params);
 	}
 
+	// GET /api/v1/reporter/term-papers: a page of a term's papers that NIH projects list, with those projects.
+	function termPapers(ui, options) {
+		var params = new URLSearchParams();
+		params.set("term", ui);
+		params.set("include_narrower", options.includeNarrower ? "true" : "false");
+		params.set("major_only", options.majorOnly ? "true" : "false");
+		params.set("limit", String(options.limit));
+		params.set("offset", String(options.offset || 0));
+
+		if (options.startYear) {
+			params.set("start_year", String(options.startYear));
+		}
+
+		if (options.endYear) {
+			params.set("end_year", String(options.endYear));
+		}
+
+		return get("/reporter/term-papers", params);
+	}
+
 	// GET /api/v1/pubmed/tree/children: what sits directly under a tree number.
 	function treeChildren(parent) {
 		var params = new URLSearchParams();
@@ -281,6 +301,7 @@ var api = (function () {
 		cancerCategories: cancerCategories,
 		termDollars: termDollars,
 		termDollarsBy: termDollarsBy,
+		termPapers: termPapers,
 		coTopics: coTopics,
 		termGrowth: termGrowth,
 		cancerTermDollars: cancerTermDollars,

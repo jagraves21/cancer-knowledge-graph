@@ -37,6 +37,11 @@ from .categories import (
 	CancerCategoriesResponse,
 	CancerCategoryModel,
 )
+from .papers import (
+	PaperGrantModel,
+	TermPaperModel,
+	TermPapersResponse,
+)
 from .reporter import (
 	CancerTermDollarsResponse,
 	DollarGroupModel,
@@ -63,6 +68,9 @@ from .status import (
 
 
 __all__ = [
+	"PaperGrantModel",
+	"TermPaperModel",
+	"TermPapersResponse",
 	"CancerTermDollarsResponse",
 	"CancerCategoriesResponse",
 	"CancerCategoryModel",

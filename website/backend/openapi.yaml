@@ -32,7 +32,9 @@ info:
     `GET /api/v1/reporter/term-dollars?term=D008175` for the dollars that
     go to a cancer term, traced through the papers projects list.
     `GET /api/v1/reporter/cancer-categories` gives the dollars in NIH's own
-    cancer spending categories.
+    cancer spending categories, and
+    `GET /api/v1/reporter/term-papers?term=D008175` lists a term's papers
+    with the NIH projects that list them.
   version: 0.1.0
 paths:
   /api/v1/status:
@@ -1242,6 +1244,115 @@ paths:
             application/json:
               example:
                 detail: 'Store ''reporter'' is unavailable: No file at data/reporter/build/reporter.duckdb'
+  /api/v1/reporter/term-papers:
+    get:
+      tags:
+      - RePORTER
+      summary: List a term's papers that NIH projects list, with those projects
+      description: 'Returns a term''s papers that some NIH project lists in RePORTER, newest first, one
+        page at a time. Each paper comes with the projects that list it: number, title, activity code,
+        institute, organization, fiscal years, and dollars. A paper is the term''s when one of its MeSH
+        terms is the term, or with include_narrower one at or below it.'
+      operationId: get_reporter_term_papers
+      parameters:
+      - name: term
+        in: query
+        required: true
+        schema:
+          type: string
+          description: MeSH descriptor UI of the term.
+          examples:
+          - D008175
+          title: Term
+        description: MeSH descriptor UI of the term.
+      - name: include_narrower
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Also count papers with the term's narrower terms.
+          default: true
+          title: Include Narrower
+        description: Also count papers with the term's narrower terms.
+      - name: major_only
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Count a paper only when the term is one of its major topics.
+          default: false
+          title: Major Only
+        description: Count a paper only when the term is one of its major topics.
+      - name: start_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: First publication year.
+          title: Start Year
+        description: First publication year.
+      - name: end_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: Last publication year.
+          title: End Year
+        description: Last publication year.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          description: Most papers to return.
+          default: 25
+          title: Limit
+        description: Most papers to return.
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          description: Papers to skip, for the next page.
+          default: 0
+          title: Offset
+        description: Papers to skip, for the next page.
+      responses:
+        '200':
+          description: One page of the term's papers, with their projects.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TermPapersResponse'
+        '404':
+          description: The term is not a MeSH descriptor.
+          content:
+            application/json:
+              example:
+                detail: 'Not a MeSH descriptor: D999999'
+        '422':
+          description: A malformed UI, start_year after end_year, or a limit or offset out of range.
+          content:
+            application/json:
+              example:
+                detail: start_year (2020) is after end_year (2010)
+        '503':
+          description: The pubmed, mesh, or reporter store is not configured or could not be opened.
+          content:
+            application/json:
+              example:
+                detail: 'Store ''reporter'' is unavailable: No file at data/reporter/build/reporter.duckdb'
 components:
   schemas:
     BreakdownYearModel:
@@ -1887,6 +1998,81 @@ components:
       - in_subterms
       - in_several
       title: OverlapModel
+    PaperGrantModel:
+      properties:
+        core_project_num:
+          type: string
+          title: Core Project Num
+          description: The NIH project, by core project number.
+          examples:
+          - R01CA000001
+        title:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Title
+          description: The project's title in its newest fiscal year.
+          examples:
+          - Molecular Drivers of Lung Cancer
+        activity:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Activity
+          description: The project's activity code in its newest fiscal year, such as R01 or P30.
+          examples:
+          - R01
+        institute:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Institute
+          description: The institute that paid the most for the project over its years, by acronym.
+          examples:
+          - NCI
+        organization:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Organization
+          description: The organization that received the project in its newest fiscal year.
+          examples:
+          - UNIVERSITY OF EXAMPLE
+        first_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: First Year
+          description: The project's first fiscal year with dollars.
+          examples:
+          - 2020
+        last_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Last Year
+          description: The project's last fiscal year with dollars.
+          examples:
+          - 2024
+        dollars:
+          type: integer
+          minimum: 0.0
+          title: Dollars
+          description: The project's dollars over every fiscal year in the store, not counting the parts
+            of center grants on their own.
+          examples:
+          - 1850000
+      type: object
+      required:
+      - core_project_num
+      - title
+      - activity
+      - institute
+      - organization
+      - first_year
+      - last_year
+      - dollars
+      title: PaperGrantModel
     PapersPerYearResponse:
       properties:
         start_year:
@@ -2647,6 +2833,107 @@ components:
       - tree_numbers
       - papers
       title: TermModel
+    TermPaperModel:
+      properties:
+        pmid:
+          type: integer
+          title: Pmid
+          description: The paper's PubMed ID.
+          examples:
+          - 38012345
+        year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Year
+          description: The paper's publication year.
+          examples:
+          - 2023
+        journal:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Journal
+          description: The journal, abbreviated as PubMed gives it.
+          examples:
+          - Cancer Res
+        grants:
+          items:
+            $ref: '#/components/schemas/PaperGrantModel'
+          type: array
+          title: Grants
+          description: The NIH projects that list the paper, most dollars first.
+      type: object
+      required:
+      - pmid
+      - year
+      - journal
+      - grants
+      title: TermPaperModel
+    TermPapersResponse:
+      properties:
+        term:
+          $ref: '#/components/schemas/NamedTermModel'
+          description: The term.
+        include_narrower:
+          type: boolean
+          title: Include Narrower
+          description: Whether papers with a narrower term count.
+          examples:
+          - true
+        major_only:
+          type: boolean
+          title: Major Only
+          description: Whether only papers with the term as a major topic count.
+          examples:
+          - false
+        start_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Start Year
+          description: First publication year, or null for no limit.
+          examples:
+          - 2020
+        end_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: End Year
+          description: Last publication year, or null for no limit.
+          examples:
+          - 2024
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          description: The term's papers in the range that some NIH project lists.
+          examples:
+          - 1240
+        offset:
+          type: integer
+          minimum: 0.0
+          title: Offset
+          description: How many papers come before this page.
+          examples:
+          - 0
+        papers:
+          items:
+            $ref: '#/components/schemas/TermPaperModel'
+          type: array
+          title: Papers
+          description: One page of the papers, newest first.
+      type: object
+      required:
+      - term
+      - include_narrower
+      - major_only
+      - start_year
+      - end_year
+      - total
+      - offset
+      - papers
+      title: TermPapersResponse
     TermSeriesModel:
       properties:
         ui:

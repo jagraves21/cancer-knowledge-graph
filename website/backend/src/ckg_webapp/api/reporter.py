@@ -10,6 +10,9 @@ from fastapi import (
 
 from ..exceptions import InvalidRequestError, NotFoundError
 from ..models import (
+	PaperGrantModel,
+	TermPaperModel,
+	TermPapersResponse,
 	CancerCategoriesResponse,
 	CancerCategoryModel,
 	CancerTermDollarsResponse,
@@ -24,8 +27,9 @@ from ..models import (
 	YearAwardsModel,
 	YearDollarsModel,
 )
-from ..services import cancer_category_dollars, cancer_term_dollars, dollars_per_year, term_dollars, term_dollars_by, yearly_totals
+from ..services import cancer_category_dollars, cancer_term_dollars, dollars_per_year, term_dollars, term_dollars_by, term_papers, yearly_totals
 from ..services.landscape import default_periods
+from ..services.papers import DEFAULT_PAPERS, MAX_PAPERS
 from ..services.reporter import (
 	DEFAULT_GROUPS,
 	DEFAULT_MIN_LINKED_PAPERS,
@@ -498,5 +502,125 @@ def cancer_categories_endpoint(
 				awards=item.awards,
 			)
 			for item in result.categories
+		],
+	)
+
+
+@router.get(
+	"/term-papers",
+	response_model=TermPapersResponse,
+	summary="List a term's papers that NIH projects list, with those projects",
+	description=(
+		"Returns a term's papers that some NIH project lists in RePORTER, newest first, one page at "
+		"a time. Each paper comes with the projects that list it: number, title, activity code, "
+		"institute, organization, fiscal years, and dollars. A paper is the term's when one of its "
+		"MeSH terms is the term, or with include_narrower one at or below it."
+	),
+	operation_id="get_reporter_term_papers",
+	response_description="One page of the term's papers, with their projects.",
+	responses={
+		404: {
+			"description": "The term is not a MeSH descriptor.",
+			"content": {"application/json": {"example": {"detail": "Not a MeSH descriptor: D999999"}}},
+		},
+		422: {
+			"description": "A malformed UI, start_year after end_year, or a limit or offset out of range.",
+			"content": {"application/json": {"example": {"detail": "start_year (2020) is after end_year (2010)"}}},
+		},
+		503: {
+			"description": "The pubmed, mesh, or reporter store is not configured or could not be opened.",
+			"content": {
+				"application/json": {
+					"example": {"detail": "Store 'reporter' is unavailable: No file at data/reporter/build/reporter.duckdb"},
+				},
+			},
+		},
+	},
+)
+def term_papers_endpoint(
+	database: Annotated[Database, Depends(get_database)],
+	term: Annotated[
+		str,
+		Query(
+			description="MeSH descriptor UI of the term.",
+			examples=["D008175"],
+		),
+	],
+	include_narrower: Annotated[
+		bool,
+		Query(description="Also count papers with the term's narrower terms."),
+	] = True,
+	major_only: Annotated[
+		bool,
+		Query(description="Count a paper only when the term is one of its major topics."),
+	] = False,
+	start_year: Annotated[
+		int | None,
+		Query(ge=1000, le=9999, description="First publication year."),
+	] = None,
+	end_year: Annotated[
+		int | None,
+		Query(ge=1000, le=9999, description="Last publication year."),
+	] = None,
+	limit: Annotated[
+		int,
+		Query(ge=1, le=MAX_PAPERS, description="Most papers to return."),
+	] = DEFAULT_PAPERS,
+	offset: Annotated[
+		int,
+		Query(ge=0, description="Papers to skip, for the next page."),
+	] = 0,
+) -> TermPapersResponse:
+	if not term.startswith("D") or not term[1:].isdigit():
+		raise HTTPException(status_code=422, detail=f"Not a MeSH descriptor UI: {term!r}")
+
+	database.require(*TERM_STORES)
+
+	try:
+		result = term_papers(
+			database.cursor(),
+			term,
+			include_narrower=include_narrower,
+			major_only=major_only,
+			start_year=start_year,
+			end_year=end_year,
+			limit=limit,
+			offset=offset,
+		)
+	except NotFoundError as exc:
+		logger.warning("Unknown term: term=%s, error=%s", term, exc)
+		raise HTTPException(status_code=404, detail=str(exc)) from exc
+	except InvalidRequestError as exc:
+		logger.warning("Invalid request: term=%s, start_year=%s, end_year=%s, error=%s", term, start_year, end_year, exc)
+		raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+	return TermPapersResponse(
+		term=NamedTermModel(ui=result.ui, name=result.name),
+		include_narrower=result.include_narrower,
+		major_only=result.major_only,
+		start_year=result.start_year,
+		end_year=result.end_year,
+		total=result.total,
+		offset=result.offset,
+		papers=[
+			TermPaperModel(
+				pmid=paper.pmid,
+				year=paper.year,
+				journal=paper.journal,
+				grants=[
+					PaperGrantModel(
+						core_project_num=grant.core_project_num,
+						title=grant.title,
+						activity=grant.activity,
+						institute=grant.institute,
+						organization=grant.organization,
+						first_year=grant.first_year,
+						last_year=grant.last_year,
+						dollars=grant.dollars,
+					)
+					for grant in paper.grants
+				],
+			)
+			for paper in result.papers
 		],
 	)
