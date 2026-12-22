@@ -151,6 +151,8 @@ _ORGANIZATIONS = """
 	keyed AS (
 		SELECT
 			coalesce(a.org_ipf_code, n.code, c.code, 'name:' || a.org_name) AS key,
+			-- The latest award, then one with its own ID, then by project and name, so ties always break the same way.
+			(a.fiscal_year, a.org_ipf_code IS NOT NULL, a.core_project_num, a.org_name) AS latest,
 			a.*
 		FROM term_awards AS a
 		LEFT JOIN name_codes AS n ON n.org_name = a.org_name
@@ -159,12 +161,12 @@ _ORGANIZATIONS = """
 	)
 	SELECT
 		key,
-		arg_max(org_name, fiscal_year) AS name,
+		arg_max(org_name, latest) AS name,
 		sum(dollars) AS dollars,
 		count(DISTINCT core_project_num) AS projects,
-		arg_max(org_city, fiscal_year) AS city,
-		arg_max(org_state, fiscal_year) AS state,
-		arg_max(org_country, fiscal_year) AS country,
+		arg_max(org_city, latest) AS city,
+		arg_max(org_state, latest) AS state,
+		arg_max(org_country, latest) AS country,
 		NULL AS organization
 	FROM keyed
 	GROUP BY key
@@ -196,13 +198,13 @@ _INVESTIGATOR_SHARES = """
 _INVESTIGATORS = f"""
 	SELECT
 		pi_id AS key,
-		arg_max(pi_name, fiscal_year) AS name,
+		arg_max(pi_name, (fiscal_year, core_project_num, pi_name)) AS name,
 		sum(dollars) AS dollars,
 		count(DISTINCT core_project_num) AS projects,
 		NULL AS city,
 		NULL AS state,
 		NULL AS country,
-		arg_max(org_name, fiscal_year) AS organization
+		arg_max(org_name, (fiscal_year, core_project_num, org_name)) AS organization
 	FROM ({_INVESTIGATOR_SHARES})
 	WHERE pi_id IS NOT NULL
 	GROUP BY pi_id
