@@ -34,7 +34,8 @@ info:
     `GET /api/v1/reporter/cancer-categories` gives the dollars in NIH's own
     cancer spending categories, and
     `GET /api/v1/reporter/term-papers?term=D008175` lists a term's papers
-    with the NIH projects that list them.
+    with the NIH projects that list them, and
+    `GET /api/v1/reporter/projects/R01CA288849` describes one project.
   version: 0.1.0
 paths:
   /api/v1/status:
@@ -1353,6 +1354,73 @@ paths:
             application/json:
               example:
                 detail: 'Store ''reporter'' is unavailable: No file at data/reporter/build/reporter.duckdb'
+  /api/v1/reporter/projects/{core_project_num}:
+    get:
+      tags:
+      - RePORTER
+      summary: Describe one NIH project, with its dollars per year and its papers
+      description: 'Returns one NIH project by core project number: its title, activity code, institute,
+        organization, principal investigators, and dates from its newest fiscal year, its dollars per
+        fiscal year, and one page of the papers RePORTER lists for it, newest first, with their year and
+        journal when the PubMed store has them.'
+      operationId: get_reporter_project
+      parameters:
+      - name: core_project_num
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The project's core number.
+          examples:
+          - R01CA288849
+          title: Core Project Num
+        description: The project's core number.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          description: Most papers to return.
+          default: 25
+          title: Limit
+        description: Most papers to return.
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          description: Papers to skip, for the next page.
+          default: 0
+          title: Offset
+        description: Papers to skip, for the next page.
+      responses:
+        '200':
+          description: The project, with a page of its papers.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectResponse'
+        '404':
+          description: The RePORTER store has no such project.
+          content:
+            application/json:
+              example:
+                detail: 'Not an NIH project in the RePORTER store: R01CA999999'
+        '422':
+          description: A malformed project number, or a limit or offset out of range.
+          content:
+            application/json:
+              example:
+                detail: 'Not a core project number: ''lung'''
+        '503':
+          description: The pubmed or reporter store is not configured or could not be opened.
+          content:
+            application/json:
+              example:
+                detail: 'Store ''reporter'' is unavailable: No file at data/reporter/build/reporter.duckdb'
 components:
   schemas:
     BreakdownYearModel:
@@ -2181,6 +2249,234 @@ components:
       - ui
       - name
       title: PlaceModel
+    ProjectPaperModel:
+      properties:
+        pmid:
+          type: integer
+          title: Pmid
+          description: The paper's PubMed ID.
+          examples:
+          - 40629079
+        year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Year
+          description: The paper's publication year, or null when the PubMed store does not have it.
+          examples:
+          - 2025
+        journal:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Journal
+          description: The journal, abbreviated as PubMed gives it.
+          examples:
+          - Oncogene
+        in_pubmed:
+          type: boolean
+          title: In Pubmed
+          description: Whether the PubMed store has the paper.
+          examples:
+          - true
+      type: object
+      required:
+      - pmid
+      - year
+      - journal
+      - in_pubmed
+      title: ProjectPaperModel
+    ProjectResponse:
+      properties:
+        core_project_num:
+          type: string
+          title: Core Project Num
+          description: The project's core number.
+          examples:
+          - R01CA288849
+        application_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Application Id
+          description: The newest award's application ID, for RePORTER's project page.
+          examples:
+          - 11284032
+        title:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Title
+          description: The project's title in its newest fiscal year.
+          examples:
+          - Targeting β-TrCP regulators to improve CRC response to chemotherapy
+        activity:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Activity
+          description: The project's activity code, such as R01 or P30.
+          examples:
+          - R01
+        institute:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Institute
+          description: The institute that administers the project, by full name.
+          examples:
+          - NATIONAL CANCER INSTITUTE
+        organization:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Organization
+          description: The organization that received the project in its newest fiscal year.
+          examples:
+          - PENNSYLVANIA STATE UNIV HERSHEY MED CTR
+        city:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: City
+          description: The organization's city.
+          examples:
+          - HERSHEY
+        state:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: State
+          description: The organization's state.
+          examples:
+          - PA
+        country:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Country
+          description: The organization's country.
+          examples:
+          - UNITED STATES
+        investigators:
+          items:
+            type: string
+          type: array
+          title: Investigators
+          description: The project's principal investigators in its newest fiscal year.
+          examples:
+          - - FUCHS, SERGE Y
+            - SPIEGELMAN, VLADIMIR S.
+        project_start:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Project Start
+          description: When the project began.
+          examples:
+          - '2024-03-05'
+        project_end:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Project End
+          description: When the project is due to end.
+          examples:
+          - '2029-02-28'
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          description: The project's dollars over every fiscal year in the store.
+          examples:
+          - 2040000
+        years:
+          items:
+            $ref: '#/components/schemas/ProjectYearModel'
+          type: array
+          title: Years
+          description: The project's dollars per fiscal year, oldest first, from its first to its last
+            year, gaps included.
+        papers_total:
+          type: integer
+          minimum: 0.0
+          title: Papers Total
+          description: Papers RePORTER lists for the project.
+          examples:
+          - 12
+        papers_in_pubmed:
+          type: integer
+          minimum: 0.0
+          title: Papers In Pubmed
+          description: Of those, the papers the PubMed store has.
+          examples:
+          - 12
+        offset:
+          type: integer
+          minimum: 0.0
+          title: Offset
+          description: How many papers come before this page.
+          examples:
+          - 0
+        papers:
+          items:
+            $ref: '#/components/schemas/ProjectPaperModel'
+          type: array
+          title: Papers
+          description: One page of the project's papers, newest first, papers the PubMed store lacks last.
+      type: object
+      required:
+      - core_project_num
+      - application_id
+      - title
+      - activity
+      - institute
+      - organization
+      - city
+      - state
+      - country
+      - investigators
+      - project_start
+      - project_end
+      - total
+      - years
+      - papers_total
+      - papers_in_pubmed
+      - offset
+      - papers
+      title: ProjectResponse
+    ProjectYearModel:
+      properties:
+        fiscal_year:
+          type: integer
+          title: Fiscal Year
+          description: NIH fiscal year, October to September.
+          examples:
+          - 2025
+        dollars:
+          type: integer
+          minimum: 0.0
+          title: Dollars
+          description: The project's dollars that fiscal year, not counting the parts of center grants
+            on their own.
+          examples:
+          - 612000
+        award:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Award
+          description: The full project number that year, or null for a year with no award.
+          examples:
+          - 5R01CA288849-02
+      type: object
+      required:
+      - fiscal_year
+      - dollars
+      - award
+      title: ProjectYearModel
     PublicationTypesPerYearResponse:
       properties:
         term:

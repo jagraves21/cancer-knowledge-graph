@@ -5,12 +5,16 @@ from fastapi import (
 	APIRouter,
 	Depends,
 	HTTPException,
+	Path,
 	Query,
 )
 
 from ..exceptions import InvalidRequestError, NotFoundError
 from ..models import (
 	PaperGrantModel,
+	ProjectPaperModel,
+	ProjectResponse,
+	ProjectYearModel,
 	TermPaperModel,
 	TermPapersResponse,
 	CancerCategoriesResponse,
@@ -27,9 +31,10 @@ from ..models import (
 	YearAwardsModel,
 	YearDollarsModel,
 )
-from ..services import cancer_category_dollars, cancer_term_dollars, dollars_per_year, term_dollars, term_dollars_by, term_papers, yearly_totals
+from ..services import cancer_category_dollars, cancer_term_dollars, dollars_per_year, term_dollars, project, term_dollars_by, term_papers, yearly_totals
 from ..services.landscape import default_periods
 from ..services.papers import DEFAULT_PAPERS, MAX_PAPERS
+from ..services.projects import DEFAULT_PROJECT_PAPERS, MAX_PROJECT_PAPERS
 from ..services.reporter import (
 	DEFAULT_GROUPS,
 	DEFAULT_MIN_LINKED_PAPERS,
@@ -621,6 +626,88 @@ def term_papers_endpoint(
 					for grant in paper.grants
 				],
 			)
+			for paper in result.papers
+		],
+	)
+
+
+@router.get(
+	"/projects/{core_project_num}",
+	response_model=ProjectResponse,
+	summary="Describe one NIH project, with its dollars per year and its papers",
+	description=(
+		"Returns one NIH project by core project number: its title, activity code, institute, "
+		"organization, principal investigators, and dates from its newest fiscal year, its dollars "
+		"per fiscal year, and one page of the papers RePORTER lists for it, newest first, with their "
+		"year and journal when the PubMed store has them."
+	),
+	operation_id="get_reporter_project",
+	response_description="The project, with a page of its papers.",
+	responses={
+		404: {
+			"description": "The RePORTER store has no such project.",
+			"content": {"application/json": {"example": {"detail": "Not an NIH project in the RePORTER store: R01CA999999"}}},
+		},
+		422: {
+			"description": "A malformed project number, or a limit or offset out of range.",
+			"content": {"application/json": {"example": {"detail": "Not a core project number: 'lung'"}}},
+		},
+		503: {
+			"description": "The pubmed or reporter store is not configured or could not be opened.",
+			"content": {
+				"application/json": {
+					"example": {"detail": "Store 'reporter' is unavailable: No file at data/reporter/build/reporter.duckdb"},
+				},
+			},
+		},
+	},
+)
+def project_endpoint(
+	database: Annotated[Database, Depends(get_database)],
+	core_project_num: Annotated[
+		str,
+		Path(description="The project's core number.", examples=["R01CA288849"]),
+	],
+	limit: Annotated[
+		int,
+		Query(ge=1, le=MAX_PROJECT_PAPERS, description="Most papers to return."),
+	] = DEFAULT_PROJECT_PAPERS,
+	offset: Annotated[
+		int,
+		Query(ge=0, description="Papers to skip, for the next page."),
+	] = 0,
+) -> ProjectResponse:
+	if not core_project_num.isalnum() or len(core_project_num) > 20:
+		raise HTTPException(status_code=422, detail=f"Not a core project number: {core_project_num!r}")
+
+	database.require("pubmed", "reporter")
+
+	try:
+		result = project(database.cursor(), core_project_num.upper(), limit=limit, offset=offset)
+	except NotFoundError as exc:
+		logger.warning("Unknown project: core_project_num=%s, error=%s", core_project_num, exc)
+		raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+	return ProjectResponse(
+		core_project_num=result.core_project_num,
+		application_id=result.application_id,
+		title=result.title,
+		activity=result.activity,
+		institute=result.institute,
+		organization=result.organization,
+		city=result.city,
+		state=result.state,
+		country=result.country,
+		investigators=result.investigators,
+		project_start=result.project_start,
+		project_end=result.project_end,
+		total=result.total,
+		years=[ProjectYearModel(fiscal_year=item.fiscal_year, dollars=item.dollars, award=item.award) for item in result.years],
+		papers_total=result.papers_total,
+		papers_in_pubmed=result.papers_in_pubmed,
+		offset=result.offset,
+		papers=[
+			ProjectPaperModel(pmid=paper.pmid, year=paper.year, journal=paper.journal, in_pubmed=paper.in_pubmed)
 			for paper in result.papers
 		],
 	)

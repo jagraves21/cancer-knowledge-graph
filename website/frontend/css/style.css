@@ -630,6 +630,46 @@ td.actions {
 	margin-top: 4px;
 }
 
+.grant-panel {
+	margin-top: 24px;
+	padding: 16px 20px;
+	border: 1px solid var(--border);
+	border-radius: 6px;
+}
+
+.grant-header {
+	display: flex;
+	gap: 16px;
+	align-items: baseline;
+	justify-content: space-between;
+}
+
+.grant-header h3 {
+	margin: 0;
+}
+
+.grant-details-list {
+	display: grid;
+	grid-template-columns: max-content 1fr;
+	gap: 4px 16px;
+	margin: 12px 0;
+	font-size: 14px;
+}
+
+.grant-details-list dt {
+	color: var(--text-secondary);
+}
+
+.grant-details-list dd {
+	margin: 0;
+}
+
+.grant-links {
+	display: flex;
+	gap: 16px;
+	font-size: 14px;
+}
+
 .grants .grant-details {
 	color: var(--text-secondary);
 }

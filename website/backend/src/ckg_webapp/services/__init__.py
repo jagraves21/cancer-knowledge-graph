@@ -5,6 +5,7 @@ from .evidence import publication_types_per_year
 from .funding import funding
 from .landscape import term_growth, term_year_counts
 from .papers import term_papers
+from .projects import project
 from .pubmed import (
 	papers_per_year,
 	publications_per_year,
@@ -24,6 +25,7 @@ __all__ = [
 	"funding",
 	"get_status",
 	"papers_per_year",
+	"project",
 	"publication_types_per_year",
 	"publications_per_year",
 	"search_terms",

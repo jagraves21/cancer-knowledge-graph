@@ -3,8 +3,8 @@
 Projects (core project number: fiscal years, total cost, title; papers listed):
 
 	R01CA000001: FY2020 1000 "Lung one" (NCI 1000), FY2021 2000 "Lung two"
-	             (NCI 500, NIEHS 1500), UNIV A; papers 1 (Lung) and 4 (Breast*)
-	P01HL000002: FY2020 900 (NHLBI 900), UNIV B, plus a part with no total
+	             (NCI 500, NIEHS 1600), UNIV A; papers 1 (Lung) and 4 (Breast*)
+	P01HL000002: FY2020 900 (NHLBI 450 and NIA 450, a tie), UNIV B, plus a part with no total
 	             (NCI 5000, not counted); papers 2 (Small Cell* and Lung) and
 	             999, not in PubMed
 	U01CA000003: FY2022, no total or institutes yet, UNIV C; paper 2
@@ -21,8 +21,8 @@ PAPERS = "/api/v1/reporter/term-papers"
 
 PROJECTS = [
 	("R01CA000001", 2020, None, 1000, "R01", [("NCI", 1000)], "UNIV A", "Lung one"),
-	("R01CA000001", 2021, None, 2000, "R01", [("NCI", 500), ("NIEHS", 1500)], "UNIV A", "Lung two"),
-	("P01HL000002", 2020, None, 900, "P01", [("NHLBI", 900)], "UNIV B", "Program"),
+	("R01CA000001", 2021, None, 2000, "R01", [("NCI", 500), ("NIEHS", 1600)], "UNIV A", "Lung two"),
+	("P01HL000002", 2020, None, 900, "P01", [("NIA", 450), ("NHLBI", 450)], "UNIV B", "Program"),
 	("P01HL000002", 2020, "0001", None, "P01", [("NCI", 5000)], "UNIV B", "A part"),
 	("U01CA000003", 2022, None, None, "U01", [], "UNIV C", "Trial"),
 ]
