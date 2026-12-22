@@ -4,8 +4,8 @@
 A package is affected when a file inside it changed, or when it depends
 (directly or through other packages) on an affected package. Changes to
 shared files, such as the root pyproject.toml, uv.lock or the CI setup,
-affect every package. Documentation-only changes outside packages
-affect none.
+affect every package. Markdown files affect none, inside a package or
+outside, and neither do other documentation changes outside packages.
 
 Packages are discovered from the workspace members in the root
 pyproject.toml, so new packages are picked up without editing CI.
@@ -40,9 +40,11 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 
+# Files that cannot change test results, wherever they are. No test reads one.
+IGNORED_ANYWHERE = ("*.md",)
+
 # Files outside any package that cannot change test results.
 IGNORED_PATTERNS = (
-	"*.md",
 	"LICENSE",
 	"docs/*",
 	".gitignore",
@@ -119,6 +121,10 @@ def discover_packages(root):
 	return packages
 
 
+def matches(file, patterns):
+	return any(fnmatch.fnmatch(str(file), pattern) for pattern in patterns)
+
+
 def affected_packages(packages, changed_files):
 	"""Return the names of packages affected by ``changed_files``."""
 
@@ -126,11 +132,15 @@ def affected_packages(packages, changed_files):
 
 	for file in changed_files:
 		file = PurePosixPath(file)
+
+		if matches(file, IGNORED_ANYWHERE):
+			continue
+
 		owners = {package.name for package in packages.values() if package.owns(file)}
 
 		if owners:
 			directly |= owners
-		elif not any(fnmatch.fnmatch(str(file), pattern) for pattern in IGNORED_PATTERNS):
+		elif not matches(file, IGNORED_PATTERNS):
 			return set(packages)
 
 	dependents = {name: set() for name in packages}

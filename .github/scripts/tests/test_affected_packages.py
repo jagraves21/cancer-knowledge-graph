@@ -89,6 +89,15 @@ def test_documentation_affects_nothing(workspace, file):
 	assert names(workspace, file) == []
 
 
+@pytest.mark.parametrize("file", ["sources/pubmed/README.md", "libs/ckg_utils/docs/plan.md"])
+def test_markdown_inside_a_package_affects_nothing(workspace, file):
+	assert names(workspace, file) == []
+
+
+def test_markdown_does_not_hide_a_code_change(workspace):
+	assert names(workspace, "libs/ckg_utils/README.md", "sources/pubmed/x.py") == ["ckg-pubmed"]
+
+
 def test_similar_prefix_is_not_a_match(workspace):
 	# libs/ckg_utils_extra is not inside libs/ckg_utils
 	assert len(names(workspace, "libs/ckg_utils_extra/file.py")) == 4
