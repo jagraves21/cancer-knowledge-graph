@@ -1,8 +1,8 @@
 # ckg_reporter
 
-The NIH RePORTER source of the Cancer Knowledge Graph. It copies or samples the bulk files NIH publishes through [ExPORTER](https://reporter.nih.gov/exporter): every NIH-funded project by fiscal year, with its costs, institutes, and organization, and the link tables that say which papers (PMIDs) each project lists. A local copy can be served at RePORTER's own URL paths, so it stands in for NIH's site. The newest fiscal years, which ExPORTER does not have yet, come from the RePORTER API. The build turns it all into two Parquet tables, ready to load into DuckDB.
+The NIH RePORTER source of the Cancer Knowledge Graph. It copies or samples the bulk files NIH publishes through [ExPORTER](https://reporter.nih.gov/exporter): every NIH-funded project by fiscal year, with its costs, institutes, and organization, the link tables that say which papers (PMIDs) each project lists, and the clinical studies and patents NIH ties to each project. A local copy can be served at RePORTER's own URL paths, so it stands in for NIH's site. The newest fiscal years, which ExPORTER does not have yet, come from the RePORTER API. The build turns it all into four Parquet tables, ready to load into DuckDB.
 
-Native IDs are kept: the core project number (such as `R01CA123456`), the application ID, and the PMID. A PubMed article's grant IDs and the link tables' PMIDs join this source to PubMed without either knowing about the other.
+Native IDs are kept: the core project number (such as `R01CA123456`), the application ID, the PMID, the ClinicalTrials.gov ID (such as `NCT00000102`), and the patent number. A PubMed article's grant IDs and the link tables' PMIDs join this source to PubMed without either knowing about the other.
 
 Runtime dependencies: `ckg_utils`, `duckdb`, `tqdm`.
 
@@ -51,18 +51,19 @@ sources/reporter/
 |---|---|
 | `ckg_reporter.download` | `ExporterClient` (RePORTER's site or a mirror) and `ExporterFile`, `fetch_mirror` (copy or sample the files locally, with a `manifest.json`), `ExporterMirrorServer` (serve that copy at RePORTER's paths), and `ApiClient` and `fetch_recent` (the newest fiscal years from the RePORTER API). |
 | `ckg_reporter.sample` | `keep_project` and `core_project_num`: deterministic project-hash sampling with a salt, through `ckg_utils.sample`; `sample_zip` writes a sampled copy of a zipped CSV file. |
-| `ckg_reporter.builder` | `build`: a local directory into `projects.parquet`, `project_publications.parquet`, and `build.json`; `PROJECT_COLUMNS` lists the table's columns and types; `INSTITUTE_NAMES` maps ExPORTER's codes and former names of institutes to today's acronyms. |
+| `ckg_reporter.builder` | `build`: a local directory into `projects.parquet`, `project_publications.parquet`, `clinical_studies.parquet`, `patents.parquet`, and `build.json`; `PROJECT_COLUMNS` lists the table's columns and types; `INSTITUTE_NAMES` maps ExPORTER's codes and former names of institutes to today's acronyms. |
 
 ## How ExPORTER's Data Is Organised
 
-- **Files by fiscal year.** Each file group has one ZIP of CSV per fiscal year (FY), named such as `RePORTER_PRJ_C_FY2024.zip`. This package uses two groups: **projects** (FY1985 onward, about 1.2 GB zipped in all) and **link tables** (1980 onward, about 85 MB). ExPORTER also has abstracts, publications, patents, clinical studies, and pre-1985 CRISP files, which are not used: the papers' details are in PubMed already.
+- **Files by fiscal year.** Each file group has one ZIP of CSV per fiscal year (FY), named such as `RePORTER_PRJ_C_FY2024.zip`. This package uses two such groups: **projects** (FY1985 onward, about 1.2 GB zipped in all) and **link tables** (1980 onward, about 85 MB). ExPORTER also has abstracts, publications, and pre-1985 CRISP files, which are not used: the papers' details are in PubMed already.
+- **Clinical studies and patents.** Two more groups are one plain CSV each, for all years: `ClinicalStudies.csv` (about 5 MB: core project number, ClinicalTrials.gov ID, study title, and status) and `Patents.csv` (about 12 MB: patent number and title, core project number, and the patent's organization). ExPORTER's page lists them through `POST services/exporter/GetGroupDetails` (groups `CLINICALSTUDY` and `PATENT`), and NIH writes them afresh every day, so `fetch.py` fetches them again on each run.
 - **Project rows.** A project file has one row per award in that FY: `APPLICATION_ID`, `CORE_PROJECT_NUM`, the activity code (such as `R01`), the administering and funding institutes, costs (`TOTAL_COST`, `DIRECT_COST_AMT`, and `INDIRECT_COST_AMT`), the organization and its location, PIs, NIH's spending categories (`NIH_SPENDING_CATS`, such as `Cancer;Lung;Immunotherapy`), and the title. A project that runs for five years has five rows, in five files, under one core project number.
 - **Corrected funding for FY1985 to FY1999.** One more project-group file, `RePORTER_PRJFUNDING_C_FY1985_FY1999.zip`, holds corrected costs for those years, one CSV per year. It has `FULL_PROJECT_NUM` (such as `5R01CA123456-07`) but no core project number.
 - **Link tables.** One row per paper and project: `PMID` and `PROJECT_NUMBER`, a core project number.
 - **Not a directory listing.** ExPORTER's page asks a JSON service for each group's files (`POST services/exporter/allFilesInfo`), and each file is served through `services/exporter/DownloadFromDocService?DocType=…&KeyId=…`, which redirects to `public.era.nih.gov`. Both hosts must be reachable.
 - **Rebuilt files and no checksums.** NIH rebuilds older years' files now and then (FY2023's projects were rebuilt in June 2025), which shows as a newer `created_date` in the listing; `fetch.py` fetches such files again. NIH publishes no checksums, so each download is read whole (every member's CRC) before it is kept.
 - **The newest fiscal years** are not in ExPORTER until NIH publishes their file, months after the year ends (October to September): FY2025's file came in July 2026, so in December 2026 FY2026 and FY2027 are only in the [RePORTER API](https://api.reporter.nih.gov/). The API returns at most 15,000 projects per search, so `fetch_recent.py` splits each year by the day NIH added each record. NIH assigns spending categories only after a year ends, so the API's years have none yet.
-- **Sampling.** A project is kept when a hash of its core project number and a *salt* falls below the *rate* (0 to 1), with the same hash as PubMed's sampling (`ckg_utils.sample`). Every year of a project, and its corrected funding, is kept or dropped together. A 1% sample is a subset of a 10% sample with the same salt. Link tables are always kept whole: they are small, and they are what joins a PubMed sample to its grants, since a PubMed sample hashes PMIDs, not project numbers.
+- **Sampling.** A project is kept when a hash of its core project number and a *salt* falls below the *rate* (0 to 1), with the same hash as PubMed's sampling (`ckg_utils.sample`). Every year of a project, and its corrected funding, is kept or dropped together. A 1% sample is a subset of a 10% sample with the same salt. Link tables, clinical studies, and patents are always kept whole: they are small, and they are what joins a PubMed sample to its grants, since a PubMed sample hashes PMIDs, not project numbers.
 
 ## Scripts
 
@@ -76,16 +77,16 @@ Copies the project files and link tables into a local directory, whole or sample
 |---|---|---|
 | `--out` | Required | Local directory standing for RePORTER's site. |
 | `--base-url` | NIH | Site to copy from, such as a mirror started by `serve.py`. |
-| `--group` | Both | `PROJECT` or `LINK`; repeat for both. |
+| `--group` | All | `PROJECT`, `LINK`, `CLINICALSTUDY`, or `PATENT`; repeat for more than one. |
 | `--first-year` | None | Skip files whose years all come before this one. |
 | `--last-year` | None | Skip files whose years all come after this one. |
-| `--rate` | Whole Files | Keep this fraction of projects, from 0 to 1. Link tables stay whole. |
+| `--rate` | Whole Files | Keep this fraction of projects, from 0 to 1. Link tables, clinical studies, and patents stay whole. |
 | `--salt` | `""` | Salt for the project hash; another salt gives another sample. |
 | `--overwrite` | Off | Fetch files again even if they are present. |
 | `--no-progress` | Off | Do not draw progress bars. |
 
 ```bash
-# Every project file and link table, whole (about 1.3 GB):
+# Every project file, link table, clinical study, and patent, whole (about 1.3 GB):
 uv run sources/reporter/scripts/fetch.py --out data/reporter/raw
 
 # A 10% sample of projects:
@@ -137,7 +138,7 @@ NIH asks for at most one request a second, so a year of about 73,000 projects ta
 
 ### `build.py`: The Parquet Tables
 
-Reads every project file (including the API's newest years from `fetch_recent.py`), the corrected funding, and every link table in a directory filled by `fetch.py`, and writes `projects.parquet`, `project_publications.parquet`, and `build.json` (see [Outputs](#outputs)). It reads everything again on each run; all of ExPORTER's projects take a few minutes. `--in` can also be a site, NIH's or a mirror's: the files are then fetched, or sampled with `--rate`, into a temporary directory inside `--out` that is deleted afterwards.
+Reads every project file (including the API's newest years from `fetch_recent.py`), the corrected funding, and every link table in a directory filled by `fetch.py`, the clinical studies, and the patents in a directory filled by `fetch.py`, and writes `projects.parquet`, `project_publications.parquet`, `clinical_studies.parquet`, `patents.parquet`, and `build.json` (see [Outputs](#outputs)). It reads everything again on each run; all of ExPORTER's projects take a few minutes. `--in` can also be a site, NIH's or a mirror's: the files are then fetched, or sampled with `--rate`, into a temporary directory inside `--out` that is deleted afterwards.
 
 | Option | Default | What It Does |
 |---|---|---|
@@ -173,8 +174,12 @@ data/reporter/sample10/
     │   └── RePORTER_PRJFUNDING_C_FY1985_FY1999.zip
     ├── APIPRJ/                  # newest years, from fetch_recent.py
     │   └── RePORTER_PRJ_C_FY2026_API.zip
-    └── EXPPL/                   # link tables, one file per year
-        └── RePORTER_PUBLNK_C_2024.zip
+    ├── EXPPL/                   # link tables, one file per year
+    │   └── RePORTER_PUBLNK_C_2024.zip
+    ├── EXPCS/                   # clinical studies, all years
+    │   └── ClinicalStudies.csv
+    └── EXPPAT/                  # patents, all years
+        └── Patents.csv
 ```
 
 Files keep NIH's names. A sampled file keeps the same CSV members, header, and records, each record byte for byte as NIH wrote it; with a rate of 1 the members are identical to NIH's.
@@ -187,6 +192,8 @@ Files keep NIH's names. A sampled file keeps the same CSV members, header, and r
 |---|---|
 | `projects.parquet` | One row per award (application) per fiscal year, sorted by `fiscal_year` and `application_id`. Columns below. |
 | `project_publications.parquet` | One row per paper and project: `pmid` and `core_project_num`, without duplicates, sorted by `pmid`. Join it to PubMed on `pmid` and to `projects` on `core_project_num`. |
+| `clinical_studies.parquet` | One row per study and project: `core_project_num`, `nct_id`, `study_title`, and `study_status` (such as `RECRUITING`), as NIH wrote them, sorted by `nct_id`. A study can name more than one project. Join it to `projects` on `core_project_num`; `nct_id` is ClinicalTrials.gov's ID. |
+| `patents.parquet` | One row per patent and project: `patent_id`, `core_project_num`, `patent_title`, and `patent_org_name`, sorted by `patent_id`. IDs are as NIH wrote them, less the spaces and tabs some start with; a few are `00000000`. |
 | `build.json` | A `summary` (below) and the input `files`, each with its `created` date and MD5. |
 
 `projects.parquet` columns, typed and cleaned from ExPORTER's text:
@@ -217,7 +224,7 @@ Files keep NIH's names. A sampled file keeps the same CSV members, header, and r
 
 For FY1985 to FY1999, `total_cost`, `total_cost_sub_project`, `funding_ics`, and `org_duns` come from NIH's corrected funding file wherever it has the application. Abstracts, project terms, and public health statements are left out: link to [RePORTER](https://reporter.nih.gov/) for them.
 
-The `summary` in `build.json` becomes the `database_info` table when the directory is loaded with `ckg_duckdb`: `built_utc`, `projects`, `core_projects`, `min_fiscal_year`, `max_fiscal_year`, `total_cost` (the sum of `total_cost`), `project_publications`, `publications` (distinct PMIDs), `newest_source_created` (the newest date NIH gave an input file), and `sample` (`{"rate": ..., "salt": ...}`, or `null`).
+The `summary` in `build.json` becomes the `database_info` table when the directory is loaded with `ckg_duckdb`: `built_utc`, `projects`, `core_projects`, `min_fiscal_year`, `max_fiscal_year`, `total_cost` (the sum of `total_cost`), `project_publications`, `publications` (distinct PMIDs), `clinical_studies`, `nct_ids` (distinct studies), `patents`, `patent_ids` (distinct patents), `newest_source_created` (the newest date NIH gave a project, funding, or link file; the studies and patents are dated the day they were fetched), and `sample` (`{"rate": ..., "salt": ...}`, or `null`).
 
 ## Using the Package from Python
 
@@ -287,7 +294,7 @@ With a sample, project dollars and counts are a fraction of NIH's, and a few ver
 | Message | Cause and Fix |
 |---|---|
 | `HTTP request failed` or timeouts | RePORTER is busy or the connection dropped. Run the same command again; it resumes. |
-| `did not send a ZIP file` | NIH's document service sent a web page instead of the file, often during maintenance. Run the command again later. |
+| `did not send a ZIP file` or `expected CSV` | NIH's document service sent a web page instead of the file, often during maintenance. Run the command again later. |
 | A sample mismatch error | The directory was made with another `--rate` or `--salt`. Use the same ones, or a new directory. |
 | `has no manifest.json` from `serve.py` or `build.py` | The directory was not filled by `fetch.py`. |
 | `The API listed N projects but returned M` from `fetch_recent.py` | Records changed while the year was being pulled. Run it again. |

@@ -8,6 +8,18 @@ The output directory holds RePORTER data only, keyed by NIH's own IDs:
   the application. Sorted by ``fiscal_year`` and ``application_id``.
 - ``project_publications.parquet``: one row per paper and core project
   number, from the link tables, without duplicates. Sorted by ``pmid``.
+- ``clinical_studies.parquet``: one row per core project number and
+  ClinicalTrials.gov ID (``nct_id``, such as ``NCT00000102``), with the
+  study's title and status, from ExPORTER's clinical studies file.
+  Sorted by ``nct_id``.
+- ``patents.parquet``: one row per patent and core project number, with
+  the patent's title and the organization that holds it, from the
+  patents file. Sorted by ``patent_id``.
+
+Project numbers, NCT IDs, and patent IDs are kept as NIH wrote them,
+trimmed of spaces and tabs; rows without one are left out, and so are repeats.
+Without a clinical studies or patents file (an older copy), the file
+is written with no rows.
 
 Files ``fetch_recent`` wrote from the API count too: a fiscal year's
 API pull stands in for ExPORTER's file until that file is present.
@@ -39,10 +51,14 @@ from .institutes import INSTITUTE_NAMES
 STATE_NAME = "build.json"
 PROJECTS_NAME = "projects.parquet"
 PROJECT_PUBLICATIONS_NAME = "project_publications.parquet"
+CLINICAL_STUDIES_NAME = "clinical_studies.parquet"
+PATENTS_NAME = "patents.parquet"
 
 PROJECT_FILES = "EXPPRJ"
 FUNDING_FILES = "EXPFND"
 LINK_FILES = "EXPPL"
+CLINICAL_STUDY_FILES = "EXPCS"
+PATENT_FILES = "EXPPAT"
 # Files fetch_recent writes from the RePORTER API, in ExPORTER's layout.
 API_PROJECT_FILES = "APIPRJ"
 
@@ -91,6 +107,21 @@ PROJECT_COLUMNS = {
 
 PUBLICATION_COLUMNS = {"pmid": "BIGINT", "core_project_num": "VARCHAR"}
 
+# Output columns of clinical_studies.parquet and patents.parquet, from the
+# files' own (normalised) column names.
+CLINICAL_STUDY_COLUMNS = {
+	"core_project_num": "CORE_PROJECT_NUMBER",
+	"nct_id": "CLINICALTRIALS.GOV_ID",
+	"study_title": "STUDY",
+	"study_status": "STUDY_STATUS",
+}
+PATENT_COLUMNS = {
+	"patent_id": "PATENT_ID",
+	"core_project_num": "PROJECT_ID",
+	"patent_title": "PATENT_TITLE",
+	"patent_org_name": "PATENT_ORG_NAME",
+}
+
 # Other spellings of a column in older files, under its newest name.
 ALIASES = {"FOA_NUMBER": "OPPORTUNITY_NUMBER"}
 
@@ -104,6 +135,8 @@ class BuildResult:
 
 	projects: int
 	project_publications: int
+	clinical_studies: int
+	patents: int
 	min_fiscal_year: int | None
 	max_fiscal_year: int | None
 
@@ -119,8 +152,11 @@ def build(source, out):
 	``projects``, ``core_projects``, ``min_fiscal_year``,
 	``max_fiscal_year``, ``total_cost`` (the sum of ``total_cost``),
 	``project_publications``, ``publications`` (distinct PMIDs),
-	``newest_source_created`` (the newest ``created_date`` NIH gave an
-	input file), and ``sample`` (``{"rate": ..., "salt": ...}``, or
+	``clinical_studies`` and ``nct_ids`` (rows and distinct studies),
+	``patents`` and ``patent_ids`` (rows and distinct patents),
+	``newest_source_created`` (the newest ``created_date`` NIH gave a
+	project, funding, or link file; the clinical studies and patents are
+	dated the day they were fetched), and ``sample`` (``{"rate": ..., "salt": ...}``, or
 	``null`` for a full copy). It also lists the input ``files``, each
 	with its ``created`` date and MD5.
 
@@ -162,9 +198,13 @@ def build(source, out):
 			_load_projects(con, source, inputs[PROJECT_FILES], work)
 			_load_funding(con, source, inputs[FUNDING_FILES], work)
 			_load_links(con, source, inputs[LINK_FILES], work)
+			_load_whole(con, "clinical_studies", source, inputs[CLINICAL_STUDY_FILES], CLINICAL_STUDY_COLUMNS, ("core_project_num", "nct_id"))
+			_load_whole(con, "patents", source, inputs[PATENT_FILES], PATENT_COLUMNS, ("patent_id", "core_project_num"))
 
 			_write(con, _projects_query(), out / PROJECTS_NAME)
 			_write(con, "SELECT * FROM links ORDER BY pmid, core_project_num", out / PROJECT_PUBLICATIONS_NAME)
+			_write(con, "SELECT * FROM clinical_studies ORDER BY nct_id, core_project_num", out / CLINICAL_STUDIES_NAME)
+			_write(con, "SELECT * FROM patents ORDER BY patent_id, core_project_num", out / PATENTS_NAME)
 
 			summary = _summary(con, manifest, inputs, out / PROJECTS_NAME)
 		finally:
@@ -174,7 +214,7 @@ def build(source, out):
 		"summary": summary,
 		"files": {
 			path: {"created": record["created"], "md5": record.get("md5")}
-			for kind in (PROJECT_FILES, FUNDING_FILES, LINK_FILES)
+			for kind in (PROJECT_FILES, FUNDING_FILES, LINK_FILES, CLINICAL_STUDY_FILES, PATENT_FILES)
 			for path, record in inputs[kind]
 		},
 	}
@@ -183,6 +223,8 @@ def build(source, out):
 	return BuildResult(
 		projects=summary["projects"],
 		project_publications=summary["project_publications"],
+		clinical_studies=summary["clinical_studies"],
+		patents=summary["patents"],
 		min_fiscal_year=summary["min_fiscal_year"],
 		max_fiscal_year=summary["max_fiscal_year"],
 	)
@@ -196,8 +238,10 @@ def _inputs(manifest):
 		API_PROJECT_FILES: PROJECT_FILES,
 		FUNDING_FILES: FUNDING_FILES,
 		LINK_FILES: LINK_FILES,
+		CLINICAL_STUDY_FILES: CLINICAL_STUDY_FILES,
+		PATENT_FILES: PATENT_FILES,
 	}
-	inputs = {PROJECT_FILES: [], FUNDING_FILES: [], LINK_FILES: []}
+	inputs = {kind: [] for kind in (PROJECT_FILES, FUNDING_FILES, LINK_FILES, CLINICAL_STUDY_FILES, PATENT_FILES)}
 	present = [(path, record) for path, record in sorted(manifest.files.items()) if (manifest.root / path).is_file()]
 	published_years = {record["key"] for _, record in present if record["doc_type"] == PROJECT_FILES}
 
@@ -238,7 +282,7 @@ def _header(path):
 	with path.open(encoding="utf-8", errors="replace", newline="") as handle:
 		names = next(csv.reader(io.StringIO(handle.readline())), [])
 
-	normal = [name.strip().upper().replace(" ", "_") for name in names]
+	normal = [name.strip().lstrip("\ufeff").upper().replace(" ", "_") for name in names]
 
 	return names, [ALIASES.get(name, name) for name in normal]
 
@@ -320,6 +364,34 @@ def _load_links(con, root, files, work):
 		FROM raw_links
 		WHERE TRY_CAST(trim(PMID) AS BIGINT) IS NOT NULL AND nullif(trim(PROJECT_NUMBER), '') IS NOT NULL
 	""")
+
+
+# Spaces, tabs, and line breaks, as a SQL string: some patent IDs start with a tab.
+WHITESPACE = "' ' || chr(9) || chr(13) || chr(10)"
+
+
+def _load_whole(con, table, root, files, columns, keys):
+	"""Make ``table`` from a whole-file group's plain CSV files.
+
+	``columns`` maps each output column to the file's own column name,
+	normalised as ``_header`` does; one the file lacks is ``NULL``.
+	Values are trimmed of spaces, tabs, and line breaks, and rows without
+	every one of ``keys`` dropped.
+	"""
+	con.execute(f"CREATE TABLE {table} ({', '.join(f'{name} VARCHAR' for name in columns)})")
+
+	for path, _ in files:
+		member = root / path
+		names, normal = _header(member)
+		found = dict(zip(normal, names, strict=True))
+		select = ", ".join(
+			f"nullif(trim(\"{_sql_ident(found[source])}\", {WHITESPACE}), '') AS {name}" if source in found else f"NULL::VARCHAR AS {name}"
+			for name, source in columns.items()
+		)
+		con.execute(f"INSERT INTO {table} SELECT {select} FROM read_csv('{_sql_text(str(member))}', {READ_OPTIONS})")
+
+	where = " AND ".join(f"{key} IS NOT NULL" for key in keys)
+	con.execute(f"CREATE OR REPLACE TABLE {table} AS SELECT DISTINCT * FROM {table} WHERE {where}")
 
 
 def _check_rows(path, record, read):
@@ -456,7 +528,11 @@ def _summary(con, manifest, inputs, projects_path):
 		FROM read_parquet('{_sql_text(str(projects_path))}')
 	""").fetchone()
 	links = con.execute("SELECT count(*), count(DISTINCT pmid) FROM links").fetchone()
-	created = [record["created"] for kind in inputs.values() for _, record in kind]
+	studies = con.execute("SELECT count(*), count(DISTINCT nct_id) FROM clinical_studies").fetchone()
+	patents = con.execute("SELECT count(*), count(DISTINCT patent_id) FROM patents").fetchone()
+	# The clinical studies and patents are written afresh every day, so
+	# only the yearly files say how new the build's data is.
+	created = [record["created"] for kind in (PROJECT_FILES, FUNDING_FILES, LINK_FILES) for _, record in inputs[kind]]
 
 	return {
 		"built_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -467,6 +543,10 @@ def _summary(con, manifest, inputs, projects_path):
 		"total_cost": int(projects[4]) if projects[4] is not None else None,
 		"project_publications": links[0],
 		"publications": links[1],
+		"clinical_studies": studies[0],
+		"nct_ids": studies[1],
+		"patents": patents[0],
+		"patent_ids": patents[1],
 		"newest_source_created": max(created) if created else None,
 		"sample": manifest.sample,
 	}

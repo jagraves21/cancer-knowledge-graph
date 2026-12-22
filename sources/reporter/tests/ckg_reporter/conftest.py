@@ -64,6 +64,32 @@ def entry(group, doc_type, year, file_name, *, to_year=0, created="2025-01-14T15
 	}
 
 
+STUDY_CSV = (
+	'"Core Project Number","ClinicalTrials.gov ID","Study","Study Status"\n'
+	'"R01CA000001","NCT00000102","A ""quoted"" study","COMPLETED"\n'
+	'"R01CA000001","NCT00000102","A ""quoted"" study","COMPLETED"\n'
+	'"P01HL000002","NCT00000104","Two lines\nof title","RECRUITING"\n'
+	'"","NCT00000105","No project","COMPLETED"\n'
+)
+
+PATENT_CSV = (
+	'"PATENT_ID","PATENT_TITLE","PROJECT_ID","PATENT_ORG_NAME"\n'
+	'"\t 1148459","FORMULATIONS","R01CA000001","OHIO STATE UNIVERSITY"\n'
+	'"9446125","ANTIBODIES","R01CA000001","UNIV, A"\n'
+	'"9446125","ANTIBODIES","P01HL000002","UNIV, A"\n'
+	'"","NO ID","R01CA000001",""\n'
+)
+
+
+def details(created="2026-12-20T19:30:35.309Z", rows="3"):
+	"""What GetGroupDetails answers for a whole-file group."""
+	return {
+		"file_id": 0, "display_name": None, "fy": 0, "to_fy": 0, "file_name": None, "created_date": created,
+		"file_size": rows, "file_type": None, "file_group": None, "display_order": 0, "doc_type_code": None,
+		"doc_key_id": None,
+	}
+
+
 class Site:
 	"""A local stand-in for ExPORTER, served by ExporterMirrorServer."""
 
@@ -75,6 +101,17 @@ class Site:
 		file = ExporterFile.from_entry(entry)
 		write_zip(self.root / file.path, members)
 		self.manifest.add_file(file, entry=entry)
+		self.manifest.save()
+
+		return file
+
+	def add_whole(self, group, text, **options):
+		"""Add a whole-file group's CSV, such as the patents."""
+		file = ExporterFile.from_details(group, details(**options))
+		path = self.root / file.path
+		path.parent.mkdir(parents=True, exist_ok=True)
+		path.write_text(text, encoding="utf-8")
+		self.manifest.add_file(file, entry=file.entry)
 		self.manifest.save()
 
 		return file

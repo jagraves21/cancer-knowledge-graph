@@ -6,6 +6,8 @@ import pytest
 
 from ckg_reporter.download import ExporterMirrorServer
 
+from ..conftest import PATENT_CSV
+
 
 def post(url, body):
 	request = urllib.request.Request(url, data=body, method="POST", headers={"Content-Type": "application/json"})
@@ -56,3 +58,24 @@ def test_missing_file(site, path):
 def test_needs_a_manifest(tmp_path):
 	with pytest.raises(FileNotFoundError, match="manifest.json"):
 		ExporterMirrorServer(tmp_path)
+
+
+@pytest.mark.parametrize("path", ["services/exporter/GetGroupDetails", "services/exporter/getGroupDetails"])
+def test_describes_a_whole_file_group(site, path):
+	site.add_whole("PATENT", PATENT_CSV, created="2026-12-21T08:00:00Z")
+
+	with ExporterMirrorServer(site.root) as server:
+		patents = post(server.url + path, b'{"file_group": "PATENT"}')
+		studies = post(server.url + path, b'{"file_group": "CLINICALSTUDY"}')
+
+	assert patents["created_date"] == "2026-12-21T08:00:00Z" and patents["file_size"] == "3"
+	assert studies["created_date"] is None
+
+
+def test_serves_a_csv(site):
+	site.add_whole("PATENT", PATENT_CSV)
+
+	with ExporterMirrorServer(site.root) as server:
+		with urllib.request.urlopen(server.url + "services/exporter/DownloadFromDocService?DocType=EXPPAT&KeyId=1") as response:
+			assert response.headers["Content-Type"] == "text/csv"
+			assert response.read().decode("utf-8") == PATENT_CSV
