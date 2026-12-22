@@ -16,6 +16,8 @@ SHARED_SCRIPTS = [
 	"config.js",
 	"js/api.js",
 	"js/util.js",
+	"js/layout.js",
+	"js/panel.js",
 	"js/nav.js",
 ]
 

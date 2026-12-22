@@ -42,8 +42,8 @@ The website only reads data. It never downloads or builds any, and it opens ever
 |---|---|---|
 | Trends (`index.html`) | Papers and NIH dollars per year for the cancer terms you pick. | MeSH, PubMed, and RePORTER |
 | Breakdown (`breakdown.html`) | A term's papers per year, split by its subterms. | MeSH and PubMed |
-| Profile (`profile.html`) | A term's kinds of research, drugs, techniques, and funders, and where its NIH dollars go. | MeSH, PubMed, and RePORTER |
-| Landscape (`landscape.html`) | Every cancer term at once: which are growing, how they rank, and what NIH spends on them. | MeSH, PubMed, and RePORTER |
+| Profile (`profile.html`) | A term's kinds of research, drugs, techniques, and funders, and where its NIH dollars go, each on its own tab. | MeSH, PubMed, and RePORTER |
+| Landscape (`landscape.html`) | Every cancer term at once: which are growing, how they rank, and what NIH spends on them, each on its own tab. | MeSH, PubMed, and RePORTER |
 | Tree (`tree.html`) | Where each term sits in the MeSH tree. | MeSH and PubMed |
 
 ## Files the Website Uses
@@ -79,4 +79,4 @@ The server still starts, and `/api/v1/status` says which database is down.
 | Missing Database | What Happens |
 |---|---|
 | `mesh.duckdb` or `pubmed.duckdb` | No page can show its data. |
-| `reporter.duckdb` | Breakdown and Tree work in full. On Trends, Profile, and Landscape, the parts about NIH projects and dollars show an error, and the rest works. |
+| `reporter.duckdb` | Breakdown and Tree work in full. On Trends, Profile, and Landscape, a notice takes the place of the parts about NIH projects and dollars, and the rest works. |

@@ -118,12 +118,6 @@ var scatterChart = (function () {
 				.attr("x2", frame.plotWidth)
 				.attr("y1", y(reference.y))
 				.attr("y2", y(reference.y));
-
-			plot.append("text")
-				.attr("class", "reference-label")
-				.attr("x", 4)
-				.attr("y", y(reference.y) - 5)
-				.text(reference.name);
 		});
 
 		var tooltip = chartParts.tooltip(frame);
@@ -169,6 +163,15 @@ var scatterChart = (function () {
 				}
 			});
 		}
+
+		// Over the dots, so a crowd of them does not hide the name.
+		references.forEach(function (reference) {
+			plot.append("text")
+				.attr("class", "reference-label")
+				.attr("x", 4)
+				.attr("y", y(reference.y) - 5)
+				.text(reference.name);
+		});
 
 		addLabels(plot, points, x, y, frame, placed);
 	}

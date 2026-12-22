@@ -25,8 +25,8 @@
 var heatmapChart = (function () {
 	var ROW_HEIGHT = 22;
 	var MARGIN = {top: 24, right: 8, bottom: 28};
-	var NAMES = {width: 230, length: 34};
-	var NARROW_NAMES = {width: 124, length: 18};
+	var NAMES = {width: 230};
+	var NARROW_NAMES = {width: 124};
 	var CELL_WIDTH = 9; // the least
 	var NARROW_CELL_WIDTH = 18;
 
@@ -88,7 +88,8 @@ var heatmapChart = (function () {
 			.attr("y", function (_, i) { return y(i) + y.bandwidth() / 2; })
 			.attr("dy", "0.35em")
 			.attr("text-anchor", "end")
-			.text(function (r) { return chartParts.truncate(r.name, names.length); })
+			.text(function (r) { return r.name; })
+			.call(chartParts.fit, names.width - 12)
 			.append("title")
 			.text(function (r) { return r.name; });
 

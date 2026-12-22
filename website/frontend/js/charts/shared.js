@@ -5,7 +5,7 @@
  *   chartParts.frame(container, options)       the svg, sizes, and plot group
  *   chartParts.yearAxis(plot, x, years, frame) years along the bottom, as whole numbers
  *   chartParts.valueAxis(plot, y, format, frame) values up the left, with grid lines
- *   chartParts.axisTitle(frame, text)           the rotated y axis title
+ *   chartParts.axisTitle(frame, text)           the y axis title: rotated, or on a phone above the plot
  *   chartParts.provisionalBand(plot, x, years, from, frame)
  *   chartParts.endLabels(plot, labels, frame)   names at the right of the plot
  *   chartParts.tooltip(frame)                   a hover box: {show(title, rows, px, py), hide()}
@@ -15,6 +15,7 @@
  *                                               a shaded bar from 0 to max, above a chart
  *   chartParts.isNarrow(container)              whether to draw the phone version
  *   chartParts.truncate(text, length)
+ *   chartParts.fit(texts, width)                shortens drawn names to a width in pixels
  *
  * A chart in a hidden tab or view has no width, so every chart draws
  * nothing then; the page draws it again once it is shown.
@@ -22,7 +23,7 @@
 
 var chartParts = (function () {
 	var MARGIN = {top: 24, right: 16, bottom: 36, left: 64};
-	var NARROW_MARGIN = {top: 24, right: 8, bottom: 36, left: 54};
+	var NARROW_MARGIN = {top: 40, right: 8, bottom: 36, left: 46};
 	var NARROW = 560;
 	var END_LABEL_WIDTH = 170;
 	var LABEL_GAP = 14;
@@ -99,6 +100,16 @@ var chartParts = (function () {
 
 	function axisTitle(frameInfo, text) {
 		if (!text) {
+			return;
+		}
+
+		// A phone's narrow margin holds only the values.
+		if (isNarrow(frameInfo.container)) {
+			frameInfo.svg.append("text")
+				.attr("class", "axis-title")
+				.attr("y", 12)
+				.text(text)
+				.call(fit, frameInfo.width);
 			return;
 		}
 
@@ -274,10 +285,24 @@ var chartParts = (function () {
 		return text.length > length ? text.slice(0, length - 1) + "…" : text;
 	}
 
+	// Letters differ in width, so a name that has to fit is measured, not counted.
+	function fit(texts, width) {
+		texts.each(function () {
+			var name = this.textContent;
+			var length = name.length;
+
+			while (length > 1 && this.getComputedTextLength() > width) {
+				length--;
+				this.textContent = name.slice(0, length).trimEnd() + "…";
+			}
+		});
+	}
+
 	return {
 		axisTitle: axisTitle,
 		endLabels: endLabels,
 		fitsEndLabels: fitsEndLabels,
+		fit: fit,
 		frame: frame,
 		hasProvisional: hasProvisional,
 		hover: hover,

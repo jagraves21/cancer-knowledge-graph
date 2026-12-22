@@ -237,12 +237,22 @@ select {
 	gap: 10px 18px;
 	align-items: center;
 	flex-wrap: wrap;
+	min-width: 0;
 }
 
 .field {
 	display: flex;
 	gap: 6px;
 	align-items: center;
+	min-width: 0;
+}
+
+.field-group,
+.field {
+	max-width: 100%;
+}
+
+.field select {
 	min-width: 0;
 }
 
@@ -261,13 +271,9 @@ select {
 	font-weight: 600;
 }
 
-/* Filters are always in view on a laptop, and behind a button on a phone. */
-.filters-button {
-	display: none;
-}
-
 .button {
-	display: inline-block;
+	display: inline-flex;
+	align-items: center;
 	padding: 6px 14px;
 	border: 1px solid var(--border);
 	border-radius: 6px;
@@ -281,6 +287,11 @@ select {
 
 .button:hover {
 	border-color: var(--text-secondary);
+}
+
+/* Filters are always in view on a laptop, and behind a button on a phone. */
+.filters-button {
+	display: none;
 }
 
 .checkbox {
@@ -993,6 +1004,10 @@ td.actions {
 	fill: var(--text-primary);
 	font-size: 13px;
 	font-variant-numeric: tabular-nums;
+	/* A rim in the card's color, so names read over the lines. */
+	paint-order: stroke;
+	stroke: var(--surface-1);
+	stroke-width: 3px;
 }
 
 .bar-chart .zero {
@@ -1276,11 +1291,11 @@ tfoot td:first-child {
 	paint-order: stroke;
 	stroke: var(--surface-1);
 	stroke-width: 3px;
+	pointer-events: none;
 }
 
 .chart .point-labels text {
 	fill: var(--text-primary);
-	pointer-events: none;
 }
 
 .chart.scatter {
@@ -1710,7 +1725,7 @@ tfoot td:first-child {
 	}
 
 	.filters-button {
-		display: inline-block;
+		display: inline-flex;
 	}
 
 	.filters {

@@ -22,6 +22,7 @@ var barChart = (function () {
 	var ROW_HEIGHT = 30;
 	var BAR_HEIGHT = 18;
 	var MARGIN = {top: 8, right: 96, bottom: 28, left: 220};
+	var LOSS_ROOM = 56;
 	var NARROW_ROW_HEIGHT = 44;
 	var NARROW_MARGIN = {top: 4, right: 12, bottom: 28, left: 12};
 
@@ -41,6 +42,7 @@ var barChart = (function () {
 		var margin = narrow ? NARROW_MARGIN : MARGIN;
 		var rowHeight = narrow ? NARROW_ROW_HEIGHT : ROW_HEIGHT;
 		var room = narrow ? 1 : 1.3; // Past the longest bars, for their values.
+		var losses = rows.some(function (r) { return r.value < 0; });
 		var width = container.clientWidth;
 		var plotWidth = Math.max(120, width - margin.left - margin.right);
 		var plotHeight = rows.length * rowHeight;
@@ -50,7 +52,7 @@ var barChart = (function () {
 		var x = d3.scaleLinear()
 			.domain([Math.min(0, extent[0] * room), Math.max(0, extent[1] * room)])
 			.nice()
-			.range([0, plotWidth]);
+			.range([losses && !narrow ? LOSS_ROOM : 0, plotWidth]); // Keeps a loss's value off the names.
 
 		if (x.domain()[0] === x.domain()[1]) {
 			x.domain([-1, 1]);
@@ -96,6 +98,14 @@ var barChart = (function () {
 			.attr("rx", 2)
 			.attr("fill", function (r) { return r.color || null; });
 
+		// The zero line, over the bars and under the names.
+		plot.append("line")
+			.attr("class", "zero")
+			.attr("x1", x(0))
+			.attr("x2", x(0))
+			.attr("y1", 0)
+			.attr("y2", plotHeight);
+
 		// Names on the left, outside the plot, or above the bars.
 		var textY = narrow ? 11 : rowHeight / 2;
 
@@ -117,14 +127,6 @@ var barChart = (function () {
 			.attr("dy", "0.35em")
 			.attr("text-anchor", function (r) { return narrow || r.value < 0 ? "end" : "start"; })
 			.text(function (r) { return r.label !== undefined ? r.label : formatValue(r.value); });
-
-		// The zero line, over the bars.
-		plot.append("line")
-			.attr("class", "zero")
-			.attr("x1", x(0))
-			.attr("x2", x(0))
-			.attr("y1", 0)
-			.attr("y2", plotHeight);
 	}
 
 	return {

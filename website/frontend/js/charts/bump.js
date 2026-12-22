@@ -16,9 +16,9 @@
  *   label            what the chart shows, for screen readers
  *
  * Names sit at both ends: at the left by the first rank and at the right
- * by the last, or on a phone only at the right. Hovering a line or a name brings it forward and fades the
- * rest; the tooltip lists its rank and value in every period. The chart
- * sets its own height from the number of ranks.
+ * by the last, or on a phone only at the right. Hovering a line or a name
+ * brings it forward and fades the rest; the tooltip lists its rank and
+ * value in every period. The chart sets its own height from the number of ranks.
  */
 
 var bumpChart = (function () {
@@ -136,7 +136,8 @@ var bumpChart = (function () {
 					.attr("y", y(s.ranks[end[0]].rank))
 					.attr("dy", "0.35em")
 					.attr("text-anchor", end[1])
-					.text(s.ranks[end[0]].rank + ". " + chartParts.truncate(s.name, 24));
+					.text(s.ranks[end[0]].rank + ". " + s.name)
+					.call(chartParts.fit, (end[1] === "end" ? margin.left : margin.right) - 12);
 
 				if (options.onSelect && s.selectable !== false) {
 					text.attr("class", "bump-label link")

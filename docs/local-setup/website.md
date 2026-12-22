@@ -100,7 +100,7 @@ All three should say `"available":true`:
 {"stores":[{"name":"pubmed","available":true},{"name":"mesh","available":true},{"name":"reporter","available":true}]}
 ```
 
-Then open <http://127.0.0.1:8080/>, type `lung` in the search box, and pick **Lung Neoplasms**. A chart of papers per year appears with a table under it. With the quick build the numbers are small and the chart is sparse, which is expected.
+Then open <http://127.0.0.1:8080/>, type `lung` in the search box, and pick **Lung Neoplasms**. A chart of papers per year appears, and **Table** above it shows the same numbers as a table. With the quick build the numbers are small and the chart is sparse, which is expected.
 
 ### Summary
 
@@ -208,10 +208,10 @@ In PowerShell, put each `uv run` command on one line: where a line ends with `\`
 
 | Problem | Cause and Fix |
 |---|---|
-| The page says the server is missing data, or that a store is unavailable. | The API could not open a database. Its terminal says why when it starts, usually `no file at ...`. Check that you made the builds named in the file you copied to `webapp.toml`, up to their DuckDB steps, and that you started the server from the repository root. |
+| The page says that data is not available. | The API could not open a database. Its terminal says why when it starts, usually `no file at ...`. Check that you made the builds named in the file you copied to `webapp.toml`, up to their DuckDB steps, and that you started the server from the repository root. |
 | `serve.py` says it cannot read `webapp.toml`. | You have not copied a config file yet. See [Configuring the API](#configuring-the-api). |
 | The page loads but shows no data, and the browser console mentions CORS (Example 2). | The page's address must match `--cors-origins` exactly. `http://localhost:8000` and `http://127.0.0.1:8000` are different addresses to a browser, so open the one you listed, or list both: `--cors-origins http://127.0.0.1:8000 http://localhost:8000`. |
-| The page shows a network error (Example 2). | The API is not running, or `apiBase` in `config.js` has the wrong port. Opening `apiBase` plus `/status` in the browser should show the status JSON. |
+| The page says it could not reach its server. | The API is not running, or in Example 2, `apiBase` in `config.js` has the wrong port. Opening `apiBase` plus `/status` in the browser should show the status JSON. |
 | The page still calls the old address after changing `config.js`. | The browser cached the old file. Reload with Shift held down. |
 | The browser console shows a 404 for `config.js`. | It was not copied from `examples/`. The page still works on one server, because `apiBase` defaults to `/api/v1`, but Example 2 needs the file. |
 | `address already in use` | Another program has the port. Stop it, or [use another port](#use-another-port). |
