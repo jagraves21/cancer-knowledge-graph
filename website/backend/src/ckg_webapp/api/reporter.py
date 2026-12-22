@@ -10,6 +10,8 @@ from fastapi import (
 
 from ..exceptions import InvalidRequestError, NotFoundError
 from ..models import (
+	CancerCategoriesResponse,
+	CancerCategoryModel,
 	CancerTermDollarsResponse,
 	DollarGroupModel,
 	DollarsPerYearResponse,
@@ -22,7 +24,7 @@ from ..models import (
 	YearAwardsModel,
 	YearDollarsModel,
 )
-from ..services import cancer_term_dollars, dollars_per_year, term_dollars, term_dollars_by, yearly_totals
+from ..services import cancer_category_dollars, cancer_term_dollars, dollars_per_year, term_dollars, term_dollars_by, yearly_totals
 from ..services.landscape import default_periods
 from ..services.reporter import (
 	DEFAULT_GROUPS,
@@ -439,4 +441,62 @@ def cancer_term_dollars_endpoint(
 		all_cancer=_funding_model(result.all_cancer),
 		terms=[_funding_model(term) for term in result.terms],
 		excluded=result.excluded,
+	)
+
+
+@router.get(
+	"/cancer-categories",
+	response_model=CancerCategoriesResponse,
+	summary="Sum NIH's dollars in its own cancer categories",
+	description=(
+		"Returns the dollars NIH awarded over a span of fiscal years in each of its own cancer "
+		"spending categories, such as Cancer, Lung Cancer, and Pediatric Cancer. NIH's RCDC system "
+		"gives each award its categories from the award's text, from FY2008 on, and an award counts "
+		"in full in every category it has, so the categories overlap. Each category comes with the "
+		"MeSH term it matches, when one does. Without years, the span is the five newest fiscal "
+		"years with dollars."
+	),
+	operation_id="get_reporter_cancer_categories",
+	response_description="NIH's dollars per cancer category.",
+	responses={
+		422: {
+			"description": "Only one of the years, or start_year after end_year.",
+			"content": {"application/json": {"example": {"detail": "start_year (2020) is after end_year (2010)"}}},
+		},
+		**_UNAVAILABLE,
+	},
+)
+def cancer_categories_endpoint(
+	database: Annotated[Database, Depends(get_database)],
+	start_year: Annotated[
+		int | None,
+		Query(ge=1000, le=9999, description="First fiscal year to sum; give end_year too."),
+	] = None,
+	end_year: Annotated[
+		int | None,
+		Query(ge=1000, le=9999, description="Last fiscal year to sum; give start_year too."),
+	] = None,
+) -> CancerCategoriesResponse:
+	database.require(*STORES)
+
+	try:
+		result = cancer_category_dollars(database.cursor(), start_year=start_year, end_year=end_year)
+	except InvalidRequestError as exc:
+		logger.warning("Invalid request: start_year=%s, end_year=%s, error=%s", start_year, end_year, exc)
+		raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+	return CancerCategoriesResponse(
+		start_year=result.start_year,
+		end_year=result.end_year,
+		categories=[
+			CancerCategoryModel(
+				name=item.category.name,
+				names=list(item.category.names),
+				ui=item.category.ui,
+				first_year=item.first_year,
+				dollars=item.dollars,
+				awards=item.awards,
+			)
+			for item in result.categories
+		],
 	)

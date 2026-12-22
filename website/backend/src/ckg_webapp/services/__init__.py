@@ -1,4 +1,5 @@
 from .breakdown import subterm_counts
+from .categories import cancer_category_dollars
 from .cotopics import co_topics
 from .evidence import publication_types_per_year
 from .funding import funding
@@ -15,6 +16,7 @@ from .status import get_status
 
 
 __all__ = [
+	"cancer_category_dollars",
 	"cancer_term_dollars",
 	"co_topics",
 	"dollars_per_year",
