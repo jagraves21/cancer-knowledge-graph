@@ -20,7 +20,12 @@ jobs:
   # packages with changed files, plus every package that depends on
   # them. New packages are discovered from the workspace members, so
   # this file never needs a package list.
-  changes:
+  #
+  # The linter runs here too, rather than in a job of its own, because
+  # starting a runner takes longer than linting. When no package is
+  # affected, such as for a change to documentation, everything after
+  # the selection is skipped, and this is the only runner that starts.
+  check:
     runs-on: ubuntu-latest
     outputs:
       packages: ${{ steps.affected.outputs.packages }}
@@ -29,11 +34,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@v6
-        with:
-          python-version: "3.12"
-      - name: Test the selection script
-        run: uv run --isolated --no-project --with pytest pytest -q .github/scripts/tests
       - name: Select affected packages
         id: affected
         env:
@@ -52,29 +52,32 @@ jobs:
           else
             python3 "$script" --all --github-output
           fi
-
-  lint:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - if: steps.affected.outputs.any == 'true'
+        uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"
-      - run: uv sync --all-packages --locked
-      - run: uv run ruff check
+      - name: Test the selection script
+        if: steps.affected.outputs.any == 'true'
+        run: uv run --isolated --no-project --with pytest pytest -q .github/scripts/tests
+      - name: Lint
+        if: steps.affected.outputs.any == 'true'
+        run: |
+          uv sync --all-packages --locked
+          uv run ruff check
 
   # One job per affected package and Python version. Job names change
   # with the packages, so branch protection should require "ci-passed"
   # below, not these.
   test:
-    needs: changes
-    if: needs.changes.outputs.any == 'true'
+    needs: check
+    # Run even if the linter failed, so one push shows every problem.
+    if: ${{ !cancelled() && needs.check.outputs.any == 'true' }}
     runs-on: ubuntu-latest
     name: test ${{ matrix.package.path }} (py${{ matrix.python-version }})
     strategy:
       fail-fast: false
       matrix:
-        package: ${{ fromJSON(needs.changes.outputs.packages) }}
+        package: ${{ fromJSON(needs.check.outputs.packages) }}
         python-version: ["3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
@@ -87,10 +90,12 @@ jobs:
 
   # The single required status check for branch protection. It passes
   # when every job above passed or was skipped because nothing it
-  # covers changed, and fails otherwise.
+  # covers changed, and fails otherwise. When no package is affected it
+  # is skipped, which GitHub counts as passing. It is not skipped when
+  # the job above failed, so a failure there still blocks the merge.
   ci-passed:
-    needs: [changes, lint, test]
-    if: always()
+    needs: [check, test]
+    if: ${{ always() && (needs.check.result != 'success' || needs.check.outputs.any == 'true') }}
     runs-on: ubuntu-latest
     steps:
       - name: Check job results
