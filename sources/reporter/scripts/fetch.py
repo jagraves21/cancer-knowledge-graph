@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Copy or sample NIH ExPORTER's project files and link tables into a local directory.
+"""Copy or sample NIH ExPORTER's project files, link tables, clinical studies, and patents into a local directory.
 
 Each file lands at <out>/files/{DocType}/{file name}, with a manifest.json
 at the root, so serve.py can stand in for RePORTER afterwards. Re-running
@@ -8,10 +8,10 @@ any file NIH has rebuilt since.
 
 Examples:
 
-	# Every project file and link table, whole (about 1.3 GB):
+	# Every project file and link table, and the clinical studies and patents, whole (about 1.3 GB):
 	uv run sources/reporter/scripts/fetch.py --out data/reporter/raw
 
-	# A 10% sample of projects; link tables stay whole:
+	# A 10% sample of projects; link tables, clinical studies, and patents stay whole:
 	uv run sources/reporter/scripts/fetch.py --out data/reporter/sample10 --rate 0.1
 
 	# A 1% sample of FY2020 onward, from a local mirror instead of NIH:
@@ -40,7 +40,7 @@ def parse_args():
 		"--group",
 		choices=GROUPS,
 		action="append",
-		help="Fetch only this file group; repeat for both (default both).",
+		help="Fetch only this file group; repeat for more than one (default all).",
 	)
 	parser.add_argument("--first-year", type=int, help="Skip files whose years all come before this one.")
 	parser.add_argument("--last-year", type=int, help="Skip files whose years all come after this one.")

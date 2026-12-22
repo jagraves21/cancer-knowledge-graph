@@ -4,6 +4,8 @@
 makes, from what ``fetch_mirror`` recorded in ``manifest.json``:
 
 - ``POST /services/exporter/allFilesInfo`` lists a group's files on disk;
+- ``POST /services/exporter/GetGroupDetails`` describes a whole-file
+  group (clinical studies, patents), with no date when it is not on disk;
 - ``GET /services/exporter/DownloadFromDocService?DocType=...&KeyId=...``
   serves a file directly (RePORTER answers with a redirect).
 
@@ -20,7 +22,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from .client import DOWNLOAD_PATH, LIST_PATH
+from .client import DETAILS_PATH, DOWNLOAD_PATH, LIST_PATH
 from .manifest import MANIFEST_NAME, Manifest
 
 
@@ -35,7 +37,14 @@ class ExporterRequestHandler(BaseHTTPRequestHandler):
 		super().__init__(*args, **kwargs)
 
 	def do_POST(self):
-		if urlsplit(self.path).path != "/" + LIST_PATH:
+		path = urlsplit(self.path).path
+
+		# RePORTER's own page asks for getGroupDetails and GetGroupDetails alike.
+		if path.lower() == "/" + DETAILS_PATH.lower():
+			details = True
+		elif path == "/" + LIST_PATH:
+			details = False
+		else:
 			self.send_error(404, "Not found")
 			return
 
@@ -47,7 +56,15 @@ class ExporterRequestHandler(BaseHTTPRequestHandler):
 			self._send_json(400, {"message": "Not a valid request."})
 			return
 
-		self._send_json(200, self._manifest().entries(group))
+		entries = self._manifest().entries(group)
+
+		if not details:
+			self._send_json(200, entries)
+		elif entries:
+			self._send_json(200, entries[0])
+		else:
+			# No date, so ExporterClient lists no file for the group.
+			self._send_json(200, {"file_id": 0, "created_date": None, "file_size": None, "file_group": None})
 
 	def do_GET(self):
 		url = urlsplit(self.path)
@@ -67,7 +84,7 @@ class ExporterRequestHandler(BaseHTTPRequestHandler):
 			return
 
 		self.send_response(200)
-		self.send_header("Content-Type", "application/zip")
+		self.send_header("Content-Type", "text/csv" if file.suffix.lower() == ".csv" else "application/zip")
 		self.send_header("Content-Length", str(file.stat().st_size))
 		self.send_header("Content-Disposition", f'attachment; filename="{file.name}"')
 		self.end_headers()

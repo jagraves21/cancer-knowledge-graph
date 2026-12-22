@@ -5,12 +5,14 @@ and a ``manifest.json``. Serve it with ``scripts/serve.py`` and it can
 stand in for RePORTER's site.
 
 NIH publishes no checksums, so each download is checked by reading the
-whole ZIP (every member's CRC) before it is kept. With a sample rate,
-project files keep only the rows of sampled projects; link tables are
-always kept whole, as they are small and are what joins a PubMed sample
-to its grants.
+whole ZIP (every member's CRC) before it is kept; the clinical studies
+and patents, plain CSV files, are checked for their header. With a
+sample rate, project files keep only the rows of sampled projects; link
+tables, clinical studies, and patents are always kept whole, as they
+are small and are what joins a sample to papers, trials, and patents.
 """
 
+import csv
 import logging
 import os
 import zipfile
@@ -21,7 +23,7 @@ from ckg_utils.progress import Progress
 
 from ..sample import sample_zip
 from ..sample.files import UnexpectedFileError
-from .client import GROUPS, PROJECT
+from .client import GROUPS, PROJECT, WHOLE_FILES
 from .manifest import Manifest
 
 
@@ -63,11 +65,12 @@ def fetch_mirror(
 	Args:
 		client: An ``ExporterClient`` for RePORTER or for a mirror.
 		root: Local directory standing for the site.
-		groups: Which of ``"PROJECT"`` and ``"LINK"`` to fetch.
+		groups: Which of ``"PROJECT"``, ``"LINK"``, ``"CLINICALSTUDY"``, and
+			``"PATENT"`` to fetch.
 		first_year: Skip files whose years all come before this one.
 		last_year: Skip files whose years all come after this one.
 		rate: Keep this fraction of projects (0 to 1) in project files;
-			``None`` copies files whole. Link tables are always whole.
+			``None`` copies files whole. Other files are always whole.
 		salt: Salt for the project hash; another salt gives another sample.
 		overwrite: Fetch files again even if already present.
 		progress: A ``ckg_utils.progress.Progress`` told of each file
@@ -78,7 +81,8 @@ def fetch_mirror(
 
 	Raises:
 		ckg_reporter.sample.UnexpectedFileError: If a download is not a
-			whole ZIP of CSV files.
+			whole ZIP of CSV files, or for clinical studies and patents,
+			a CSV with the expected header.
 		ckg_reporter.download.SampleMismatchError: If ``root`` was filled
 			with other sample settings.
 	"""
@@ -157,7 +161,10 @@ def _fetch(client, manifest, file, rate, salt, progress):
 	try:
 		logger.debug("Downloading %s", file.path)
 		client.transport.download(client.download_url(file), part, progress=progress.item_update)
-		_check_zip(part, client.download_url(file))
+		if file.all_years:
+			_check_csv(part, client.download_url(file), WHOLE_FILES[file.group][2])
+		else:
+			_check_zip(part, client.download_url(file))
 
 		if rate is None:
 			os.replace(part, target)
@@ -201,3 +208,14 @@ def _check_zip(path, url):
 def _approximate_size(size):
 	"""A size in ExPORTER's style, such as ``"~63MB"``."""
 	return f"~{max(1, round(size / 1_000_000))}MB"
+
+
+def _check_csv(path, url, header):
+	"""Raise ``UnexpectedFileError`` unless ``path`` is a CSV that starts with ``header``."""
+	with path.open(encoding="utf-8-sig", errors="replace", newline="") as handle:
+		first = handle.readline()
+
+	names = next(csv.reader([first]), [])
+
+	if tuple(name.strip() for name in names) != header:
+		raise UnexpectedFileError(f"{url} did not send the expected CSV; it starts with {first[:120]!r}")

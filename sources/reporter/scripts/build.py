@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write Parquet files of NIH projects and their papers from ExPORTER's files.
+"""Write Parquet files of NIH projects, their papers, clinical studies, and patents.
 
 --in is a directory filled by fetch.py, or a site to read from (NIH's,
 or a mirror started by serve.py). A site is first copied, or sampled
@@ -8,7 +8,9 @@ afterwards.
 
 The output directory gets projects.parquet (one row per award per
 fiscal year: costs, institutes, organization, PIs, spending categories),
-project_publications.parquet (PMID and core project number), and
+project_publications.parquet (PMID and core project number),
+clinical_studies.parquet (ClinicalTrials.gov ID and core project
+number), patents.parquet (patent number and core project number), and
 build.json, which summarises the build. Load it into DuckDB with
 libs/ckg_duckdb/scripts/load.py.
 
@@ -81,7 +83,10 @@ def main():
 		sys.exit(f"Error: {error}")
 
 	years = f"FY{result.min_fiscal_year} to FY{result.max_fiscal_year}"
-	print(f"{result.projects:,} project rows ({years}) and {result.project_publications:,} paper links in {args.out}.")
+	print(
+		f"{result.projects:,} project rows ({years}), {result.project_publications:,} paper links, "
+		f"{result.clinical_studies:,} clinical study links, and {result.patents:,} patent links in {args.out}."
+	)
 
 
 if __name__ == "__main__":
