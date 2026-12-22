@@ -4,6 +4,7 @@ from .cotopics import co_topics
 from .evidence import publication_types_per_year
 from .funding import funding
 from .landscape import term_growth, term_year_counts
+from .papers import term_papers
 from .pubmed import (
 	papers_per_year,
 	publications_per_year,
@@ -30,6 +31,7 @@ __all__ = [
 	"term_dollars",
 	"term_dollars_by",
 	"term_growth",
+	"term_papers",
 	"tree_children",
 	"tree_locations",
 	"term_year_counts",

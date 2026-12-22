@@ -599,6 +599,41 @@ td.actions {
 	margin-top: 4px;
 }
 
+/* Papers and their grants (Profile) */
+
+.pager {
+	display: flex;
+	gap: 16px;
+	align-items: baseline;
+	color: var(--text-secondary);
+	font-size: 14px;
+}
+
+.papers th,
+.papers td {
+	text-align: left;
+	vertical-align: top;
+}
+
+.papers .grants-cell {
+	min-width: 40ch;
+	white-space: normal;
+}
+
+.grants {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.grants li + li {
+	margin-top: 4px;
+}
+
+.grants .grant-details {
+	color: var(--text-secondary);
+}
+
 /* Table */
 
 .table-wrap {
