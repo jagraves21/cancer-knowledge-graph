@@ -8,7 +8,7 @@ the mirror in <out>.
 
 Example:
 
-	uv run sources/pubmed/scripts/fetch_recent.py --out data/pubmed/raw --since 2026-12-14
+	uv run sources/pubmed/scripts/fetch_recent.py --out data/pubmed/raw --since 2026-12-22
 """
 
 import argparse
