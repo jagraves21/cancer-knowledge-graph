@@ -36,6 +36,15 @@
 		</div>
 
 		<section class="controls" aria-label="Options">
+			<div class="search" data-tabs="growth dollars trials map ranks">
+				<label for="term-search">Find a Cancer Term</label>
+				<input id="term-search" type="search" autocomplete="off"
+					placeholder="e.g. lung, breast, leukemia" aria-controls="search-results">
+				<ul id="search-results" class="search-results" hidden></ul>
+			</div>
+
+			<ul id="selected-terms" class="selected-terms" aria-label="Chosen term" data-tabs="growth dollars trials map ranks"></ul>
+
 			<div class="options">
 				<div class="field-group" data-tabs="growth map">
 					<label class="field">
@@ -254,6 +263,7 @@
 	<script src="js/panel.js"></script>
 	<script src="js/nav.js"></script>
 	<script src="js/address-terms.js"></script>
+	<script src="js/term-picker.js"></script>
 	<script src="js/charts/shared.js"></script>
 	<script src="js/charts/scatter.js"></script>
 	<script src="js/charts/bump.js"></script>

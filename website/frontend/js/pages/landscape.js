@@ -7,7 +7,7 @@
  * a recent one (up). By default growth is the change in the term's share
  * of cancer papers, so a term that only keeps pace with cancer research
  * sits on the "keeps pace" line; Show switches to the change in papers.
- * Clicking a dot offers the term on the other pages.
+ * Clicking a dot chooses its term.
  *
  * Dollars and papers (cancer-term-dollars): every cancer term as a dot,
  * by its NIH dollars over a span of fiscal years (across) and its papers
@@ -35,10 +35,11 @@
  * table, with links to the MeSH term each matches. Without typed years
  * the span is the recent period of Rising and Falling.
  *
- * The map and the ranks share one chosen term: zooming into a term on the
- * map ranks its subterms, and ranking a term zooms the map to it. A term
- * with no subterms is marked among those of the term above it. The term is
- * also carried to and from the other pages.
+ * All but the categories share one chosen term, from the search box, a dot,
+ * a place on the map, or a name in the ranks. The scatters ring its dot, or
+ * say why it has none, the map zooms to it, and the ranks are of its
+ * subterms. A term with no subterms is marked among those of the term above
+ * it. The term is also carried to and from the other pages.
  *
  * Each is a tab, loaded when it is first opened, and again only after an
  * option it depends on changes. Rising and falling and the map share one
@@ -115,6 +116,9 @@
 		trialsYearError: document.getElementById("trials-year-error"),
 		dollarsYearError: document.getElementById("dollars-year-error"),
 		categoriesYearError: document.getElementById("categories-year-error"),
+		search: document.getElementById("term-search"),
+		results: document.getElementById("search-results"),
+		chips: document.getElementById("selected-terms"),
 		tabOptions: document.querySelectorAll("[data-tabs]"),
 		earlierStart: document.getElementById("earlier-start"),
 		earlierEnd: document.getElementById("earlier-end"),
@@ -167,12 +171,9 @@
 
 	var state = {
 		growth: null, // the last term-growth response
-		picked: null, // ui of the dot clicked
 		funding: null, // the last cancer-term-dollars response
-		fundingPicked: null, // ui of the dollars dot clicked
 		trials: null, // the last cancer-term-trials response
-		trialsPicked: null, // ui of the trials dot clicked
-		term: null, // the term chosen on the map or in the ranks, {ui, name}
+		term: null, // the chosen term, {ui, name}
 		mapPlace: null, // the tree number chosen on the map, or null to use the term's first
 		mapNumbers: [], // the tree numbers of a chosen term that is not on the map
 		mapPath: MAP_ROOT, // the tree number the map shows the children of
@@ -215,6 +216,18 @@
 	var updateFilters = layout.filters();
 	var startTab = "growth"; // from the address bar
 
+	var picker = termPicker.create({
+		search: elements.search,
+		results: elements.results,
+		chips: elements.chips,
+		max: 1,
+		menu: {},
+		onChange: function (terms) {
+			chooseTerm(terms[0] || null);
+			openTab(tabs.current());
+		},
+	});
+
 	// ---- Start up ----
 
 	function start() {
@@ -254,6 +267,7 @@
 		util.onRedraw(redrawTab);
 		util.checkStores(elements.message);
 		tabs.show(startTab);
+		nameTerm();
 	}
 
 	function openTab(id) {
@@ -410,9 +424,9 @@
 			references: chosen.measure === "share"
 				? [{y: 1, name: "Keeps Pace with Cancer Research"}]
 				: [{y: 1, name: "No Change"}, {y: 1 + body.growth, name: "All Cancer Papers " + scatterChart.formatRatio(1 + body.growth)}],
-			selected: state.picked,
+			selected: state.term && state.term.ui,
 			onSelect: function (point) {
-				state.picked = point.id;
+				chooseTerm({ui: point.id, name: point.name});
 				growth.redraw();
 			},
 			label: measure.axis + " from " + earlier + " to " + recent + " against papers a year, for every cancer term shown",
@@ -448,11 +462,11 @@
 			};
 		});
 
-		return nameDots(points, state.picked);
+		return nameDots(points);
 	}
 
-	// Marks the dots to name: the highest and lowest (by rank, or by y) among the bigger half, the biggest, and the one picked.
-	function nameDots(points, picked, rank) {
+	// Marks the dots to name: the highest and lowest (by rank, or by y) among the bigger half, the biggest, and the chosen term.
+	function nameDots(points, rank) {
 		rank = rank || function (p) { return p.y; };
 
 		var median = d3.median(points, function (p) { return p.x; });
@@ -462,7 +476,7 @@
 		bigger.slice(0, LABEL_EXTREMES).concat(bigger.slice(-LABEL_EXTREMES), biggest).forEach(function (p) { p.label = true; });
 
 		points.forEach(function (p) {
-			if (p.id === picked) {
+			if (state.term && p.id === state.term.ui) {
 				p.label = true;
 			}
 		});
@@ -470,24 +484,44 @@
 		return points;
 	}
 
-	// The clicked term, with links to look at it more closely.
-	function renderPicked(body) {
-		var term = body.terms.filter(function (item) { return item.ui === state.picked; })[0];
+	// The chosen term under a scatter, with links to look at it more closely:
+	// describe(term) has its numbers. Without the term among those listed, a
+	// warning has missing, the reason.
+	function renderChosen(section, element, terms, describe, missing) {
+		element.innerHTML = "";
+		element.hidden = true;
 
-		elements.picked.innerHTML = "";
-		elements.picked.hidden = !term;
+		if (!state.term) {
+			return;
+		}
 
-		if (!term) {
+		var term = terms.filter(function (item) { return item.ui === state.term.ui; })[0];
+		var isRoot = state.term.ui === ROOT_TERM.ui;
+
+		if (!term && !isRoot) {
+			section.warn(termName() + " has no dot here: " + missing);
 			return;
 		}
 
 		var name = document.createElement("strong");
-		name.textContent = term.name;
-		elements.picked.appendChild(name);
-		elements.picked.appendChild(nav.termMenu(term));
-		elements.picked.appendChild(document.createTextNode(
-			scatterChart.formatRatio(1 + term.share_growth) + " in share, " + scatterChart.formatRatio(1 + term.growth) + " in papers."
+		name.textContent = isRoot ? ROOT_TERM.name : term.name;
+		element.appendChild(name);
+		element.appendChild(nav.termMenu(isRoot ? ROOT_TERM : term));
+		element.appendChild(document.createTextNode(
+			isRoot ? "This is all cancer research, which the dots are compared with, so it has no dot of its own." : describe(term)
 		));
+		element.hidden = false;
+	}
+
+	function renderPicked(body) {
+		renderChosen(growth, elements.picked, body.terms, function (term) {
+			return scatterChart.formatRatio(1 + term.share_growth) + " in share, " + scatterChart.formatRatio(1 + term.growth) + " in papers.";
+		}, tooFewPapers(body));
+	}
+
+	// Why a term is not in a term-growth answer.
+	function tooFewPapers(body) {
+		return "it has fewer than " + util.formatNumber(body.min_papers) + " papers in the two periods, or none in one of them. Lower At Least to see more terms.";
 	}
 
 	function renderGrowthNotes(body, chosen) {
@@ -607,15 +641,15 @@
 			yLabel: "Papers per $1M Against All Cancer Research (Log Scale)",
 			formatX: util.formatDollars,
 			references: [{y: 1, name: "All Cancer Research, " + d3.format(",.2~f")(rate) + " per $1M"}],
-			selected: state.fundingPicked,
+			selected: state.term && state.term.ui,
 			onSelect: function (point) {
-				state.fundingPicked = point.id;
+				chooseTerm({ui: point.id, name: point.name});
 				funding.redraw();
 			},
 			label: "Papers per $1M against NIH dollars, " + years + ", for every cancer term shown",
 		});
 
-		renderFundingPicked(body, rate);
+		renderFundingPicked(body, rate, years);
 		renderFundingNotes(body);
 		renderFundingTable(body, rate, years);
 	}
@@ -643,27 +677,14 @@
 			};
 		});
 
-		return nameDots(points, state.fundingPicked);
+		return nameDots(points);
 	}
 
-	function renderFundingPicked(body, rate) {
-		var term = body.terms.filter(function (item) { return item.ui === state.fundingPicked; })[0];
-
-		elements.dollarsPicked.innerHTML = "";
-		elements.dollarsPicked.hidden = !term;
-
-		if (!term) {
-			return;
-		}
-
-		var name = document.createElement("strong");
-		name.textContent = term.name;
-		elements.dollarsPicked.appendChild(name);
-		elements.dollarsPicked.appendChild(nav.termMenu(term));
-		elements.dollarsPicked.appendChild(document.createTextNode(
-			util.formatDollars(term.dollars) + ", " + util.formatNumber(term.papers) + " papers, " +
-			d3.format(",.2~f")(perMillion(term)) + " per $1M (" + scatterChart.formatRatio(perMillion(term) / rate) + " against all cancer research)."
-		));
+	function renderFundingPicked(body, rate, years) {
+		renderChosen(funding, elements.dollarsPicked, body.terms, function (term) {
+			return util.formatDollars(term.dollars) + ", " + util.formatNumber(term.papers) + " papers, " +
+				d3.format(",.2~f")(perMillion(term)) + " per $1M (" + scatterChart.formatRatio(perMillion(term) / rate) + " against all cancer research).";
+		}, "NIH projects list fewer than " + util.formatNumber(body.min_papers) + " of its papers from " + years + ", or it has no dollars in them.");
 	}
 
 	function renderFundingNotes(body) {
@@ -783,15 +804,15 @@
 			yLabel: "Trials Started, " + years + " (Log Scale)",
 			formatY: d3.format(",~r"),
 			references: [{perX: rate / 100, name: "All Cancer Research, " + formatRate(rate) + " Trials per 100 Papers"}],
-			selected: state.trialsPicked,
+			selected: state.term && state.term.ui,
 			onSelect: function (point) {
-				state.trialsPicked = point.id;
+				chooseTerm({ui: point.id, name: point.name});
 				trials.redraw();
 			},
 			label: "Trials started against papers, " + years + ", for every cancer term shown",
 		});
 
-		renderTrialsPicked(body, rate);
+		renderTrialsPicked(body, rate, years);
 		renderTrialsNotes(body, untested);
 		renderTrialsTable(body, rate, years);
 	}
@@ -818,27 +839,15 @@
 					{name: "Against All Cancer Research", value: scatterChart.formatRatio(ratio)},
 				],
 			};
-		}), state.trialsPicked, function (p) { return p.ratio; });
+		}), function (p) { return p.ratio; });
 	}
 
-	function renderTrialsPicked(body, rate) {
-		var term = body.terms.filter(function (item) { return item.ui === state.trialsPicked; })[0];
-
-		elements.trialsPicked.innerHTML = "";
-		elements.trialsPicked.hidden = !term;
-
-		if (!term) {
-			return;
-		}
-
-		var name = document.createElement("strong");
-		name.textContent = term.name;
-		elements.trialsPicked.appendChild(name);
-		elements.trialsPicked.appendChild(nav.termMenu(term));
-		elements.trialsPicked.appendChild(document.createTextNode(
-			util.formatNumber(term.trials) + (term.trials === 1 ? " trial, " : " trials, ") + util.formatNumber(term.papers) + " papers, " +
-			formatRate(perHundred(term)) + " per 100 (" + scatterChart.formatRatio(perHundred(term) / rate) + " against all cancer research)."
-		));
+	function renderTrialsPicked(body, rate, years) {
+		renderChosen(trials, elements.trialsPicked, body.terms, function (term) {
+			return util.formatNumber(term.trials) + (term.trials === 1 ? " trial, " : " trials, ") + util.formatNumber(term.papers) + " papers, " +
+				formatRate(perHundred(term)) + " per 100 (" + scatterChart.formatRatio(perHundred(term) / rate) + " against all cancer research)." +
+				(term.trials ? "" : " With no trials it has no dot.");
+		}, "it has fewer than " + util.formatNumber(body.min_papers) + " papers from " + years + ". Lower At Least to see more terms.");
 	}
 
 	function renderTrialsNotes(body, untested) {
@@ -911,16 +920,53 @@
 		elements.trialsTable.appendChild(table);
 	}
 
-	// ---- The term the map and the ranks share ----
+	// ---- The term the tabs share ----
 
-	// Chooses a term, at one of its places when it was chosen on the map. Both tabs
-	// load again when next opened; the caller updates the open one.
+	// Chooses a term, at one of its places when it was chosen on the map, or none
+	// for null. The map and the ranks load again when next opened; the caller
+	// updates the open tab.
 	function chooseTerm(term, place) {
-		state.term = {ui: term.ui, name: term.name};
-		state.mapPlace = place || null;
+		var same = term && state.term && state.term.ui === term.ui;
+
+		state.term = term && {ui: term.ui, name: term.name};
+		state.mapPlace = place || (same ? state.mapPlace : null);
 		stale.add("map");
 		stale.add("ranks");
 		writeAddress();
+	}
+
+	function termName() {
+		return state.term.name || state.term.ui;
+	}
+
+	// Shows the chosen term under the search box, whichever way it was chosen.
+	function showTerm() {
+		var shown = picker.terms()[0];
+		var term = state.term;
+
+		if ((shown && shown.ui) !== (term ? term.ui : undefined) || (term && shown.name !== term.name)) {
+			picker.setTerms(term ? [term] : []);
+		}
+	}
+
+	// A term from the address bar has no name, and not every tab's answer lists it.
+	async function nameTerm() {
+		var term = state.term;
+
+		if (!term || term.name) {
+			return;
+		}
+
+		try {
+			term.name = (await api.treeLocations(term.ui)).name;
+		} catch (error) {
+			term.name = term.name || term.ui;
+		}
+
+		if (state.term === term) {
+			showTerm();
+			redrawTab();
+		}
 	}
 
 	// ---- Cancer map ----
@@ -1056,7 +1102,7 @@
 		renderMapNotes(body, items, shape);
 
 		if (state.mapMissing) {
-			map.warn((state.term.name || state.term.ui) + " is not on the map: it has fewer than " + util.formatNumber(body.min_papers) + " papers in the two periods, or none in one of them. Lower At Least to see more terms.");
+			map.warn(termName() + " is not on the map: " + tooFewPapers(body));
 		}
 
 		if (!items.length) {
@@ -1278,6 +1324,7 @@
 
 			if (state.term && state.term.ui === ui) {
 				state.term.name = (answer.marked || answer.result.term).name;
+				showTerm();
 			}
 
 			renderRanksBreadcrumb();
@@ -1690,6 +1737,7 @@
 		var query = params.toString();
 		history.replaceState(null, "", window.location.pathname + (query ? "?" + query : ""));
 		nav.render(elements.nav, "landscape");
+		showTerm();
 	}
 
 	addressTerms.check(elements.message, start, {});
