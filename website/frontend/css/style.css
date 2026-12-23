@@ -1495,7 +1495,76 @@ tfoot td:first-child {
 	background: var(--text-secondary);
 }
 
-/* Cancer map: a treemap of one level of the tree. */
+/* Cancer map: a sunburst of a few levels of the tree, or a treemap of one. */
+
+.chart.sunburst {
+	height: 760px;
+	margin-top: 8px;
+}
+
+.sunburst .slice path {
+	stroke: var(--surface-1);
+	stroke-width: 0.75px;
+}
+
+.sunburst .zoomable {
+	cursor: pointer;
+}
+
+.sunburst .slice:hover path,
+.sunburst .slice:focus path,
+.sunburst .slice.selected path {
+	stroke: var(--text-primary);
+	stroke-width: 2px;
+}
+
+.sunburst .slice:focus,
+.sunburst .middle:focus {
+	outline: none;
+}
+
+.sunburst text {
+	pointer-events: none;
+}
+
+.sunburst .slice-name {
+	font-size: 11px;
+}
+
+.sunburst .middle circle {
+	fill: var(--surface-1);
+}
+
+.sunburst .middle.zoomable:hover circle,
+.sunburst .middle:focus-visible circle {
+	fill: var(--surface-2);
+}
+
+.sunburst .middle:focus-visible circle {
+	stroke: var(--accent);
+	stroke-width: 2px;
+}
+
+.sunburst .middle text {
+	fill: var(--text-primary);
+}
+
+.sunburst .middle-name {
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.sunburst .middle-detail {
+	font-size: 11px;
+	font-weight: 400;
+}
+
+.sunburst .middle-up {
+	font-size: 11px;
+	font-weight: 400;
+	fill: var(--accent);
+}
+
 
 .chart.treemap {
 	height: 460px;
@@ -1813,6 +1882,10 @@ tfoot td:first-child {
 	}
 
 	.chart.scatter,
+	.chart.sunburst {
+		height: 350px;
+	}
+
 	.chart.treemap {
 		height: 420px;
 	}

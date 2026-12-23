@@ -45,6 +45,15 @@
 						</select>
 					</label>
 				</div>
+				<div class="field-group" data-tabs="map">
+					<label class="field">
+						<span>Draw As</span>
+						<select id="map-shape">
+							<option value="sunburst">Sunburst</option>
+							<option value="boxes">Boxes</option>
+						</select>
+					</label>
+				</div>
 				<div class="filters">
 					<div class="field-group" data-tabs="growth map">
 						<div class="field" role="group" aria-label="Earlier">
@@ -137,11 +146,11 @@
 				<div class="panel-head">
 					<h2 id="map-title">Cancer Map</h2>
 				</div>
-				<p class="lead">The cancer tree one level at a time. A bigger box has more papers a year, and its color shows whether its share of cancer papers grew. Choose a box with › to zoom in.</p>
+				<p class="lead">The cancer tree, sized by papers a year and colored by whether each term’s share of cancer papers grew. Choose a term with › to zoom in.</p>
 				<div class="panel-body">
 					<nav id="map-breadcrumb" class="breadcrumb" aria-label="Where the map is in the tree"></nav>
 					<div id="map-legend" class="ramp-legend" aria-hidden="true"></div>
-					<div id="map-chart" class="chart treemap"></div>
+					<div id="map-chart" class="chart sunburst"></div>
 					<p id="map-picked" class="picked" hidden></p>
 					<div id="map-notes" class="notes"></div>
 				</div>
@@ -211,6 +220,7 @@
 	<script src="js/charts/scatter.js"></script>
 	<script src="js/charts/bump.js"></script>
 	<script src="js/charts/treemap.js"></script>
+	<script src="js/charts/sunburst.js"></script>
 	<script src="js/pages/landscape.js"></script>
 </body>
 </html>

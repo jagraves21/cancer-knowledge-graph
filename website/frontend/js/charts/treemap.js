@@ -19,20 +19,6 @@
 var treemapChart = (function () {
 	var LINE_HEIGHT = 15;
 
-	// Dark text on light boxes, light text on dark ones.
-	function textColor(fill) {
-		var color = d3.color(fill);
-
-		if (!color) {
-			return null;
-		}
-
-		var rgb = color.rgb();
-		var luminance = (0.2126 * rgb.r + 0.7152 * rgb.g + 0.0722 * rgb.b) / 255;
-
-		return luminance > 0.55 ? "#1a1a1a" : "#ffffff";
-	}
-
 	function draw(container, boxes, options) {
 		options = options || {};
 		container.innerHTML = "";
@@ -98,7 +84,7 @@ var treemapChart = (function () {
 
 			var text = d3.select(this).append("text")
 				.attr("clip-path", "url(#" + clipPrefix + i + ")")
-				.attr("fill", textColor(d.data.color));
+				.attr("fill", chartParts.textColor(d.data.color));
 
 			var lines = [d.data.name + (d.data.zoomable ? " ›" : "")].concat(d.data.lines || []);
 			var fit = Math.floor((boxHeight - 6) / LINE_HEIGHT);

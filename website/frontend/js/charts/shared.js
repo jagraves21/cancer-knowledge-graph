@@ -14,6 +14,7 @@
  *   chartParts.rampLegend(container, shade, max, format, label)
  *                                               a shaded bar from 0 to max, above a chart
  *   chartParts.isNarrow(container)              whether to draw the phone version
+ *   chartParts.textColor(fill)                  dark or light, whichever reads better on a color
  *   chartParts.truncate(text, length)
  *   chartParts.fit(texts, width)                shortens drawn names to a width in pixels
  *
@@ -281,6 +282,20 @@ var chartParts = (function () {
 		legend.append("span").text(format(max) + (label ? " " + label : ""));
 	}
 
+	// Dark text on light boxes, light text on dark ones.
+	function textColor(fill) {
+		var color = d3.color(fill);
+
+		if (!color) {
+			return null;
+		}
+
+		var rgb = color.rgb();
+		var luminance = (0.2126 * rgb.r + 0.7152 * rgb.g + 0.0722 * rgb.b) / 255;
+
+		return luminance > 0.55 ? "#1a1a1a" : "#ffffff";
+	}
+
 	function truncate(text, length) {
 		return text.length > length ? text.slice(0, length - 1) + "…" : text;
 	}
@@ -309,6 +324,7 @@ var chartParts = (function () {
 		isNarrow: isNarrow,
 		provisionalBand: provisionalBand,
 		rampLegend: rampLegend,
+		textColor: textColor,
 		tooltip: tooltip,
 		truncate: truncate,
 		valueAxis: valueAxis,
