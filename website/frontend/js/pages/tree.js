@@ -3,9 +3,10 @@
  *
  * It starts with C04 Neoplasms open one level. Each row is one place in
  * the tree: its tree number, the descriptor's name and papers (with
- * narrower terms), the descriptor's other places, and links to the pages
- * that show one term. A row with places under it can be expanded; its
- * children are loaded when first opened (tree/children) and kept.
+ * narrower terms), the descriptor's other places, and, for a cancer term,
+ * links to the pages that show one term. A row with places under it can be
+ * expanded; its children are loaded when first opened (tree/children) and
+ * kept.
  *
  * Finding a term, or arriving with one, opens the tree at every place it
  * sits (tree/locations) and highlights them. "Also at" jumps to another
@@ -325,7 +326,12 @@
 			row.appendChild(also);
 		}
 
-		row.appendChild(nav.termMenu(node, linkOptions(node)));
+		var links = openIn(node);
+
+		if (links) {
+			row.appendChild(links);
+		}
+
 		li.appendChild(row);
 
 		if (open) {
@@ -348,14 +354,12 @@
 		return li;
 	}
 
-	// The pages a place links to: the Cancer Map and Ranks only have terms with a place under Neoplasms.
-	function linkOptions(node) {
+	// The Open In menu of a place, or null when its term has no place under Neoplasms:
+	// the other pages are only for cancer terms, and their search boxes find no others.
+	function openIn(node) {
 		var onMap = [node.tree_number].concat(node.tree_numbers || []).filter(function (number) { return topOf(number) === ROOT; })[0];
 
-		return {
-			at: onMap,
-			except: ["tree"].concat(onMap ? [] : ["map", "ranks"]),
-		};
+		return onMap ? nav.termMenu(node, {at: onMap, except: ["tree"]}) : null;
 	}
 
 	// The other places of a term, or null when it has only one.
@@ -427,6 +431,7 @@
 			"Papers count every paper indexed with the term or anything below any of its places, as on Trends, over all years. So a term has the same count in every place it sits, and the counts under a place can add up to more or less than its own.",
 			"A tree number is one place in the MeSH tree: C04 is Neoplasms, C04.588 is Neoplasms by Site under it, and so on, one part per level. Rows are in tree number order.",
 			"A term can sit in more than one place, even in another branch: Lung Neoplasms is under both C04 Neoplasms and C08 Respiratory Tract Diseases. \"Also at\" gives its other places; choose one to open the tree there.",
+			"A term with no Open In menu, such as Respiratory Tract Diseases, has no place under C04 Neoplasms. It is here to show what sits around a cancer term; the other pages are only for cancer terms.",
 		]);
 	}
 
@@ -556,7 +561,13 @@
 		name.textContent = place.name;
 		elements.radialPicked.innerHTML = "";
 		elements.radialPicked.appendChild(name);
-		elements.radialPicked.appendChild(nav.termMenu(place, linkOptions(place)));
+
+		var links = openIn(place);
+
+		if (links) {
+			elements.radialPicked.appendChild(links);
+		}
+
 		elements.radialPicked.appendChild(document.createTextNode(papersText(place.papers)));
 
 		var also = alsoAt(place);
