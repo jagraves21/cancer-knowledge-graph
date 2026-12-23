@@ -87,11 +87,13 @@ from .trial_records import (
 from .trials import (
 	CancerTermTrialsModel,
 	CancerTermTrialsResponse,
+	TermCountriesResponse,
 	TermTreatmentsResponse,
 	TermTrialsByResponse,
 	TermTrialsModel,
 	TrialGroupModel,
 	TreatmentSeriesModel,
+	TrialCountryModel,
 	TrialsPerYearResponse,
 	YearTrialsModel,
 )
@@ -159,6 +161,7 @@ __all__ = [
 	"TermSeriesModel",
 	"YearCountModel",
 	"YearTotalsModel",
+	"TermCountriesResponse",
 	"TermTreatmentsResponse",
 	"TermTrialsByResponse",
 	"TermTrialsModel",
@@ -171,6 +174,7 @@ __all__ = [
 	"TrialSummaryModel",
 	"TrialTreatmentModel",
 	"TreatmentSeriesModel",
+	"TrialCountryModel",
 	"TrialsPerYearResponse",
 	"YearTrialsModel",
 ]

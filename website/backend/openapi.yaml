@@ -2037,6 +2037,96 @@ paths:
             application/json:
               example:
                 detail: 'Store ''clinicaltrials'' is unavailable: No file at data/clinicaltrials/build/clinicaltrials.duckdb'
+  /api/v1/clinicaltrials/term-countries:
+    get:
+      tags:
+      - ClinicalTrials.gov
+      summary: List the countries with the most of a term's clinical trials
+      description: Returns the countries with a site in the most of the trials trials-per-year counts
+        for one term, per year. A trial with sites in several countries counts once for each, so countries
+        add up to more than the trials. A trial that lists no site, such as one withdrawn before it opened,
+        counts only in the total.
+      operationId: get_clinicaltrials_term_countries
+      parameters:
+      - name: term
+        in: query
+        required: true
+        schema:
+          type: string
+          description: MeSH descriptor UI of the term.
+          examples:
+          - D008175
+          title: Term
+        description: MeSH descriptor UI of the term.
+      - name: include_narrower
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Also count trials of terms below the term in the MeSH tree.
+          default: true
+          title: Include Narrower
+        description: Also count trials of terms below the term in the MeSH tree.
+      - name: start_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: First year to count.
+          title: Start Year
+        description: First year to count.
+      - name: end_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: Last year to count.
+          title: End Year
+        description: Last year to count.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 250
+          minimum: 1
+          description: Most countries to return.
+          default: 20
+          title: Limit
+        description: Most countries to return.
+      responses:
+        '200':
+          description: The countries with the most of the term's trials, with trials started per year.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TermCountriesResponse'
+        '404':
+          description: The term is not a MeSH descriptor.
+          content:
+            application/json:
+              example:
+                detail: 'Not a MeSH descriptor: D999999'
+        '422':
+          description: A malformed UI, a limit out of range, or start_year after end_year.
+          content:
+            application/json:
+              example:
+                detail: start_year (2020) is after end_year (2010)
+        '503':
+          description: The clinicaltrials or mesh store is not configured or could not be opened.
+          content:
+            application/json:
+              example:
+                detail: 'Store ''clinicaltrials'' is unavailable: No file at data/clinicaltrials/build/clinicaltrials.duckdb'
   /api/v1/clinicaltrials/term-trials:
     get:
       tags:
@@ -3944,6 +4034,96 @@ components:
       - fractional_total
       - counts
       title: SubtermSeriesModel
+    TermCountriesResponse:
+      properties:
+        term:
+          $ref: '#/components/schemas/NamedTermModel'
+          description: The term.
+        start_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Start Year
+          description: First year counted; null when the term has no trials.
+          examples:
+          - 1990
+        end_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: End Year
+          description: Last year counted; null when the term has no trials.
+          examples:
+          - 2026
+        include_narrower:
+          type: boolean
+          title: Include Narrower
+          description: Whether trials of narrower terms were counted.
+          examples:
+          - true
+        provisional_from:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Provisional From
+          description: First of the newest years in the data. Many trials are registered after they start,
+            so these years' counts will still rise. Null when the store has no trials.
+          examples:
+          - 2025
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          description: The term's trials over the whole year range.
+          examples:
+          - 9290
+        with_country:
+          type: integer
+          minimum: 0.0
+          title: With Country
+          description: Of those, the trials that list at least one site.
+          examples:
+          - 8900
+        several_countries:
+          type: integer
+          minimum: 0.0
+          title: Several Countries
+          description: The trials with sites in more than one country.
+          examples:
+          - 1500
+        counts:
+          items:
+            $ref: '#/components/schemas/YearTrialsModel'
+          type: array
+          title: Counts
+          description: The term's trials started each year, the base for shares.
+        countries:
+          items:
+            $ref: '#/components/schemas/TrialCountryModel'
+          type: array
+          title: Countries
+          description: The countries with a site in the most of the term's trials, most first, up to limit.
+        other_countries:
+          type: integer
+          minimum: 0.0
+          title: Other Countries
+          description: Countries with a trial that are past limit.
+          examples:
+          - 70
+      type: object
+      required:
+      - term
+      - start_year
+      - end_year
+      - include_narrower
+      - provisional_from
+      - total
+      - with_country
+      - several_countries
+      - counts
+      - countries
+      - other_countries
+      title: TermCountriesResponse
     TermDollarsByResponse:
       properties:
         term:
@@ -5147,6 +5327,33 @@ components:
       - papers
       - tree_numbers
       title: TreeNodeModel
+    TrialCountryModel:
+      properties:
+        name:
+          type: string
+          title: Name
+          description: The country, as ClinicalTrials.gov names it.
+          examples:
+          - China
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          description: The term's trials with a site there over the whole year range.
+          examples:
+          - 2150
+        counts:
+          items:
+            $ref: '#/components/schemas/YearTrialsModel'
+          type: array
+          title: Counts
+          description: One entry per year from start_year to end_year, zeros included.
+      type: object
+      required:
+      - name
+      - total
+      - counts
+      title: TrialCountryModel
     TrialDateModel:
       properties:
         date:

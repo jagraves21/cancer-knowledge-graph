@@ -17,7 +17,9 @@
  * Clinical trials: the term's trials started per year, stacked by phase,
  * status, or sponsor (term-trials-by), as trials or as shares of the
  * term's trials that year. Treatments tested: a heatmap of the drugs or
- * techniques tested in the most of those trials (term-treatments).
+ * techniques tested in the most of those trials (term-treatments). Where
+ * trials are run: a line for each of the eight countries with a site in
+ * the most of them (term-countries).
  * All trials: the same trials as a list, latest first, a page at a time
  * (term-trials). Clicking one opens its trial panel (trials): dates, sponsor,
  * treatments, grants, and papers, with a link to ClinicalTrials.gov.
@@ -52,7 +54,7 @@
  * is first opened, and again only after the term or the filters change.
  *
  * The view is kept in the address bar
- * (profile.html?term=D008175&tab=research&measure=share&other=1&branch=E&tmeasure=papers&tby=status&trials=share&tbranch=E&treatments=trials&funders=country&fmeasure=papers&dby=institute&dmeasure=share&places=state&imeasure=new&narrower=0&major=1&from=2000&to=2020).
+ * (profile.html?term=D008175&tab=research&measure=share&other=1&branch=E&tmeasure=papers&tby=status&trials=share&tbranch=E&treatments=trials&countries=trials&funders=country&fmeasure=papers&dby=institute&dmeasure=share&places=state&imeasure=new&narrower=0&major=1&from=2000&to=2020).
  * Without a term, the page shows Neoplasms.
  */
 
@@ -172,11 +174,14 @@
 	var MIN_SHARE_PAPERS = 10;
 
 	// Shares of trials start in the first year with this many of the term's trials,
-	// and Treatments Tested leaves years with fewer blank.
+	// and Treatments Tested and Where Trials Are Run leave years with fewer blank.
 	var MIN_SHARE_TRIALS = 10;
 
 	var TOPIC_LIMIT = 20;
 	var TREATMENT_LIMIT = 20;
+
+	// Countries drawn as lines, one per color; the table lists more.
+	var COUNTRY_LINES = 8;
 
 	// How far each phase's color goes toward black (negative) or white.
 	var PHASES = {"phase-4": -0.4, "phase-3": 0, "phase-2": 0.35, "phase-1": 0.65};
@@ -220,6 +225,13 @@
 		treatmentsNotes: document.getElementById("treatments-notes"),
 		treatmentsTable: document.getElementById("treatments-table"),
 		treatmentsTableTitle: document.getElementById("treatments-table-title"),
+		countriesMeasure: document.getElementById("countries-measure"),
+		countriesMessage: document.getElementById("countries-message"),
+		countriesLegend: document.getElementById("countries-legend"),
+		countriesChart: document.getElementById("countries-chart"),
+		countriesNotes: document.getElementById("countries-notes"),
+		countriesTable: document.getElementById("countries-table"),
+		countriesTableTitle: document.getElementById("countries-table-title"),
 		trialListPanel: document.getElementById("trial-list-panel"),
 		trialListPhase: document.getElementById("trial-list-phase"),
 		trialListStatus: document.getElementById("trial-list-status"),
@@ -304,6 +316,7 @@
 		topics: null, // the last co-topics response
 		trials: null, // the last term-trials-by response
 		treatments: null, // the last term-treatments response
+		countries: null, // the last term-countries response
 		trialList: null, // the last term-trials response
 		trial: null, // NCT ID of the open trial panel
 		trialBody: null, // the last trials response
@@ -361,6 +374,7 @@
 	var topics = section("topics-panel", {label: "Drugs and Techniques", data: "PubMed Data", render: renderTopics});
 	var trials = section("trials-panel", {label: "Clinical Trials", data: TRIAL_DATA, group: trialsGroup, render: renderTrials});
 	var treatments = section("treatments-panel", {label: "Treatments Tested", data: TRIAL_DATA, group: trialsGroup, render: renderTreatments});
+	var countries = section("countries-panel", {label: "Where Trials Are Run", data: TRIAL_DATA, group: trialsGroup, render: renderCountries});
 	var trialList = section("trial-list-panel", {label: "Trials", data: TRIAL_DATA, group: trialsGroup, render: renderTrialList});
 	var trial = section("trial-panel", {label: "the Trial", data: TRIAL_DATA, render: renderTrial});
 	var funding = section("funding-panel", {label: "Funders", data: "PubMed Data", render: renderFunding});
@@ -377,9 +391,9 @@
 		research: {loads: [refreshEvidence], sections: [evidence], params: ["measure", "other"]},
 		drugs: {loads: [refreshTopics], sections: [topics], params: ["branch", "tmeasure"]},
 		trials: {
-			loads: [refreshTrials, refreshTreatments, function () { refreshTrialList(0); }],
-			sections: [trials, treatments, trialList, trial],
-			params: ["tby", "trials", "tbranch", "treatments", "phase", "status"],
+			loads: [refreshTrials, refreshTreatments, refreshCountries, function () { refreshTrialList(0); }],
+			sections: [trials, treatments, countries, trialList, trial],
+			params: ["tby", "trials", "tbranch", "treatments", "countries", "phase", "status"],
 		},
 		funding: {
 			loads: [loadNihDollars, refreshFunding, refreshDollars, refreshPlaces, refreshInvestigators],
@@ -426,6 +440,10 @@
 		elements.treatmentsMeasure.addEventListener("change", function () {
 			writeAddress();
 			treatments.redraw();
+		});
+		elements.countriesMeasure.addEventListener("change", function () {
+			writeAddress();
+			countries.redraw();
 		});
 		elements.fundersBy.addEventListener("change", refreshFunding);
 		elements.fundingMeasure.addEventListener("change", function () {
@@ -577,6 +595,7 @@
 			trialsMeasure: elements.trialsMeasure.value === "share" ? "share" : "trials",
 			treatmentsBranch: elements.treatmentsBranch.value === "E" ? "E" : "D",
 			treatmentsMeasure: elements.treatmentsMeasure.value === "trials" ? "trials" : "share",
+			countriesMeasure: elements.countriesMeasure.value === "trials" ? "trials" : "share",
 			trialPhase: elements.trialListPhase.value,
 			trialStatus: elements.trialListStatus.value,
 			fundersBy: elements.fundersBy.value === "country" ? "country" : "agency",
@@ -1600,6 +1619,147 @@
 		elements.treatmentsTable.appendChild(table);
 	}
 
+	// ---- Where trials are run ----
+
+	function refreshCountries() {
+		if (!yearsFit()) {
+			return;
+		}
+
+		var term = state.term.ui;
+		var chosen = options();
+
+		countries.load(function () { return api.termCountries(term, chosen); }, function (body) {
+			nameTerm(body.term);
+			state.countries = body;
+		});
+	}
+
+	function renderCountries() {
+		var result = state.countries;
+		var name = result.term.name;
+
+		if (!result.total) {
+			countries.empty("No clinical trials for " + name + " in this range.");
+			return;
+		}
+
+		if (!result.countries.length) {
+			countries.empty("None of the " + name + " trials in this range list a site.");
+			return;
+		}
+
+		var share = options().countriesMeasure === "share";
+		var first = 0;
+
+		if (share) {
+			first = result.counts.findIndex(function (item) { return item.trials >= MIN_SHARE_TRIALS; });
+
+			if (first === -1) {
+				share = false; // Shares are what the page opens with, so show something for a rare cancer.
+				first = 0;
+				countries.warn("This shows trials, not shares: no year in this range has " + MIN_SHARE_TRIALS + " or more trials on " + name + ", too few for a share to mean much.");
+			}
+		}
+
+		var lines = result.countries.slice(0, COUNTRY_LINES).map(function (country, index) {
+			return {
+				name: country.name,
+				color: util.colorFor(index + 1),
+				values: country.counts.slice(first).map(function (item, i) {
+					var whole = result.counts[first + i].trials;
+					return {year: item.year, value: share ? (whole >= MIN_SHARE_TRIALS ? (100 * item.trials) / whole : null) : item.trials};
+				}),
+			};
+		});
+		var more = result.countries.length + result.other_countries - lines.length;
+
+		elements.countriesMessage.textContent =
+			util.formatNumber(result.with_country) + " of " + util.formatNumber(result.total) + " " + name + " trials list where they are run, " +
+			util.formatNumber(result.several_countries) + " of them in more than one country. " +
+			(lines.length === 1 ? "This is the only country." : "These are the " + lines.length + " countries with the most trials" +
+				(more ? "; " + util.formatNumber(more) + " more are not drawn." : "."));
+
+		lineChart.draw(elements.countriesChart, lines, {
+			yLabel: share ? "% of " + name + " Trials" : "Trials Started per Year",
+			formatAxis: share ? function (v) { return d3.format("~g")(v) + "%"; } : d3.format(",~g"),
+			formatValue: share ? util.formatPercent : d3.format(",d"),
+			provisionalFrom: result.provisional_from,
+		});
+
+		elements.countriesLegend.innerHTML = "";
+
+		lines.forEach(function (line) {
+			var item = document.createElement("li");
+
+			item.appendChild(colorSwatch(line.color));
+			item.appendChild(document.createTextNode(line.name));
+			elements.countriesLegend.appendChild(item);
+		});
+
+		renderCountriesNotes(result, share);
+		renderCountriesTable(result, lines);
+	}
+
+	function renderCountriesNotes(result, share) {
+		var name = result.term.name;
+		var notes = [
+			"Each line is the " + (share ? "share of the " + name + " trials started each year that have" : name + " trials started each year with") +
+				" a site in that country. A trial with sites in several countries counts for each, so the lines are not stacked and can add up to more than all the trials.",
+			"Countries are where the trials are run, not where their sponsors are. Trials that list no site, such as those withdrawn before they opened, count for no country" + (share ? ", but are in the total the shares are of." : "."),
+			"ClinicalTrials.gov is a United States registry. Trials in other countries may be registered only elsewhere, so those countries can look smaller than they are.",
+		];
+
+		if (share) {
+			notes.push("Years with fewer than " + MIN_SHARE_TRIALS + " " + name + " trials are left out of the shares, since one trial would swing them.");
+		}
+
+		if (result.provisional_from !== null && result.provisional_from <= result.end_year) {
+			notes.push(
+				"From " + result.provisional_from + " on, the numbers are provisional (shaded): " +
+				"the newest year is not over, and many trials are registered after they start."
+			);
+		}
+
+		panel.notes(elements.countriesNotes, notes);
+	}
+
+	// Every country in the answer, with a swatch for those the chart draws.
+	function renderCountriesTable(result, lines) {
+		elements.countriesTableTitle.textContent = result.term.name + " Trials by Country, " + result.start_year + " to " + result.end_year;
+		elements.countriesTable.innerHTML = "";
+
+		var table = document.createElement("table");
+		var head = table.createTHead().insertRow();
+
+		["Country", "Trials", "Share of the Term"].forEach(function (text) {
+			addCell(head, "th", text);
+		});
+
+		var body = table.createTBody();
+
+		result.countries.forEach(function (country, index) {
+			var row = body.insertRow();
+			var cell = row.insertCell();
+
+			if (lines[index]) {
+				cell.appendChild(colorSwatch(lines[index].color));
+				cell.appendChild(document.createTextNode(" "));
+			}
+
+			cell.appendChild(document.createTextNode(country.name));
+			addCell(row, "td", util.formatNumber(country.total));
+			addCell(row, "td", util.formatPercent((100 * country.total) / result.total));
+		});
+
+		var total = table.createTFoot().insertRow();
+		addCell(total, "td", "All " + result.term.name);
+		addCell(total, "td", util.formatNumber(result.total));
+		addCell(total, "td", "100%");
+
+		elements.countriesTable.appendChild(table);
+	}
+
 	// ---- All trials ----
 
 	function refreshTrialList(offset) {
@@ -2484,6 +2644,7 @@
 		elements.trialsMeasure.value = params.get("trials") === "share" ? "share" : "trials";
 		elements.treatmentsBranch.value = params.get("tbranch") === "E" ? "E" : "D";
 		elements.treatmentsMeasure.value = params.get("treatments") === "trials" ? "trials" : "share";
+		elements.countriesMeasure.value = params.get("countries") === "trials" ? "trials" : "share";
 		chooseOption(elements.trialListPhase, params.get("phase"));
 		chooseOption(elements.trialListStatus, params.get("status"));
 		elements.fundersBy.value = params.get("funders") === "country" ? "country" : "agency";
@@ -2540,6 +2701,10 @@
 
 		if (chosen.treatmentsMeasure !== "share") {
 			params.set("treatments", chosen.treatmentsMeasure);
+		}
+
+		if (chosen.countriesMeasure !== "share") {
+			params.set("countries", chosen.countriesMeasure);
 		}
 
 		if (chosen.trialPhase) {

@@ -15,11 +15,13 @@ from ..models import (
 	CancerTermTrialsModel,
 	CancerTermTrialsResponse,
 	NamedTermModel,
+	TermCountriesResponse,
 	TermTreatmentsResponse,
 	TermTrialsByResponse,
 	TermTrialsListResponse,
 	TermTrialsModel,
 	TreatmentSeriesModel,
+	TrialCountryModel,
 	TrialDateModel,
 	TrialGrantModel,
 	TrialGroupModel,
@@ -32,6 +34,7 @@ from ..models import (
 )
 from ..services import (
 	cancer_term_trials,
+	term_countries,
 	term_treatments,
 	term_trial_years,
 	term_trials,
@@ -46,7 +49,16 @@ from ..services.landscape import default_periods
 from ..services.pubmed import MAX_TERMS
 from ..services.reporter import cancer_descriptors
 from ..services.trial_records import DEFAULT_TRIAL_PAPERS, DEFAULT_TRIALS, MAX_TRIAL_PAPERS, MAX_TRIALS
-from ..services.trials import DEFAULT_MIN_PAPERS, DEFAULT_TREATMENTS, MAX_TREATMENTS, SPLITS, STORES, TREATMENT_BRANCHES
+from ..services.trials import (
+	DEFAULT_COUNTRIES,
+	DEFAULT_MIN_PAPERS,
+	DEFAULT_TREATMENTS,
+	MAX_COUNTRIES,
+	MAX_TREATMENTS,
+	SPLITS,
+	STORES,
+	TREATMENT_BRANCHES,
+)
 from ..stores import Database
 from .dependencies import get_database
 
@@ -368,6 +380,106 @@ def term_treatments_endpoint(
 			TreatmentSeriesModel(ui=item.ui, name=item.name, total=item.total, counts=_counts(item.counts))
 			for item in result.treatments
 		],
+	)
+
+
+@router.get(
+	"/term-countries",
+	response_model=TermCountriesResponse,
+	summary="List the countries with the most of a term's clinical trials",
+	description=(
+		"Returns the countries with a site in the most of the trials "
+		"trials-per-year counts for one term, per year. A trial with sites in "
+		"several countries counts once for each, so countries add up to more "
+		"than the trials. A trial that lists no site, such as one withdrawn "
+		"before it opened, counts only in the total."
+	),
+	operation_id="get_clinicaltrials_term_countries",
+	response_description="The countries with the most of the term's trials, with trials started per year.",
+	responses={
+		404: {
+			"description": "The term is not a MeSH descriptor.",
+			"content": {"application/json": {"example": {"detail": "Not a MeSH descriptor: D999999"}}},
+		},
+		422: {
+			"description": "A malformed UI, a limit out of range, or start_year after end_year.",
+			"content": {"application/json": {"example": {"detail": "start_year (2020) is after end_year (2010)"}}},
+		},
+		503: {
+			"description": "The clinicaltrials or mesh store is not configured or could not be opened.",
+			"content": {
+				"application/json": {
+					"example": {
+						"detail": "Store 'clinicaltrials' is unavailable: No file at data/clinicaltrials/build/clinicaltrials.duckdb"
+					},
+				},
+			},
+		},
+	},
+)
+def term_countries_endpoint(
+	database: Annotated[Database, Depends(get_database)],
+	term: Annotated[
+		str,
+		Query(
+			description="MeSH descriptor UI of the term.",
+			examples=["D008175"],
+		),
+	],
+	include_narrower: Annotated[
+		bool,
+		Query(description="Also count trials of terms below the term in the MeSH tree."),
+	] = True,
+	start_year: Annotated[
+		int | None,
+		Query(ge=1000, le=9999, description="First year to count."),
+	] = None,
+	end_year: Annotated[
+		int | None,
+		Query(ge=1000, le=9999, description="Last year to count."),
+	] = None,
+	limit: Annotated[
+		int,
+		Query(ge=1, le=MAX_COUNTRIES, description="Most countries to return."),
+	] = DEFAULT_COUNTRIES,
+) -> TermCountriesResponse:
+	if not term.startswith("D") or not term[1:].isdigit():
+		raise HTTPException(status_code=422, detail=f"Not a MeSH descriptor UI: {term!r}")
+
+	database.require(*STORES)
+
+	try:
+		result = term_countries(
+			database.cursor(),
+			term,
+			_totals(database),
+			include_narrower=include_narrower,
+			start_year=start_year,
+			end_year=end_year,
+			limit=limit,
+		)
+	except NotFoundError as exc:
+		logger.warning("Unknown term: term=%s, error=%s", term, exc)
+		raise HTTPException(status_code=404, detail=str(exc)) from exc
+	except InvalidRequestError as exc:
+		logger.warning("Invalid request: term=%s, start_year=%s, end_year=%s, error=%s", term, start_year, end_year, exc)
+		raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+	return TermCountriesResponse(
+		term=NamedTermModel(ui=result.ui, name=result.name),
+		start_year=result.start_year,
+		end_year=result.end_year,
+		include_narrower=result.include_narrower,
+		provisional_from=result.provisional_from,
+		total=result.total,
+		with_country=result.with_country,
+		several_countries=result.several_countries,
+		counts=_counts(result.counts),
+		countries=[
+			TrialCountryModel(name=item.name, total=item.total, counts=_counts(item.counts))
+			for item in result.countries
+		],
+		other_countries=result.other_countries,
 	)
 
 
