@@ -341,6 +341,28 @@ var api = (function () {
 		return get("/reporter/projects/" + encodeURIComponent(number), params);
 	}
 
+	// GET /api/v1/clinicaltrials/trials-per-year: trials started per year, one series per
+	// term UI, and all cancer trials over the same years.
+	function trialsPerYear(uis, options) {
+		var params = new URLSearchParams();
+
+		uis.forEach(function (ui) {
+			params.append("term", ui);
+		});
+
+		params.set("include_narrower", options.includeNarrower ? "true" : "false");
+
+		if (options.startYear) {
+			params.set("start_year", String(options.startYear));
+		}
+
+		if (options.endYear) {
+			params.set("end_year", String(options.endYear));
+		}
+
+		return get("/clinicaltrials/trials-per-year", params);
+	}
+
 	// GET /api/v1/pubmed/tree/children: what sits directly under a tree number.
 	function treeChildren(parent) {
 		var params = new URLSearchParams();
@@ -370,6 +392,7 @@ var api = (function () {
 		termRecipients: termRecipients,
 		termInvestigators: termInvestigators,
 		project: project,
+		trialsPerYear: trialsPerYear,
 		coTopics: coTopics,
 		termGrowth: termGrowth,
 		cancerTermDollars: cancerTermDollars,

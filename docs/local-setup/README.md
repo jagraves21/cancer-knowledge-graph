@@ -1,12 +1,12 @@
 # Running Everything Locally
 
-These guides take you from a fresh clone to the website running on your machine, reading MeSH, PubMed, and RePORTER databases you built yourself.
+These guides take you from a fresh clone to the website running on your machine, reading MeSH, PubMed, RePORTER, and ClinicalTrials.gov databases you built yourself.
 
 Every command runs from the repository root, and everything the guides download or build goes under `data/`, which git ignores.
 
 ## Quick Start
 
-The fastest way to a working website, with a small part of the data. It takes a few minutes, downloads about 225 MB, and needs only Python and uv, with the repository installed as in [Setup](../../README.md#setup).
+The fastest way to a working website, with a small part of the data. It takes a few minutes, downloads about 415 MB, and needs only Python and uv, with the repository installed as in [Setup](../../README.md#setup).
 
 ```bash
 # 1. MeSH
@@ -31,7 +31,13 @@ uv run sources/reporter/scripts/build.py --in https://reporter.nih.gov/ \
 uv run libs/ckg_duckdb/scripts/load.py data/reporter/build-quick \
 	--out data/reporter/build-quick/reporter.duckdb --overwrite
 
-# 4. The website
+# 4. ClinicalTrials.gov
+uv run sources/clinicaltrials/scripts/build.py --in https://clinicaltrials.gov/ \
+	--out data/clinicaltrials/build-quick --first-year 2024 --last-year 2024
+uv run libs/ckg_duckdb/scripts/load.py data/clinicaltrials/build-quick \
+	--out data/clinicaltrials/build-quick/clinicaltrials.duckdb --overwrite
+
+# 5. The website
 cp website/backend/examples/2026-pubmed-quick-reporter-quick.toml \
 	website/backend/webapp.toml
 cp website/frontend/examples/one-server.js \
@@ -41,7 +47,7 @@ uv run website/backend/scripts/serve.py \
 	--frontend website/frontend
 ```
 
-Then open <http://127.0.0.1:8080/>. The charts are sparse, because the data is a small part of PubMed and one year of RePORTER. The guides below explain each step and cover the larger builds.
+Then open <http://127.0.0.1:8080/>. The charts are sparse, because the data is a small part of PubMed, one year of RePORTER, and the trials first posted in one year. The guides below explain each step and cover the larger builds.
 
 ## Dependencies
 
@@ -68,7 +74,7 @@ Do them in this order:
 | 1 | [Setting Up MeSH](mesh.md) | Downloads the 2026 MeSH descriptors, and builds the MeSH database and the cancer filter file. Takes a minute or two. | `data/mesh/build2026/`, with `mesh.duckdb` and `neoplasms.txt` |
 | 2 | [Setting Up PubMed](pubmed.md) | Builds the PubMed database, and the cancer papers as a graph in Jena and Fuseki. Has a quick build of a few minutes and a 10% sample that takes hours. | `data/pubmed/build2026-quick/` or `data/pubmed/build2026-10/`, each with `pubmed.duckdb` and a Jena database |
 | 3 | [Setting Up RePORTER](reporter.md) | Builds the database of NIH's funded projects, and the papers, clinical studies, and patents that go with them. Has a quick build of under a minute and a full build of about 10 minutes. | `data/reporter/build-quick/` or `data/reporter/build/`, each with `reporter.duckdb` |
-| 4 | [Setting Up ClinicalTrials.gov](clinicaltrials.md) | Builds the database of clinical trials, and the MeSH terms, treatments, papers, and grants that go with them. Optional: no page of the website shows trials yet. Has a quick build and a full build, each of a few minutes plus the download. | `data/clinicaltrials/build-quick/` or `data/clinicaltrials/build/`, each with `clinicaltrials.duckdb` |
+| 4 | [Setting Up ClinicalTrials.gov](clinicaltrials.md) | Builds the database of clinical trials, and the MeSH terms, treatments, papers, and grants that go with them. Optional: without it, only the website's trial charts are missing. Has a quick build and a full build, each of a few minutes plus the download. | `data/clinicaltrials/build-quick/` or `data/clinicaltrials/build/`, each with `clinicaltrials.duckdb` |
 | 5 | [Running the Website](website.md) | Starts the API and the website, on one server or two. | Nothing; it reads the DuckDB files |
 
 The guides share one layout: what you need first, the choices, what you end up with, the steps with a check and a summary of the commands, other options, Windows, and troubleshooting. If you only want the commands, go to the `Summary` at the end of each build.
@@ -86,8 +92,8 @@ flowchart LR
 
 - **PubMed needs MeSH.** The PubMed build reads `neoplasms.txt` to decide which papers go into the graph.
 - **RePORTER needs nothing.** You can do it at any point before the website.
-- **ClinicalTrials.gov needs nothing.** You can do it at any point before the website, or skip it, because no page shows trials yet.
-- **The website needs the MeSH, PubMed, and RePORTER databases.** [`website/README.md`](../../website/README.md#files-the-website-uses) says which files it uses, which it ignores, and what happens when a database is missing.
+- **ClinicalTrials.gov needs nothing.** You can do it at any point before the website, or skip it: only the trial charts are missing then.
+- **The website needs the MeSH, PubMed, and RePORTER databases,** and the ClinicalTrials.gov one for its trial charts. [`website/README.md`](../../website/README.md#files-the-website-uses) says which files it uses, which it ignores, and what happens when a database is missing.
 
 ## Which Builds Go Together
 

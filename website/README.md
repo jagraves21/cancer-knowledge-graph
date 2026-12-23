@@ -40,7 +40,7 @@ The website only reads data. It never downloads or builds any, and it opens ever
 
 | Page | What It Shows | Databases It Uses |
 |---|---|---|
-| Trends (`index.html`) | Papers and NIH dollars per year for the cancer terms you pick. | MeSH, PubMed, and RePORTER |
+| Trends (`index.html`) | Papers, NIH dollars, and clinical trials per year for the cancer terms you pick. | MeSH, PubMed, RePORTER, and ClinicalTrials.gov |
 | Breakdown (`breakdown.html`) | A term's papers per year, split by its subterms. | MeSH and PubMed |
 | Profile (`profile.html`) | A term's kinds of research, drugs, techniques, and funders, and where its NIH dollars go, each on its own tab. | MeSH, PubMed, and RePORTER |
 | Landscape (`landscape.html`) | Every cancer term at once: which are growing, how they rank, and what NIH spends on them, each on its own tab. | MeSH, PubMed, and RePORTER |
@@ -55,7 +55,7 @@ The website reads four DuckDB files. Its config file, `website/backend/webapp.to
 | `mesh.duckdb` | [Setting Up MeSH](../docs/local-setup/mesh.md) | `descriptors` and `tree_numbers` | Finding terms by name, and knowing which terms are under which. |
 | `pubmed.duckdb` | [Setting Up PubMed](../docs/local-setup/pubmed.md) | `articles` and `article_mesh` | Counting papers by year, term, kind of research, and funder. |
 | `reporter.duckdb` | [Setting Up RePORTER](../docs/local-setup/reporter.md) | `projects` and `project_publications` | NIH's dollars, who received them, and the papers each project lists. |
-| `clinicaltrials.duckdb` | [Setting Up ClinicalTrials.gov](../docs/local-setup/clinicaltrials.md) | `trials` and `trial_mesh` | Counting clinical trials by year and term. No page shows them yet. |
+| `clinicaltrials.duckdb` | [Setting Up ClinicalTrials.gov](../docs/local-setup/clinicaltrials.md) | `trials` and `trial_mesh` | Counting clinical trials by year and term. |
 
 ## Files the Website Ignores
 
@@ -82,4 +82,4 @@ The server still starts, and `/api/v1/status` says which database is down.
 |---|---|
 | `mesh.duckdb` or `pubmed.duckdb` | No page can show its data. |
 | `reporter.duckdb` | Breakdown and Tree work in full. On Trends, Profile, and Landscape, a notice takes the place of the parts about NIH projects and dollars, and the rest works. |
-| `clinicaltrials.duckdb` | Every page works in full, because none shows trials yet. |
+| `clinicaltrials.duckdb` | On Trends, a notice takes the place of the chart when Show is Trials or % of Cancer Trials. Everything else works. |

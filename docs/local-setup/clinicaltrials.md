@@ -4,7 +4,7 @@
 
 This guide makes **a DuckDB file** of the trials, and the MeSH terms, treatments, papers, and grants that go with them. It joins to the other databases on IDs they share: to MeSH on `ui`, to PubMed on `pmid`, and to RePORTER on `core_project_num`.
 
-The website opens this database, but no page shows trials yet, so you can skip this guide if you only want the website.
+The website uses this database for the trials on its Trends page. You can skip this guide if you don't need them: the rest of the website works without it.
 
 See [`sources/clinicaltrials/README.md`](../../sources/clinicaltrials/README.md) for every option and every column.
 

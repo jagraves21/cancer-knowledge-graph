@@ -134,6 +134,7 @@ def test_api_paths_used_by_the_page_exist(client_for):
 		"/pubmed/funding",
 		"/pubmed/tree/children",
 		"/pubmed/tree/locations",
+		"/clinicaltrials/trials-per-year",
 	):
 		assert f'"{route}"' in script
 		assert "/api/v1" + route in paths
