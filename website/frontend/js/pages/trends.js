@@ -17,7 +17,9 @@
  * share of all cancer trials. Trials have no major topics, so Major Topic
  * Only is turned off for them.
  *
- * Until a term is chosen the page says how to start, instead of a chart.
+ * Without a term, the page starts with Neoplasms. That is not a choice:
+ * the first term chosen replaces it, and it is not in the address bar. With
+ * every term removed, the page says how to start instead of a chart.
  *
  * The chosen terms and options are kept in the address bar
  * (?term=D008175&term=D001943&narrower=0&major=1&from=2000&to=2020&measure=index&base=2000),
@@ -27,6 +29,7 @@
 (function () {
 	// Eight line colors (--series-1 to --series-8 in style.css).
 	var MAX_TERMS = 8;
+	var TOP_TERM = {ui: "D009369", name: "Neoplasms"};
 
 	// Shares of cancer trials start in the first year with this many: before the
 	// 1990s only a few trials are registered, and one alone could be 100%.
@@ -102,6 +105,7 @@
 	};
 
 	var state = {
+		isDefault: false, // whether the only term is TOP_TERM, because none was given
 		result: null, // the last publications-per-year response
 		counts: null, // {key, body}: the last counts loaded, and the terms and options they are for
 		totals: null, // year -> {papers, indexed_papers, cancer_papers}, from papers-per-year, for the current major-topic setting
@@ -119,7 +123,7 @@
 		chips: document.getElementById("selected-terms"),
 		max: MAX_TERMS,
 		menu: {except: ["trends"]},
-		onChange: refresh,
+		onChange: changeTerms,
 		onError: function (text) { panel.show(elements.message, {kind: "warning", text: text}); },
 	});
 
@@ -181,6 +185,16 @@
 			startYear: util.parseYear(elements.startYear.value),
 			endYear: util.parseYear(elements.endYear.value),
 		};
+	}
+
+	// After a term is added or removed: the first one chosen takes the place of the default.
+	function changeTerms(terms) {
+		if (state.isDefault && terms.length > 1) {
+			picker.setTerms(terms.filter(function (term) { return term.ui !== TOP_TERM.ui; }));
+		}
+
+		state.isDefault = false;
+		refresh();
 	}
 
 	// Loads what the terms and options need: anything already loaded is kept, so
@@ -697,11 +711,12 @@
 	function readAddress() {
 		var params = new URLSearchParams(window.location.search);
 
-		picker.setTerms(
-			params.getAll("term")
-				.filter(function (ui) { return /^D\d+$/.test(ui); })
-				.map(function (ui) { return {ui: ui, name: null}; })
-		);
+		var terms = params.getAll("term")
+			.filter(function (ui) { return /^D\d+$/.test(ui); })
+			.map(function (ui) { return {ui: ui, name: null}; });
+
+		state.isDefault = !terms.length;
+		picker.setTerms(state.isDefault ? [TOP_TERM] : terms);
 
 		elements.measure.value = MEASURES[params.get("measure")] ? params.get("measure") : "papers";
 		elements.baseYear.value = params.get("base") || "";
@@ -715,9 +730,11 @@
 	function writeAddress() {
 		var params = new URLSearchParams();
 
-		picker.terms().forEach(function (term) {
-			params.append("term", term.ui);
-		});
+		if (!state.isDefault) {
+			picker.terms().forEach(function (term) {
+				params.append("term", term.ui);
+			});
+		}
 
 		var chosen = options();
 
@@ -752,5 +769,5 @@
 		nav.render(elements.nav, "trends");
 	}
 
-	addressTerms.check(elements.message, start, {max: MAX_TERMS});
+	addressTerms.check(elements.message, start, {max: MAX_TERMS, instead: "Neoplasms is shown instead."});
 })();
