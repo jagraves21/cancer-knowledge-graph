@@ -2,12 +2,13 @@
  * A scatter of terms by size and growth, drawn with D3 (https://d3js.org)
  * and chartParts (shared.js). Both axes are logarithmic: sizes span many
  * orders of magnitude, and growth is a ratio, so doubling and halving sit
- * the same distance from "no change".
+ * the same distance from "no change". With formatY, y is a plain size
+ * instead, such as a count.
  *
  *   scatterChart.draw(container, points, options)
  *
  * points is a list of {id, name, x, y, color, label, rows}: x > 0 is the
- * size, y > 0 the ratio of recent to earlier (1 is no change), label says
+ * size, y > 0 the ratio of recent to earlier (1 is no change), or a size, label says
  * whether to write the name beside the dot, and rows are the tooltip rows
  * [{name, value}].
  *
@@ -17,7 +18,9 @@
  * options:
  *   xLabel, yLabel   axis titles
  *   formatX(v)       x axis tick text (default: whole numbers with commas)
- *   references       horizontal lines [{y, name}], dashed, named at the right
+ *   formatY(v)       y axis tick text, for a y that is a size and not a ratio
+ *   references       dashed lines with names: horizontal ones {y, name}, or the
+ *                    line where y is always the same multiple of x, {perX, name}
  *   selected         the id of the point to ring
  *   onSelect(point)  called when a dot is clicked
  *   label            what the chart shows, for screen readers
@@ -34,6 +37,14 @@ var scatterChart = (function () {
 		var text = d3.format("+.0%")(ratio - 1).replace("-", "−");
 		// A change that rounds to nothing has no sign: "0%", not "+0%" or "−0%".
 		return /^[+−]0%$/.test(text) ? "0%" : text;
+	}
+
+	// Ticks at 1, 2, and 5 times each power of ten, or only at the powers where there is little room.
+	function sizeTicks(scale, roomy) {
+		return scale.ticks().filter(function (v) {
+			var digits = v / Math.pow(10, Math.floor(Math.log10(v) + 1e-9));
+			return Math.abs(digits - 1) < 1e-9 || (roomy && (Math.abs(digits - 2) < 1e-9 || Math.abs(digits - 5) < 1e-9));
+		});
 	}
 
 	// Ticks at powers of two inside the domain, so +100% and -50% are evenly spaced.
@@ -62,7 +73,8 @@ var scatterChart = (function () {
 		var frame = chartParts.frame(container, {label: options.label || "Scatter of terms"});
 		var plot = frame.plot;
 		var formatX = options.formatX || d3.format(",~r");
-		var references = options.references || [];
+		var references = (options.references || []).filter(function (r) { return !r.perX; });
+		var slopes = (options.references || []).filter(function (r) { return r.perX; });
 
 		var xExtent = d3.extent(points, function (p) { return p.x; });
 		var yValues = points.map(function (p) { return p.y; }).concat(references.map(function (r) { return r.y; }));
@@ -72,12 +84,14 @@ var scatterChart = (function () {
 			.domain([xExtent[0] / 1.3, xExtent[1] * 1.3])
 			.range([0, frame.plotWidth]);
 
-		// At least from half to double, so a quiet chart still reads as quiet.
+		// Ratios go at least from half to double, so a quiet chart still reads as quiet.
 		var y = d3.scaleLog()
-			.domain([Math.min(0.5, yExtent[0] / 1.15), Math.max(2, yExtent[1] * 1.15)])
+			.domain(options.formatY
+				? [yExtent[0] / 1.3, yExtent[1] * 1.3]
+				: [Math.min(0.5, yExtent[0] / 1.15), Math.max(2, yExtent[1] * 1.15)])
 			.range([frame.plotHeight, 0]);
 
-		var yTicks = ratioTicks(y.domain());
+		var yTicks = options.formatY ? sizeTicks(y, false) : ratioTicks(y.domain());
 
 		plot.append("g")
 			.attr("class", "grid")
@@ -85,12 +99,9 @@ var scatterChart = (function () {
 
 		plot.append("g")
 			.attr("class", "axis")
-			.call(d3.axisLeft(y).tickValues(yTicks).tickFormat(formatRatio).tickSizeOuter(0));
+			.call(d3.axisLeft(y).tickValues(yTicks).tickFormat(options.formatY || formatRatio).tickSizeOuter(0));
 
-		var xTicks = x.ticks().filter(function (v) {
-			var digits = v / Math.pow(10, Math.floor(Math.log10(v) + 1e-9));
-			return Math.abs(digits - 1) < 1e-9 || (frame.plotWidth > 500 && (Math.abs(digits - 2) < 1e-9 || Math.abs(digits - 5) < 1e-9));
-		});
+		var xTicks = sizeTicks(x, frame.plotWidth > 500);
 
 		plot.append("g")
 			.attr("class", "axis")
@@ -118,6 +129,32 @@ var scatterChart = (function () {
 				.attr("x2", frame.plotWidth)
 				.attr("y1", y(reference.y))
 				.attr("y2", y(reference.y));
+		});
+
+		// Where a sloped line enters and leaves the plot; its name sits above the end, clear of the line.
+		slopes = slopes.map(function (reference) {
+			var from = Math.max(x.domain()[0], y.domain()[0] / reference.perX);
+			var to = Math.min(x.domain()[1], y.domain()[1] / reference.perX);
+
+			return {
+				name: reference.name,
+				x1: x(from),
+				y1: y(from * reference.perX),
+				x2: x(to),
+				y2: y(to * reference.perX),
+				shown: from < to,
+			};
+		}).filter(function (line) { return line.shown; });
+
+		slopes.forEach(function (line) {
+			placed.push({left: line.x2 - line.name.length * 6.2 - 8, right: line.x2, top: line.y2 - 8 - LABEL_HEIGHT, bottom: line.y2 - 4});
+
+			plot.append("line")
+				.attr("class", "reference-rule")
+				.attr("x1", line.x1)
+				.attr("x2", line.x2)
+				.attr("y1", line.y1)
+				.attr("y2", line.y2);
 		});
 
 		var tooltip = chartParts.tooltip(frame);
@@ -171,6 +208,15 @@ var scatterChart = (function () {
 				.attr("x", 4)
 				.attr("y", y(reference.y) - 5)
 				.text(reference.name);
+		});
+
+		slopes.forEach(function (line) {
+			plot.append("text")
+				.attr("class", "reference-label")
+				.attr("x", line.x2)
+				.attr("y", line.y2 - 8)
+				.attr("text-anchor", "end")
+				.text(line.name);
 		});
 
 		addLabels(plot, points, x, y, frame, placed);

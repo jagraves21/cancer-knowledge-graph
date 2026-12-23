@@ -15,6 +15,11 @@
  * with few papers for their money sit low on the right. Center grants
  * are left out unless Include center grants is checked.
  *
+ * Trials and papers (cancer-term-trials): every cancer term as a dot, by
+ * its papers over a span of years (across) and the trials started in them
+ * (up). A dashed line has the rate of cancer research as a whole, so terms
+ * that are studied a lot but tested little sit well below it.
+ *
  * Cancer map (the same term-growth answer): the cancer tree, each term
  * sized by its recent papers a year and colored by the change in its share
  * of cancer papers, as a sunburst of a few levels or a treemap of one.
@@ -35,7 +40,7 @@
  * request, and the categories use its recent period.
  *
  * The view is kept in the address bar
- * (landscape.html?tab=growth&earlier=2010-2014&recent=2018-2022&measure=papers&min=50&major=1&dyears=2015-2019&centers=1&map=C04.588&shape=boxes&ranks=D009371&cyears=2015-2019).
+ * (landscape.html?tab=growth&earlier=2010-2014&recent=2018-2022&measure=papers&min=50&major=1&dyears=2015-2019&centers=1&tyears=2015-2019&tmin=50&map=C04.588&shape=boxes&ranks=D009371&cyears=2015-2019).
  */
 
 (function () {
@@ -47,9 +52,12 @@
 	// The newest decades the bump chart shows.
 	var MAX_DECADES = 6;
 
-	// Dots with names: the fastest risers and fallers among the bigger terms, and the biggest terms.
+	// Dots with names: the highest and lowest among the bigger terms, and the biggest terms.
 	var LABEL_EXTREMES = 6;
 	var LABEL_BIGGEST = 3;
+
+	// The most terms with no trials to name in a note.
+	var MAX_UNTESTED = 10;
 
 	// The top of the cancer tree, where the map starts.
 	var MAP_ROOT = "C04";
@@ -95,6 +103,7 @@
 		majorOnly: document.getElementById("major-only"),
 		message: document.getElementById("message"),
 		yearError: document.getElementById("year-error"),
+		trialsYearError: document.getElementById("trials-year-error"),
 		dollarsYearError: document.getElementById("dollars-year-error"),
 		categoriesYearError: document.getElementById("categories-year-error"),
 		tabOptions: document.querySelectorAll("[data-tabs]"),
@@ -119,6 +128,15 @@
 		dollarsNotes: document.getElementById("dollars-notes"),
 		dollarsTable: document.getElementById("dollars-table"),
 		dollarsTableTitle: document.getElementById("dollars-table-title"),
+		trialsStart: document.getElementById("trials-start"),
+		trialsEnd: document.getElementById("trials-end"),
+		trialsMinPapers: document.getElementById("trials-min-papers"),
+		trialsSummary: document.getElementById("trials-summary"),
+		trialsChart: document.getElementById("trials-chart"),
+		trialsPicked: document.getElementById("trials-picked"),
+		trialsNotes: document.getElementById("trials-notes"),
+		trialsTable: document.getElementById("trials-table"),
+		trialsTableTitle: document.getElementById("trials-table-title"),
 		mapBreadcrumb: document.getElementById("map-breadcrumb"),
 		mapLegend: document.getElementById("map-legend"),
 		mapShape: document.getElementById("map-shape"),
@@ -143,6 +161,8 @@
 		picked: null, // ui of the dot clicked
 		funding: null, // the last cancer-term-dollars response
 		fundingPicked: null, // ui of the dollars dot clicked
+		trials: null, // the last cancer-term-trials response
+		trialsPicked: null, // ui of the trials dot clicked
 		mapPath: MAP_ROOT, // the tree number the map shows the children of
 		mapPicked: null, // the tree number of the term clicked that has no subterms
 		ranksTerm: RANKS_TERM, // {ui, name}
@@ -161,6 +181,7 @@
 
 	var growth = section("growth-panel", "Cancer Terms", "PubMed Data", renderGrowth);
 	var funding = section("dollars-panel", "NIH Dollars", "NIH Funding Data", renderFunding);
+	var trials = section("trials-panel", "Trials and Papers", "Clinical Trial Data", renderTrials);
 	var map = section("map-panel", "the Cancer Map", "PubMed Data", renderMap);
 	var ranks = section("ranks-panel", "Ranks", "PubMed Data", renderRanks);
 	var categories = section("categories-panel", "NIH's Cancer Categories", "NIH Funding Data", renderCategories);
@@ -170,6 +191,7 @@
 	var TABS = {
 		growth: {section: growth, load: refreshGrowth, params: []},
 		dollars: {section: funding, load: refreshFunding, params: ["dyears", "centers"]},
+		trials: {section: trials, load: refreshTrials, params: ["tyears", "tmin"]},
 		map: {section: map, load: refreshMap, params: ["map", "shape"]},
 		ranks: {section: ranks, load: refreshRanks, params: ["ranks"]},
 		categories: {section: categories, load: refreshCategories, params: ["cyears"]},
@@ -194,11 +216,15 @@
 
 		// The other tabs use the recent period unless they have years of their own.
 		[elements.recentStart, elements.recentEnd].forEach(function (input) {
-			input.addEventListener("change", function () { reload(["growth", "map", "dollars", "categories"]); });
+			input.addEventListener("change", function () { reload(["growth", "map", "dollars", "trials", "categories"]); });
 		});
 
 		[elements.dollarsStart, elements.dollarsEnd, elements.includeCenters].forEach(function (input) {
 			input.addEventListener("change", function () { reload(["dollars"]); });
+		});
+
+		[elements.trialsStart, elements.trialsEnd, elements.trialsMinPapers].forEach(function (input) {
+			input.addEventListener("change", function () { reload(["trials"]); });
 		});
 
 		[elements.categoriesStart, elements.categoriesEnd].forEach(function (input) {
@@ -258,6 +284,10 @@
 			return util.checkYears(elements.dollarsYearError, [[elements.dollarsStart, elements.dollarsEnd]]) && periods;
 		}
 
+		if (id === "trials") {
+			return util.checkYears(elements.trialsYearError, [[elements.trialsStart, elements.trialsEnd]]) && periods;
+		}
+
 		if (id === "categories") {
 			return util.checkYears(elements.categoriesYearError, [[elements.categoriesStart, elements.categoriesEnd]]);
 		}
@@ -276,6 +306,8 @@
 			minPapers: parseInt(elements.minPapers.value, 10) > 0 ? parseInt(elements.minPapers.value, 10) : null,
 			dollarYears: [util.parseYear(elements.dollarsStart.value), util.parseYear(elements.dollarsEnd.value)],
 			includeCenters: elements.includeCenters.checked,
+			trialYears: [util.parseYear(elements.trialsStart.value), util.parseYear(elements.trialsEnd.value)],
+			trialMinPapers: parseInt(elements.trialsMinPapers.value, 10) > 0 ? parseInt(elements.trialsMinPapers.value, 10) : null,
 		};
 	}
 
@@ -395,22 +427,24 @@
 			};
 		});
 
-		// Names for the fastest risers and fallers among the bigger half, and the biggest terms.
+		return nameDots(points, state.picked);
+	}
+
+	// Marks the dots to name: the highest and lowest (by rank, or by y) among the bigger half, the biggest, and the one picked.
+	function nameDots(points, picked, rank) {
+		rank = rank || function (p) { return p.y; };
+
 		var median = d3.median(points, function (p) { return p.x; });
-		var bigger = points.filter(function (p) { return p.x >= median; }).sort(function (a, b) { return b.y - a.y; });
-		var labelled = bigger.slice(0, LABEL_EXTREMES).concat(bigger.slice(-LABEL_EXTREMES));
+		var bigger = points.filter(function (p) { return p.x >= median; }).sort(function (a, b) { return rank(b) - rank(a); });
+		var biggest = points.slice().sort(function (a, b) { return b.x - a.x; }).slice(0, LABEL_BIGGEST);
 
-		points.slice().sort(function (a, b) { return b.x - a.x; }).slice(0, LABEL_BIGGEST).forEach(function (p) {
-			labelled.push(p);
+		bigger.slice(0, LABEL_EXTREMES).concat(bigger.slice(-LABEL_EXTREMES), biggest).forEach(function (p) { p.label = true; });
+
+		points.forEach(function (p) {
+			if (p.id === picked) {
+				p.label = true;
+			}
 		});
-
-		labelled.forEach(function (p) { p.label = true; });
-
-		var picked = points.filter(function (p) { return p.id === state.picked; })[0];
-
-		if (picked) {
-			picked.label = true;
-		}
 
 		return points;
 	}
@@ -602,24 +636,7 @@
 			};
 		});
 
-		// Names for the most and fewest papers per dollar among the better-funded half, and the best-funded terms.
-		var median = d3.median(points, function (p) { return p.x; });
-		var bigger = points.filter(function (p) { return p.x >= median; }).sort(function (a, b) { return b.y - a.y; });
-		var labelled = bigger.slice(0, LABEL_EXTREMES).concat(bigger.slice(-LABEL_EXTREMES));
-
-		points.slice().sort(function (a, b) { return b.x - a.x; }).slice(0, LABEL_BIGGEST).forEach(function (p) {
-			labelled.push(p);
-		});
-
-		labelled.forEach(function (p) { p.label = true; });
-
-		points.forEach(function (p) {
-			if (p.id === state.fundingPicked) {
-				p.label = true;
-			}
-		});
-
-		return points;
+		return nameDots(points, state.fundingPicked);
 	}
 
 	function renderFundingPicked(body, rate) {
@@ -702,6 +719,195 @@
 		addCell(total, "td", "");
 
 		elements.dollarsTable.appendChild(table);
+	}
+
+	// ---- Trials and papers ----
+
+	function refreshTrials() {
+		var chosen = options();
+
+		trials.load(function () {
+			return api.cancerTermTrials({
+				years: typedPeriod(chosen.trialYears) || typedPeriod(chosen.recent),
+				minPapers: chosen.trialMinPapers,
+			});
+		}, function (body) {
+			state.trials = body;
+		});
+	}
+
+	// Trials per 100 papers, of a term or of all cancer research.
+	function perHundred(counts) {
+		return counts.papers ? (100 * counts.trials) / counts.papers : 0;
+	}
+
+	function formatRate(rate) {
+		return d3.format(rate < 1 ? ",.2~f" : ",.1~f")(rate);
+	}
+
+	function renderTrials() {
+		var body = state.trials;
+		var years = periodLabel(body);
+		var rate = perHundred(body);
+
+		elements.trialsPicked.hidden = true;
+		elements.trialsStart.placeholder = String(body.start_year);
+		elements.trialsEnd.placeholder = String(body.end_year);
+		elements.trialsMinPapers.placeholder = String(body.min_papers);
+
+		if (!body.trials || !body.papers) {
+			trials.empty("There are no cancer " + (body.trials ? "papers" : "trials") + " from " + years + ".");
+			return;
+		}
+
+		if (!body.terms.length) {
+			trials.empty("No cancer term has at least " + util.formatNumber(body.min_papers) + " papers in these years. Lower At Least to see more.");
+			return;
+		}
+
+		// Zero has no place on a logarithmic axis.
+		var untested = body.terms.filter(function (term) { return !term.trials; });
+
+		elements.trialsSummary.textContent =
+			util.formatNumber(body.trials) + " cancer trials started in " + years + ", when " + util.formatNumber(body.papers) +
+			" cancer papers were published: " + formatRate(rate) + " trials per 100 papers. " +
+			util.formatNumber(body.terms.length) + " cancer terms are listed; " + util.formatNumber(body.excluded) +
+			" with fewer than " + util.formatNumber(body.min_papers) + " papers are left out.";
+
+		scatterChart.draw(elements.trialsChart, trialPoints(body, rate), {
+			xLabel: "Papers, " + years + " (Log Scale)",
+			yLabel: "Trials Started, " + years + " (Log Scale)",
+			formatY: d3.format(",~r"),
+			references: [{perX: rate / 100, name: "All Cancer Research, " + formatRate(rate) + " Trials per 100 Papers"}],
+			selected: state.trialsPicked,
+			onSelect: function (point) {
+				state.trialsPicked = point.id;
+				trials.redraw();
+			},
+			label: "Trials started against papers, " + years + ", for every cancer term shown",
+		});
+
+		renderTrialsPicked(body, rate);
+		renderTrialsNotes(body, untested);
+		renderTrialsTable(body, rate, years);
+	}
+
+	function trialPoints(body, rate) {
+		var more = util.colorFor(1);
+		var fewer = util.colorFor(2);
+
+		return nameDots(body.terms.filter(function (term) { return term.trials; }).map(function (term) {
+			var ratio = perHundred(term) / rate;
+
+			return {
+				id: term.ui,
+				name: term.name,
+				x: term.papers,
+				y: term.trials,
+				ratio: ratio,
+				color: ratio >= 1 ? more : fewer,
+				label: false,
+				rows: [
+					{name: "Trials", value: util.formatNumber(term.trials)},
+					{name: "Papers", value: util.formatNumber(term.papers)},
+					{name: "Trials per 100 Papers", value: formatRate(perHundred(term))},
+					{name: "Against All Cancer Research", value: scatterChart.formatRatio(ratio)},
+				],
+			};
+		}), state.trialsPicked, function (p) { return p.ratio; });
+	}
+
+	function renderTrialsPicked(body, rate) {
+		var term = body.terms.filter(function (item) { return item.ui === state.trialsPicked; })[0];
+
+		elements.trialsPicked.innerHTML = "";
+		elements.trialsPicked.hidden = !term;
+
+		if (!term) {
+			return;
+		}
+
+		var name = document.createElement("strong");
+		name.textContent = term.name;
+		elements.trialsPicked.appendChild(name);
+		elements.trialsPicked.appendChild(document.createTextNode(
+			util.formatNumber(term.trials) + (term.trials === 1 ? " trial, " : " trials, ") + util.formatNumber(term.papers) + " papers, " +
+			formatRate(perHundred(term)) + " per 100 (" + scatterChart.formatRatio(perHundred(term) / rate) + " against all cancer research)."
+		));
+
+		nav.termLinks(term).forEach(function (link) {
+			elements.trialsPicked.appendChild(link);
+		});
+	}
+
+	function renderTrialsNotes(body, untested) {
+		var notes = [
+			"The dashed line is cancer research as a whole: a term on it has as many trials for its papers as all cancers together. Teal dots above it are tested in people more than their papers would suggest. Orange dots below it are tested less, and the further below, the fewer trials for their papers.",
+			"Being low is not always a gap. Some terms describe how cancer behaves, such as Neoplasm Recurrence, or cancer in animals, and a trial is rarely registered under them. A trial can also be registered under a broader term than its papers use.",
+			"Papers are those published in these years, and trials those that started in them, so the trials are not the ones the papers report. A term counts its narrower terms, for papers and trials alike. Both axes are logarithmic.",
+			"Trials are interventional studies with a MeSH condition under the term. Trials have no major topics, so papers count here whether or not the term is a major topic.",
+		];
+
+		if (untested.length) {
+			var names = untested.slice(0, MAX_UNTESTED).map(function (term) { return term.name; }).join("; ");
+			var rest = untested.length - MAX_UNTESTED;
+
+			notes.push(
+				(untested.length === 1 ? "One term has" : util.formatNumber(untested.length) + " terms have") +
+				" no trials in these years, so " + (untested.length === 1 ? "it is" : "they are") + " in the table but not the chart: " +
+				names + (rest > 0 ? "; and " + util.formatNumber(rest) + " more" : "") + "."
+			);
+		}
+
+		if (!typedPeriod(options().trialYears)) {
+			notes.push("Unless years are typed here, they are the recent period of Rising and Falling.");
+		}
+
+		if (body.provisional_from !== null && body.end_year >= body.provisional_from) {
+			notes.push("These years include provisional ones (from " + body.provisional_from + " on): many trials are registered after they start, and many recent papers have no MeSH terms yet, so both counts will still rise.");
+		}
+
+		panel.notes(elements.trialsNotes, notes);
+	}
+
+	function renderTrialsTable(body, rate, years) {
+		elements.trialsTable.innerHTML = "";
+		elements.trialsTableTitle.textContent = "Cancer Terms by Trials per 100 Papers, " + years;
+
+		var table = document.createElement("table");
+		var head = table.createTHead().insertRow();
+
+		["Term", "Papers", "Trials", "Trials per 100 Papers", "Against All Cancer", ""].forEach(function (text) {
+			addCell(head, "th", text);
+		});
+
+		var rows = table.createTBody();
+
+		body.terms.slice().sort(function (a, b) {
+			return perHundred(b) - perHundred(a) || b.papers - a.papers;
+		}).forEach(function (term) {
+			var row = rows.insertRow();
+			addCell(row, "td", term.name);
+			addCell(row, "td", util.formatNumber(term.papers));
+			addCell(row, "td", util.formatNumber(term.trials));
+			addCell(row, "td", formatRate(perHundred(term)));
+			addCell(row, "td", scatterChart.formatRatio(perHundred(term) / rate));
+
+			var actions = document.createElement("td");
+			actions.className = "actions";
+			actions.appendChild(nav.termMenu(term));
+			row.appendChild(actions);
+		});
+
+		var total = table.createTFoot().insertRow();
+		addCell(total, "td", "All Cancer Research");
+		addCell(total, "td", util.formatNumber(body.papers));
+		addCell(total, "td", util.formatNumber(body.trials));
+		addCell(total, "td", formatRate(rate));
+		addCell(total, "td", "0%");
+		addCell(total, "td", "");
+
+		elements.trialsTable.appendChild(table);
 	}
 
 	// ---- Cancer map ----
@@ -1285,6 +1491,11 @@
 		elements.dollarsEnd.value = dollarYears ? dollarYears[2] : "";
 		elements.includeCenters.checked = params.get("centers") === "1";
 
+		var trialYears = /^(\d{4})-(\d{4})$/.exec(params.get("tyears") || "");
+		elements.trialsStart.value = trialYears ? trialYears[1] : "";
+		elements.trialsEnd.value = trialYears ? trialYears[2] : "";
+		elements.trialsMinPapers.value = /^\d+$/.test(params.get("tmin") || "") ? params.get("tmin") : "";
+
 		var mapPath = params.get("map");
 
 		if (/^C04(\.\d+)*$/.test(mapPath || "")) {
@@ -1339,6 +1550,14 @@
 
 		if (chosen.includeCenters) {
 			params.set("centers", "1");
+		}
+
+		if (typedPeriod(chosen.trialYears)) {
+			params.set("tyears", chosen.trialYears[0] + "-" + chosen.trialYears[1]);
+		}
+
+		if (chosen.trialMinPapers) {
+			params.set("tmin", String(chosen.trialMinPapers));
 		}
 
 		if (state.mapPath !== MAP_ROOT) {

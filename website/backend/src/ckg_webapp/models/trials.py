@@ -232,3 +232,45 @@ class TermTreatmentsResponse(BaseModel):
 	treatments: list[TreatmentSeriesModel] = Field(
 		description="The treatments in the most of the term's trials, most first, up to limit.",
 	)
+
+
+class CancerTermTrialsModel(BaseModel):
+	ui: str = Field(description="MeSH descriptor UI of the term.", examples=["D008175"])
+
+	name: str = Field(description="The term's name.", examples=["Lung Neoplasms"])
+
+	tree_numbers: list[str] = Field(
+		description="The term's places in the cancer tree.",
+		examples=[["C04.588.894.797.520"]],
+	)
+
+	papers: int = Field(ge=0, description="The term's papers over the years, narrower terms included.", examples=[98000])
+
+	trials: int = Field(ge=0, description="The term's trials started in them, narrower terms included.", examples=[2900])
+
+
+class CancerTermTrialsResponse(BaseModel):
+	start_year: int = Field(description="First year of papers and of trial starts.", examples=[2020])
+
+	end_year: int = Field(description="Last year of papers and of trial starts.", examples=[2024])
+
+	min_papers: int = Field(ge=1, description="The fewest papers a listed term has.", examples=[100])
+
+	provisional_from: int | None = Field(
+		description=(
+			"First of the newest years in the trials data. Many trials are registered "
+			"after they start, so these years' counts will still rise. Null when "
+			"the store has no trials."
+		),
+		examples=[2025],
+	)
+
+	papers: int = Field(ge=0, description="All cancer papers over the years.", examples=[820000])
+
+	trials: int = Field(ge=0, description="All cancer trials started in them.", examples=[22373])
+
+	terms: list[CancerTermTrialsModel] = Field(
+		description="Every cancer term under C04 with at least min_papers papers, most papers first, even with no trials.",
+	)
+
+	excluded: int = Field(ge=0, description="Terms with papers or trials, but fewer than min_papers papers.", examples=[210])

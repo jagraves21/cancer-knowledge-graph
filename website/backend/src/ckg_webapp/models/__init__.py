@@ -85,6 +85,8 @@ from .trial_records import (
 	TrialTreatmentModel,
 )
 from .trials import (
+	CancerTermTrialsModel,
+	CancerTermTrialsResponse,
 	TermTreatmentsResponse,
 	TermTrialsByResponse,
 	TermTrialsModel,
@@ -100,6 +102,8 @@ from .status import (
 
 
 __all__ = [
+	"CancerTermTrialsModel",
+	"CancerTermTrialsResponse",
 	"ProjectPaperModel",
 	"ProjectResponse",
 	"ProjectTrialModel",

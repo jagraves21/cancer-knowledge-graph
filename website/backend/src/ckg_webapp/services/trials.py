@@ -17,7 +17,7 @@ is the newest ``last_updated`` in the store.
 from dataclasses import dataclass
 
 from ..exceptions import InvalidRequestError, NotFoundError
-from .pubmed import MAX_TERMS, PROVISIONAL_YEARS, TermSeries, narrower_terms_sql
+from .pubmed import CANCER_TREE, MAX_TERMS, PROVISIONAL_YEARS, TermSeries, narrower_terms_sql
 
 
 STORES = ("clinicaltrials", "mesh")
@@ -113,6 +113,9 @@ TREATMENT_BRANCHES = {
 	"E": "Analytical, Diagnostic and Therapeutic Techniques, and Equipment",
 }
 
+# The fewest papers a term needs to be compared: with fewer, one trial is a high rate.
+DEFAULT_MIN_PAPERS = 100
+
 DEFAULT_TREATMENTS = 20
 MAX_TREATMENTS = 50
 
@@ -170,6 +173,27 @@ class TermTreatments:
 	counts: list[tuple[int, int]]
 	with_treatment: int  # the term's trials with at least one treatment from the branch
 	treatments: list[TermSeries]
+
+
+@dataclass(frozen=True)
+class CancerTermTrials:
+	ui: str
+	name: str
+	tree_numbers: list[str]
+	papers: int
+	trials: int
+
+
+@dataclass(frozen=True)
+class TrialsAndPapers:
+	start_year: int
+	end_year: int
+	min_papers: int
+	papers: int  # all cancer papers over the years
+	trials: int  # all cancer trials started in them
+	provisional_from: int | None
+	excluded: int  # terms with trials or papers, but too few papers
+	terms: list[CancerTermTrials]  # most papers first
 
 
 def trial_totals(cursor, descriptors):
@@ -264,6 +288,88 @@ def trials_per_year(cursor, uis, totals, *, include_narrower=True, start_year=No
 			for ui in uis
 		],
 		cancer_trials=[(year, totals.cancer_trials.get(year, 0)) for year in span],
+	)
+
+
+def term_trial_years(cursor):
+	"""Trials started each year for every cancer term (under C04), narrower terms included.
+
+	Returns ``{ui: {year: trials}}``. It depends only on the stores, so
+	callers keep it (``Database.memo``). The terms, and what is at or below
+	each, are those ``landscape.term_year_counts`` counts papers for.
+	"""
+	rows = cursor.execute(
+		f"""
+		WITH terms AS (
+			SELECT DISTINCT ui FROM mesh.tree_numbers
+			WHERE starts_with(tree_number, $root || '.')
+		),
+		pairs AS (
+			SELECT DISTINCT t.ui AS term, n.ui AS narrower
+			FROM mesh.tree_numbers AS t
+			JOIN terms USING (ui)
+			JOIN mesh.tree_numbers AS n
+				ON n.tree_number = t.tree_number OR starts_with(n.tree_number, t.tree_number || '.')
+			UNION
+			SELECT ui, ui FROM terms
+		)
+		SELECT pairs.term, s.year, count(DISTINCT s.nct_id)
+		FROM clinicaltrials.trial_mesh AS m
+		JOIN pairs ON pairs.narrower = m.ui
+		JOIN ({STARTED_SQL}) AS s ON s.nct_id = m.nct_id
+		WHERE m.kind = 'condition'
+		GROUP BY pairs.term, s.year
+		""",
+		{"root": CANCER_TREE},
+	).fetchall()
+
+	counts = {}
+
+	for ui, year, trials in rows:
+		counts.setdefault(ui, {})[year] = trials
+
+	return counts
+
+
+def cancer_term_trials(terms, trial_years, paper_totals, totals, *, start_year, end_year, min_papers=DEFAULT_MIN_PAPERS):
+	"""Every cancer term's papers and trials over ``start_year`` to ``end_year``.
+
+	``terms`` comes from ``landscape.term_year_counts``, ``trial_years``
+	from ``term_trial_years``, ``paper_totals`` from
+	``pubmed.yearly_totals``, and ``totals`` from ``trial_totals``. A term
+	is listed with at least ``min_papers`` papers, even with no trials.
+
+	Raises:
+		InvalidRequestError: ``start_year`` is after ``end_year``.
+	"""
+	check_years(start_year, end_year)
+
+	def over(counts):
+		return sum(count for year, count in counts.items() if start_year <= year <= end_year)
+
+	listed = []
+	excluded = 0
+
+	for term in terms:
+		papers = over(term.counts)
+		trials = over(trial_years.get(term.ui, {}))
+
+		if papers >= min_papers:
+			listed.append(CancerTermTrials(ui=term.ui, name=term.name, tree_numbers=term.tree_numbers, papers=papers, trials=trials))
+		elif papers or trials:
+			excluded += 1
+
+	listed.sort(key=lambda term: (-term.papers, term.ui))
+
+	return TrialsAndPapers(
+		start_year=start_year,
+		end_year=end_year,
+		min_papers=min_papers,
+		papers=over({item.year: item.cancer_papers for item in paper_totals}),
+		trials=over(totals.cancer_trials),
+		provisional_from=_provisional_from(totals.newest_year),
+		excluded=excluded,
+		terms=listed,
 	)
 
 
