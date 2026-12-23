@@ -73,9 +73,11 @@ from .tree import (
 	TreeNodeModel,
 )
 from .trials import (
+	TermTreatmentsResponse,
 	TermTrialsByResponse,
 	TermTrialsModel,
 	TrialGroupModel,
+	TreatmentSeriesModel,
 	TrialsPerYearResponse,
 	YearTrialsModel,
 )
@@ -138,9 +140,11 @@ __all__ = [
 	"TermSeriesModel",
 	"YearCountModel",
 	"YearTotalsModel",
+	"TermTreatmentsResponse",
 	"TermTrialsByResponse",
 	"TermTrialsModel",
 	"TrialGroupModel",
+	"TreatmentSeriesModel",
 	"TrialsPerYearResponse",
 	"YearTrialsModel",
 ]

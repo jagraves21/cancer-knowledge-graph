@@ -42,7 +42,8 @@ info:
     Use `GET /api/v1/clinicaltrials/trials-per-year?term=D008175` for the
     interventional trials of a cancer term started each year, with the
     trials of any cancer term beside them, and `term-trials-by` to split a
-    term's trials by phase, status, or sponsor.
+    term's trials by phase, status, or sponsor. `term-treatments` lists the
+    drugs or techniques its trials test most.
   version: 0.1.0
 paths:
   /api/v1/status:
@@ -1800,6 +1801,109 @@ paths:
                 detail: 'Not a MeSH descriptor: D999999'
         '422':
           description: A malformed UI, an unknown split, or start_year after end_year.
+          content:
+            application/json:
+              example:
+                detail: start_year (2020) is after end_year (2010)
+        '503':
+          description: The clinicaltrials or mesh store is not configured or could not be opened.
+          content:
+            application/json:
+              example:
+                detail: 'Store ''clinicaltrials'' is unavailable: No file at data/clinicaltrials/build/clinicaltrials.duckdb'
+  /api/v1/clinicaltrials/term-treatments:
+    get:
+      tags:
+      - ClinicalTrials.gov
+      summary: List the treatments tested in the most of a term's clinical trials
+      description: Returns the drugs (branch D) or techniques (branch E) tested in the most of the trials
+        trials-per-year counts for one term, per year. They are the MeSH terms ClinicalTrials.gov matched
+        to each trial's interventions. Many new drugs are only supplementary concepts, whose UIs start
+        with C; they count under D. A trial of several treatments counts for each, and a treatment is
+        not rolled up to broader terms.
+      operationId: get_clinicaltrials_term_treatments
+      parameters:
+      - name: term
+        in: query
+        required: true
+        schema:
+          type: string
+          description: MeSH descriptor UI of the term.
+          examples:
+          - D008175
+          title: Term
+        description: MeSH descriptor UI of the term.
+      - name: branch
+        in: query
+        required: false
+        schema:
+          enum:
+          - D
+          - E
+          type: string
+          description: D for drugs and chemicals, E for techniques and equipment.
+          default: D
+          title: Branch
+        description: D for drugs and chemicals, E for techniques and equipment.
+      - name: include_narrower
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Also count trials of terms below the term in the MeSH tree.
+          default: true
+          title: Include Narrower
+        description: Also count trials of terms below the term in the MeSH tree.
+      - name: start_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: First year to count.
+          title: Start Year
+        description: First year to count.
+      - name: end_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: Last year to count.
+          title: End Year
+        description: Last year to count.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 50
+          minimum: 1
+          description: Most treatments to return.
+          default: 20
+          title: Limit
+        description: Most treatments to return.
+      responses:
+        '200':
+          description: The term's most tested treatments, with trials started per year.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TermTreatmentsResponse'
+        '404':
+          description: The term is not a MeSH descriptor.
+          content:
+            application/json:
+              example:
+                detail: 'Not a MeSH descriptor: D999999'
+        '422':
+          description: A malformed UI, an unknown branch, a limit out of range, or start_year after end_year.
           content:
             application/json:
               example:
@@ -3887,6 +3991,94 @@ components:
       - total
       - counts
       title: TermSeriesModel
+    TermTreatmentsResponse:
+      properties:
+        term:
+          $ref: '#/components/schemas/NamedTermModel'
+          description: The term.
+        branch:
+          type: string
+          title: Branch
+          description: D for drugs and chemicals, E for techniques and equipment.
+          examples:
+          - D
+        branch_name:
+          type: string
+          title: Branch Name
+          description: The MeSH name of the branch.
+          examples:
+          - Chemicals and Drugs
+        start_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Start Year
+          description: First year counted; null when the term has no trials.
+          examples:
+          - 1990
+        end_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: End Year
+          description: Last year counted; null when the term has no trials.
+          examples:
+          - 2026
+        include_narrower:
+          type: boolean
+          title: Include Narrower
+          description: Whether trials of narrower terms were counted.
+          examples:
+          - true
+        provisional_from:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Provisional From
+          description: First of the newest years in the data. Many trials are registered after they start,
+            so these years' counts will still rise. Null when the store has no trials.
+          examples:
+          - 2025
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          description: The term's trials over the whole year range.
+          examples:
+          - 9290
+        with_treatment:
+          type: integer
+          minimum: 0.0
+          title: With Treatment
+          description: Of those, the trials with at least one treatment from the branch.
+          examples:
+          - 5800
+        counts:
+          items:
+            $ref: '#/components/schemas/YearTrialsModel'
+          type: array
+          title: Counts
+          description: The term's trials started each year, the base for shares.
+        treatments:
+          items:
+            $ref: '#/components/schemas/TreatmentSeriesModel'
+          type: array
+          title: Treatments
+          description: The treatments in the most of the term's trials, most first, up to limit.
+      type: object
+      required:
+      - term
+      - branch
+      - branch_name
+      - start_year
+      - end_year
+      - include_narrower
+      - provisional_from
+      - total
+      - with_treatment
+      - counts
+      - treatments
+      title: TermTreatmentsResponse
     TermTrialsByResponse:
       properties:
         term:
@@ -4077,6 +4269,41 @@ components:
       - total
       - counts
       title: TopicSeriesModel
+    TreatmentSeriesModel:
+      properties:
+        ui:
+          type: string
+          title: Ui
+          description: 'MeSH UI of the treatment: a descriptor (D and digits), or for many new drugs a
+            supplementary concept (C and digits).'
+          examples:
+          - C582435
+        name:
+          type: string
+          title: Name
+          description: MeSH name.
+          examples:
+          - pembrolizumab
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          description: The term's trials of the treatment over the whole year range.
+          examples:
+          - 569
+        counts:
+          items:
+            $ref: '#/components/schemas/YearTrialsModel'
+          type: array
+          title: Counts
+          description: One entry per year from start_year to end_year, zeros included.
+      type: object
+      required:
+      - ui
+      - name
+      - total
+      - counts
+      title: TreatmentSeriesModel
     TreeChildrenResponse:
       properties:
         parent:

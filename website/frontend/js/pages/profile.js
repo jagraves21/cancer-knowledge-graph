@@ -16,7 +16,8 @@
  *
  * Clinical trials: the term's trials started per year, stacked by phase,
  * status, or sponsor (term-trials-by), as trials or as shares of the
- * term's trials that year.
+ * term's trials that year. Treatments tested: a heatmap of the drugs or
+ * techniques tested in the most of those trials (term-treatments).
  *
  * Funding: the share of the term's papers that list a grant, as a gray
  * line, and the funders on the most papers (by agency or country), one
@@ -47,7 +48,7 @@
  * is first opened, and again only after the term or the filters change.
  *
  * The view is kept in the address bar
- * (profile.html?term=D008175&tab=research&measure=share&other=1&branch=E&tmeasure=papers&tby=status&trials=share&funders=country&fmeasure=papers&dby=institute&dmeasure=share&places=state&imeasure=new&narrower=0&major=1&from=2000&to=2020).
+ * (profile.html?term=D008175&tab=research&measure=share&other=1&branch=E&tmeasure=papers&tby=status&trials=share&tbranch=E&treatments=trials&funders=country&fmeasure=papers&dby=institute&dmeasure=share&places=state&imeasure=new&narrower=0&major=1&from=2000&to=2020).
  * Without a term, the page shows Neoplasms.
  */
 
@@ -166,10 +167,12 @@
 	// Shares of a year with fewer of the term's papers are left blank: one paper would swing them.
 	var MIN_SHARE_PAPERS = 10;
 
-	// Shares of trials start in the first year with this many of the term's trials.
+	// Shares of trials start in the first year with this many of the term's trials,
+	// and Treatments Tested leaves years with fewer blank.
 	var MIN_SHARE_TRIALS = 10;
 
 	var TOPIC_LIMIT = 20;
+	var TREATMENT_LIMIT = 20;
 
 	// How far each phase's color goes toward black (negative) or white.
 	var PHASES = {"phase-4": -0.4, "phase-3": 0, "phase-2": 0.35, "phase-1": 0.65};
@@ -206,6 +209,13 @@
 		trialsNotes: document.getElementById("trials-notes"),
 		trialsTable: document.getElementById("trials-table"),
 		trialsTableTitle: document.getElementById("trials-table-title"),
+		treatmentsBranch: document.getElementById("treatments-branch"),
+		treatmentsMeasure: document.getElementById("treatments-measure"),
+		treatmentsMessage: document.getElementById("treatments-message"),
+		treatmentsChart: document.getElementById("treatments-chart"),
+		treatmentsNotes: document.getElementById("treatments-notes"),
+		treatmentsTable: document.getElementById("treatments-table"),
+		treatmentsTableTitle: document.getElementById("treatments-table-title"),
 		fundersBy: document.getElementById("funders-by"),
 		fundingMeasure: document.getElementById("funding-measure"),
 		fundingMessage: document.getElementById("funding-message"),
@@ -257,6 +267,7 @@
 		provisionalFrom: null,
 		topics: null, // the last co-topics response
 		trials: null, // the last term-trials-by response
+		treatments: null, // the last term-treatments response
 		funding: null, // the last funding response
 		dollars: null, // the last term-dollars response
 		dollarsBy: null, // the last term-dollars-by response, when Split by is chosen
@@ -296,10 +307,13 @@
 
 	var nihGroup = panel.group(document.getElementById("funding-nih"));
 	var NIH_DATA = "NIH Funding Data";
+	var trialsGroup = panel.group(document.getElementById("trials-tab-panel"));
+	var TRIAL_DATA = "Clinical Trial Data";
 
 	var evidence = section("evidence-panel", {label: "Kinds of Research", data: "PubMed Data", render: render});
 	var topics = section("topics-panel", {label: "Drugs and Techniques", data: "PubMed Data", render: renderTopics});
-	var trials = section("trials-panel", {label: "Clinical Trials", data: "Clinical Trial Data", render: renderTrials});
+	var trials = section("trials-panel", {label: "Clinical Trials", data: TRIAL_DATA, group: trialsGroup, render: renderTrials});
+	var treatments = section("treatments-panel", {label: "Treatments Tested", data: TRIAL_DATA, group: trialsGroup, render: renderTreatments});
 	var funding = section("funding-panel", {label: "Funders", data: "PubMed Data", render: renderFunding});
 	var dollars = section("dollars-panel", {label: "NIH Dollars", data: NIH_DATA, group: nihGroup, render: renderDollars});
 	var places = section("places-panel", {label: "Where NIH's Dollars Go", data: NIH_DATA, group: nihGroup, render: renderPlaces});
@@ -312,7 +326,7 @@
 	var TABS = {
 		research: {loads: [refreshEvidence], sections: [evidence], params: ["measure", "other"]},
 		drugs: {loads: [refreshTopics], sections: [topics], params: ["branch", "tmeasure"]},
-		trials: {loads: [refreshTrials], sections: [trials], params: ["tby", "trials"]},
+		trials: {loads: [refreshTrials, refreshTreatments], sections: [trials, treatments], params: ["tby", "trials", "tbranch", "treatments"]},
 		funding: {
 			loads: [loadNihDollars, refreshFunding, refreshDollars, refreshPlaces, refreshInvestigators],
 			sections: [funding, dollars, places, investigators],
@@ -350,6 +364,14 @@
 		elements.trialsMeasure.addEventListener("change", function () {
 			writeAddress();
 			trials.redraw();
+		});
+		elements.treatmentsBranch.addEventListener("change", function () {
+			writeAddress();
+			refreshTreatments();
+		});
+		elements.treatmentsMeasure.addEventListener("change", function () {
+			writeAddress();
+			treatments.redraw();
 		});
 		elements.fundersBy.addEventListener("change", refreshFunding);
 		elements.fundingMeasure.addEventListener("change", function () {
@@ -474,6 +496,8 @@
 			topicMeasure: elements.topicMeasure.value === "papers" ? "papers" : "share",
 			trialsBy: TRIAL_SPLITS[elements.trialsBy.value] ? elements.trialsBy.value : "phase",
 			trialsMeasure: elements.trialsMeasure.value === "share" ? "share" : "trials",
+			treatmentsBranch: elements.treatmentsBranch.value === "E" ? "E" : "D",
+			treatmentsMeasure: elements.treatmentsMeasure.value === "trials" ? "trials" : "share",
 			fundersBy: elements.fundersBy.value === "country" ? "country" : "agency",
 			fundingMeasure: elements.fundingMeasure.value === "papers" ? "papers" : "share",
 			dollarsBy: DOLLAR_SPLITS[elements.dollarsBy.value] ? elements.dollarsBy.value : "",
@@ -1156,7 +1180,7 @@
 			first = result.counts.findIndex(function (item) { return item.trials >= MIN_SHARE_TRIALS; });
 
 			if (first === -1) {
-				trials.empty("No year in this range has " + MIN_SHARE_TRIALS + " trials on " + name + " or more, too few for a share to mean much. Show Trials instead.");
+				trials.empty("No year in this range has " + MIN_SHARE_TRIALS + " or more trials on " + name + ", too few for a share to mean much. Show Trials instead.");
 				return;
 			}
 		}
@@ -1267,6 +1291,144 @@
 		addCell(total, "td", "100%");
 
 		elements.trialsTable.appendChild(table);
+	}
+
+	// ---- Treatments tested ----
+
+	function refreshTreatments() {
+		if (!yearsFit()) {
+			return;
+		}
+
+		var term = state.term.ui;
+		var chosen = options();
+
+		treatments.load(function () {
+			return api.termTreatments(term, {
+				branch: chosen.treatmentsBranch,
+				includeNarrower: chosen.includeNarrower,
+				startYear: chosen.startYear,
+				endYear: chosen.endYear,
+				limit: TREATMENT_LIMIT,
+			});
+		}, function (body) {
+			nameTerm(body.term);
+			state.treatments = body;
+		});
+	}
+
+	// MeSH writes new drugs in lowercase (pembrolizumab) and the rest with a capital.
+	function treatmentName(item) {
+		return /^[a-z]+\b/.test(item.name) ? item.name.charAt(0).toUpperCase() + item.name.slice(1) : item.name;
+	}
+
+	function renderTreatments() {
+		var result = state.treatments;
+		var name = result.term.name;
+		var kind = result.branch === "E" ? "techniques" : "drugs and chemicals";
+
+		if (!result.total) {
+			treatments.empty("No clinical trials for " + name + " in this range.");
+			return;
+		}
+
+		if (!result.treatments.length) {
+			treatments.empty("None of the " + name + " trials in this range are matched to " + kind + ".");
+			return;
+		}
+
+		var share = options().treatmentsMeasure === "share";
+		var years = result.counts.map(function (item) { return item.year; });
+
+		if (share && !result.counts.some(function (item) { return item.trials >= MIN_SHARE_TRIALS; })) {
+			share = false; // Shares are what the page opens with, so show something for a rare cancer.
+			treatments.warn("This shows trials, not shares: no year in this range has " + MIN_SHARE_TRIALS + " or more trials on " + name + ", too few for a share to mean much.");
+		}
+
+		elements.treatmentsMessage.textContent =
+			util.formatPercent((100 * result.with_treatment) / result.total) + " of " + name + " trials (" +
+			util.formatNumber(result.with_treatment) + " of " + util.formatNumber(result.total) + ") test at least one of the " + kind +
+			" in MeSH. " + (result.treatments.length === 1 ? "This is the only one." : "These are the " + result.treatments.length + " in the most trials.");
+
+		var rows = result.treatments.map(function (item) {
+			return {
+				name: treatmentName(item),
+				treatment: item,
+				values: item.counts.map(function (count, index) {
+					var whole = result.counts[index].trials;
+					return share ? (whole >= MIN_SHARE_TRIALS ? (100 * count.trials) / whole : null) : count.trials;
+				}),
+			};
+		});
+
+		heatmapChart.draw(elements.treatmentsChart, years, rows, {
+			formatValue: share ? util.formatPercent : d3.format(",d"),
+			legendLabel: share ? "of the Term's Trials That Year" : "Trials That Year",
+			provisionalFrom: result.provisional_from,
+			details: function (row, index) {
+				var trials = row.treatment.counts[index].trials;
+				var whole = result.counts[index].trials;
+
+				return [
+					{name: share ? "Trials" : "Share", value: share ? util.formatNumber(trials) : (whole ? util.formatPercent((100 * trials) / whole) : "–")},
+					{name: name + " Trials", value: util.formatNumber(whole)},
+				];
+			},
+			label: (share ? "Share" : "Trials") + " of " + name + " trials testing each of the top " + kind + ", by year",
+		});
+
+		renderTreatmentsNotes(result, share, years);
+		renderTreatmentsTable(result);
+	}
+
+	function renderTreatmentsNotes(result, share, years) {
+		var name = result.term.name;
+		var notes = [
+			share
+				? "Each cell is the share of the " + name + " trials started that year that test the treatment. Years with fewer than " + MIN_SHARE_TRIALS + " " + name + " trials are left blank, since one trial would swing them."
+				: "Each cell is the trials started that year. More trials are registered every year, so recent years are darker for most treatments; switch Show to a share to compare years fairly.",
+			"Treatments are the MeSH terms ClinicalTrials.gov matched to what each trial tests, so a treatment MeSH has no term for is missing, and some matches are wrong. A drug given to every group for comparison counts too.",
+			"Treatments count as matched, not rolled up to broader terms, and a trial of several counts in each row.",
+			"Shading runs on a square-root scale, so a few dark cells do not wash out the rest.",
+		];
+
+		if (chartParts.hasProvisional(years, result.provisional_from)) {
+			notes.push(
+				"From " + result.provisional_from + " on, the numbers are provisional (marked above the chart): " +
+				"the newest year is not over, and many trials are registered after they start."
+			);
+		}
+
+		panel.notes(elements.treatmentsNotes, notes);
+	}
+
+	function renderTreatmentsTable(result) {
+		elements.treatmentsTableTitle.textContent = (result.branch === "E" ? "Techniques" : "Drugs and Chemicals") + " Tested for " +
+			result.term.name + ", " + result.start_year + " to " + result.end_year;
+		elements.treatmentsTable.innerHTML = "";
+
+		var table = document.createElement("table");
+		var head = table.createTHead().insertRow();
+
+		["Treatment", "Trials", "Share of the Term"].forEach(function (text) {
+			addCell(head, "th", text);
+		});
+
+		var body = table.createTBody();
+
+		result.treatments.forEach(function (item) {
+			var row = body.insertRow();
+			addCell(row, "td", treatmentName(item));
+			addCell(row, "td", util.formatNumber(item.total));
+			addCell(row, "td", util.formatPercent((100 * item.total) / result.total));
+		});
+
+		var total = table.createTFoot().insertRow();
+		addCell(total, "td", "All " + result.term.name);
+		addCell(total, "td", util.formatNumber(result.total));
+		addCell(total, "td", "100%");
+
+		elements.treatmentsTable.appendChild(table);
 	}
 
 	// ---- Funding ----
@@ -1866,6 +2028,8 @@
 		elements.topicMeasure.value = params.get("tmeasure") === "papers" ? "papers" : "share";
 		elements.trialsBy.value = TRIAL_SPLITS[params.get("tby")] ? params.get("tby") : "phase";
 		elements.trialsMeasure.value = params.get("trials") === "share" ? "share" : "trials";
+		elements.treatmentsBranch.value = params.get("tbranch") === "E" ? "E" : "D";
+		elements.treatmentsMeasure.value = params.get("treatments") === "trials" ? "trials" : "share";
 		elements.fundersBy.value = params.get("funders") === "country" ? "country" : "agency";
 		elements.fundingMeasure.value = params.get("fmeasure") === "papers" ? "papers" : "share";
 		elements.dollarsBy.value = DOLLAR_SPLITS[params.get("dby")] ? params.get("dby") : "";
@@ -1912,6 +2076,14 @@
 
 		if (chosen.trialsMeasure !== "trials") {
 			params.set("trials", chosen.trialsMeasure);
+		}
+
+		if (chosen.treatmentsBranch !== "D") {
+			params.set("tbranch", chosen.treatmentsBranch);
+		}
+
+		if (chosen.treatmentsMeasure !== "share") {
+			params.set("treatments", chosen.treatmentsMeasure);
 		}
 
 		if (chosen.fundersBy !== "agency") {

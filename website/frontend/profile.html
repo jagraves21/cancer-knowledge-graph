@@ -134,7 +134,7 @@
 			</section>
 		</div>
 
-		<div id="trials-tab-panel" class="tab-panel" role="tabpanel" aria-labelledby="trials-tab" hidden>
+		<div id="trials-tab-panel" class="tab-panel panel-group" role="tabpanel" aria-labelledby="trials-tab" hidden>
 			<section id="trials-panel" class="panel" aria-labelledby="trials-title">
 				<div class="panel-head">
 					<h2 id="trials-title">Trials per Year</h2>
@@ -167,6 +167,39 @@
 						<div id="trials-table" class="table-wrap"></div>
 					</div>
 					<div id="trials-notes" class="notes"></div>
+				</div>
+			</section>
+
+			<section id="treatments-panel" class="panel" aria-labelledby="treatments-title">
+				<div class="panel-head">
+					<h2 id="treatments-title">Treatments Tested</h2>
+				</div>
+				<div class="options">
+					<label class="field">
+						<span>Treatments</span>
+						<select id="treatments-branch">
+							<option value="D">Drugs and Chemicals</option>
+							<option value="E">Techniques and Equipment</option>
+						</select>
+					</label>
+					<label class="field">
+						<span>Show</span>
+						<select id="treatments-measure">
+							<option value="share">% of the Term's Trials</option>
+							<option value="trials">Trials</option>
+						</select>
+					</label>
+				</div>
+				<div class="panel-body">
+					<p id="treatments-message" class="summary"></p>
+					<div class="view-chart">
+						<div id="treatments-chart" class="heatmap"></div>
+					</div>
+					<div class="view-table">
+						<h3 id="treatments-table-title">Treatments</h3>
+						<div id="treatments-table" class="table-wrap"></div>
+					</div>
+					<div id="treatments-notes" class="notes"></div>
 				</div>
 			</section>
 		</div>

@@ -382,6 +382,29 @@ var api = (function () {
 		return get("/clinicaltrials/term-trials-by", params);
 	}
 
+	// GET /api/v1/clinicaltrials/term-treatments: the drugs or techniques tested in the most of
+	// a term's trials, per year.
+	function termTreatments(ui, options) {
+		var params = new URLSearchParams();
+		params.set("term", ui);
+		params.set("branch", options.branch);
+		params.set("include_narrower", options.includeNarrower ? "true" : "false");
+
+		if (options.startYear) {
+			params.set("start_year", String(options.startYear));
+		}
+
+		if (options.endYear) {
+			params.set("end_year", String(options.endYear));
+		}
+
+		if (options.limit) {
+			params.set("limit", String(options.limit));
+		}
+
+		return get("/clinicaltrials/term-treatments", params);
+	}
+
 	// GET /api/v1/pubmed/tree/children: what sits directly under a tree number.
 	function treeChildren(parent) {
 		var params = new URLSearchParams();
@@ -412,6 +435,7 @@ var api = (function () {
 		termInvestigators: termInvestigators,
 		project: project,
 		termTrialsBy: termTrialsBy,
+		termTreatments: termTreatments,
 		trialsPerYear: trialsPerYear,
 		coTopics: coTopics,
 		termGrowth: termGrowth,

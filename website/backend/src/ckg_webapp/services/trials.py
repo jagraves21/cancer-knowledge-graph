@@ -106,6 +106,16 @@ SPLITS = {
 	),
 }
 
+# Where treatments come from. New drugs are often only supplementary concepts (UIs that
+# start with C, such as pembrolizumab), which sit nowhere in the tree: they count as drugs.
+TREATMENT_BRANCHES = {
+	"D": "Chemicals and Drugs",
+	"E": "Analytical, Diagnostic and Therapeutic Techniques, and Equipment",
+}
+
+DEFAULT_TREATMENTS = 20
+MAX_TREATMENTS = 50
+
 
 @dataclass(frozen=True)
 class TrialTotals:
@@ -145,6 +155,21 @@ class TermTrialsBy:
 	total: int
 	counts: list[tuple[int, int]]
 	groups: list[TrialGroup]
+
+
+@dataclass(frozen=True)
+class TermTreatments:
+	ui: str
+	name: str
+	branch: str
+	start_year: int | None
+	end_year: int | None
+	include_narrower: bool
+	provisional_from: int | None
+	total: int
+	counts: list[tuple[int, int]]
+	with_treatment: int  # the term's trials with at least one treatment from the branch
+	treatments: list[TermSeries]
 
 
 def trial_totals(cursor, descriptors):
@@ -191,8 +216,7 @@ def trials_per_year(cursor, uis, totals, *, include_narrower=True, start_year=No
 	if len(uis) > MAX_TERMS:
 		raise InvalidRequestError(f"Give at most {MAX_TERMS} terms, not {len(uis)}")
 
-	if start_year is not None and end_year is not None and start_year > end_year:
-		raise InvalidRequestError(f"start_year ({start_year}) is after end_year ({end_year})")
+	_check_years(start_year, end_year)
 
 	names = dict(
 		cursor.execute("SELECT ui, name FROM mesh.descriptors WHERE ui IN (SELECT unnest($uis))", {"uis": uis}).fetchall()
@@ -222,9 +246,7 @@ def trials_per_year(cursor, uis, totals, *, include_narrower=True, start_year=No
 		by_term[ui][year] = trials
 
 	years = [year for counts in by_term.values() for year in counts]
-	first = start_year if start_year is not None else (min(years) if years else None)
-	last = end_year if end_year is not None else (max(years) if years else None)
-	span = range(first, last + 1) if first is not None and last is not None else range(0)
+	first, last, span = _span(years, start_year, end_year)
 
 	return TrialsPerYear(
 		start_year=first,
@@ -259,14 +281,9 @@ def term_trials_by(cursor, ui, by, totals, *, include_narrower=True, start_year=
 	if by not in SPLITS:
 		raise InvalidRequestError(f"by must be one of {', '.join(SPLITS)}, not {by!r}")
 
-	if start_year is not None and end_year is not None and start_year > end_year:
-		raise InvalidRequestError(f"start_year ({start_year}) is after end_year ({end_year})")
+	_check_years(start_year, end_year)
 
-	found = cursor.execute("SELECT name FROM mesh.descriptors WHERE ui = $ui", {"ui": ui}).fetchone()
-
-	if found is None:
-		raise NotFoundError(f"Not a MeSH descriptor: {ui}")
-
+	name = _term_name(cursor, ui)
 	group_sql, names = SPLITS[by]
 	rows = cursor.execute(
 		f"""
@@ -290,9 +307,7 @@ def term_trials_by(cursor, ui, by, totals, *, include_narrower=True, start_year=
 		by_group[group][year] = trials
 
 	years = [year for counts in by_group.values() for year in counts]
-	first = start_year if start_year is not None else (min(years) if years else None)
-	last = end_year if end_year is not None else (max(years) if years else None)
-	span = range(first, last + 1) if first is not None and last is not None else range(0)
+	first, last, span = _span(years, start_year, end_year)
 	groups = [
 		TrialGroup(
 			id=group,
@@ -305,7 +320,7 @@ def term_trials_by(cursor, ui, by, totals, *, include_narrower=True, start_year=
 
 	return TermTrialsBy(
 		ui=ui,
-		name=found[0],
+		name=name,
 		by=by,
 		start_year=first,
 		end_year=last,
@@ -315,6 +330,141 @@ def term_trials_by(cursor, ui, by, totals, *, include_narrower=True, start_year=
 		counts=[(year, sum(counts.get(year, 0) for counts in by_group.values())) for year in span],
 		groups=groups,
 	)
+
+
+def term_treatments(
+	cursor,
+	ui,
+	totals,
+	*,
+	branch="D",
+	include_narrower=True,
+	start_year=None,
+	end_year=None,
+	limit=DEFAULT_TREATMENTS,
+):
+	"""The ``limit`` treatments from ``branch`` in the most of a term's trials, per year.
+
+	Treatments are the MeSH terms the site matched to a trial's
+	interventions, as matched: they are not rolled up to broader terms, and
+	a trial with several counts for each. They come with the most trials
+	first. The trials, years, and ``provisional_from`` are those of
+	``trials_per_year``.
+
+	Raises:
+		InvalidRequestError: An unknown branch, or ``start_year`` after ``end_year``.
+		NotFoundError: The UI is not a MeSH descriptor.
+	"""
+	if branch not in TREATMENT_BRANCHES:
+		raise InvalidRequestError(f"Not a treatment branch: {branch!r}")
+
+	_check_years(start_year, end_year)
+	name = _term_name(cursor, ui)
+
+	cursor.execute(
+		f"""
+		CREATE OR REPLACE TEMP TABLE term_trials AS
+		WITH expanded AS ({narrower_terms_sql(include_narrower)})
+		SELECT s.nct_id, s.year
+		FROM ({_STARTED_SQL}) AS s
+		WHERE s.nct_id IN (
+				SELECT nct_id FROM clinicaltrials.trial_mesh
+				WHERE kind = 'condition' AND ui IN (SELECT narrower FROM expanded)
+			)
+			AND ($start::INTEGER IS NULL OR s.year >= $start)
+			AND ($end::INTEGER IS NULL OR s.year <= $end)
+		""",
+		{"uis": [ui], "start": start_year, "end": end_year},
+	)
+
+	try:
+		years = dict(cursor.execute("SELECT year, count(*) FROM term_trials GROUP BY year").fetchall())
+
+		# MeSH's own name where it has one: the site's can be a year behind.
+		cursor.execute(
+			"""
+			CREATE OR REPLACE TEMP TABLE treatment_hits AS
+			SELECT DISTINCT t.nct_id, t.year, m.ui, coalesce(d.name, m.name) AS name
+			FROM term_trials AS t
+			JOIN clinicaltrials.trial_mesh AS m ON m.nct_id = t.nct_id AND m.kind = 'intervention'
+			LEFT JOIN mesh.descriptors AS d ON d.ui = m.ui
+			WHERE m.ui IN (SELECT ui FROM mesh.tree_numbers WHERE starts_with(tree_number, $branch))
+				OR ($branch = 'D' AND starts_with(m.ui, 'C'))
+			""",
+			{"branch": branch},
+		)
+
+		with_treatment = cursor.execute("SELECT count(DISTINCT nct_id) FROM treatment_hits").fetchone()[0]
+
+		rows = cursor.execute(
+			"""
+			WITH top AS (
+				SELECT ui, min(name) AS name, count(DISTINCT nct_id) AS total
+				FROM treatment_hits
+				GROUP BY ui
+				ORDER BY total DESC, name
+				LIMIT $limit
+			)
+			SELECT top.ui, top.name, top.total, h.year, count(DISTINCT h.nct_id)
+			FROM top
+			JOIN treatment_hits AS h ON h.ui = top.ui
+			GROUP BY top.ui, top.name, top.total, h.year
+			""",
+			{"limit": limit},
+		).fetchall()
+	finally:
+		cursor.execute("DROP TABLE IF EXISTS treatment_hits")
+		cursor.execute("DROP TABLE IF EXISTS term_trials")
+
+	first, last, span = _span(years, start_year, end_year)
+	by_treatment = {}
+
+	for treatment, treatment_name, total, year, trials in rows:
+		by_treatment.setdefault((-total, treatment_name, treatment), {})[year] = trials
+
+	return TermTreatments(
+		ui=ui,
+		name=name,
+		branch=branch,
+		start_year=first,
+		end_year=last,
+		include_narrower=include_narrower,
+		provisional_from=_provisional_from(totals.newest_year),
+		total=sum(years.values()),
+		counts=[(year, years.get(year, 0)) for year in span],
+		with_treatment=with_treatment,
+		treatments=[
+			TermSeries(
+				ui=treatment,
+				name=treatment_name,
+				total=-negative,
+				counts=[(year, counts.get(year, 0)) for year in span],
+			)
+			for (negative, treatment_name, treatment), counts in sorted(by_treatment.items())
+		],
+	)
+
+
+def _check_years(start_year, end_year):
+	if start_year is not None and end_year is not None and start_year > end_year:
+		raise InvalidRequestError(f"start_year ({start_year}) is after end_year ({end_year})")
+
+
+def _term_name(cursor, ui):
+	found = cursor.execute("SELECT name FROM mesh.descriptors WHERE ui = $ui", {"ui": ui}).fetchone()
+
+	if found is None:
+		raise NotFoundError(f"Not a MeSH descriptor: {ui}")
+
+	return found[0]
+
+
+def _span(years, start_year, end_year):
+	"""The years asked for, or else the first to the last of ``years``: (first, last, every year between)."""
+	first = start_year if start_year is not None else min(years, default=None)
+	last = end_year if end_year is not None else max(years, default=None)
+
+	return first, last, range(first, last + 1) if first is not None and last is not None else range(0)
 
 
 def _provisional_from(newest_year):
