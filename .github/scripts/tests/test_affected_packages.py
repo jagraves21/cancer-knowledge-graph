@@ -132,17 +132,38 @@ def test_cli_with_git(workspace):
 	selected = json.loads(result.stdout)
 
 	assert [package["name"] for package in selected] == ["ckg-dtd", "ckg-nih-reporter"]
+	assert [package["tests"] for package in selected] == ["libs/ckg_dtd", "sources/nih_reporter"]
 	assert output.read_text() == f"packages={result.stdout.strip()}\nany=true\n"
 
 
-def test_a_package_can_claim_paths_outside_it(tmp_path):
-	(tmp_path / "pyproject.toml").write_text('[tool.uv.workspace]\nmembers = ["website/backend"]\n')
+@pytest.fixture
+def website(tmp_path):
+	"""webapp, with a test of the website's files, and tools that depend on it."""
+
+	(tmp_path / "pyproject.toml").write_text('[tool.uv.workspace]\nmembers = ["website/backend", "tools"]\n')
 	write_package(tmp_path, "website/backend", "ckg-webapp")
+	write_package(tmp_path, "tools", "ckg-tools", ["ckg-webapp"])
 
 	with (tmp_path / "website/backend/pyproject.toml").open("a") as file:
-		file.write('\n[tool.ckg.ci]\nalso-tests = ["../frontend"]\n')
+		file.write('\n[tool.ckg.ci.also-tests]\n"../frontend" = ["tests/test_frontend.py"]\n')
 
-	packages = affected.discover_packages(tmp_path)
+	return affected.discover_packages(tmp_path)
 
-	assert packages["ckg-webapp"].also_tests == ("website/frontend",)
-	assert affected.affected_packages(packages, ["website/frontend/js/app.js"]) == {"ckg-webapp"}
+
+FRONTEND_TESTS = {"ckg-webapp": ("website/backend/tests/test_frontend.py",)}
+WHOLE_BACKEND = {"ckg-webapp": ("website/backend",), "ckg-tools": ("tools",)}
+
+
+@pytest.mark.parametrize(
+	("files", "expected"),
+	[
+		(["website/frontend/js/app.js"], FRONTEND_TESTS),
+		(["website/frontend/js/app.js", "website/backend/README.md"], FRONTEND_TESTS),
+		(["website/backend/src/app.py"], WHOLE_BACKEND),
+		(["website/frontend/js/app.js", "website/backend/src/app.py"], WHOLE_BACKEND),
+		(["website/frontend/js/app.js", "uv.lock"], WHOLE_BACKEND),
+		(["website/frontend/README.md"], {}),
+	],
+)
+def test_files_outside_a_package_run_only_their_own_tests(website, files, expected):
+	assert affected.affected_packages(website, files) == expected

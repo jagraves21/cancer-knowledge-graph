@@ -10,11 +10,12 @@ outside, and neither do other documentation changes outside packages.
 Packages are discovered from the workspace members in the root
 pyproject.toml, so new packages are picked up without editing CI.
 
-A package can also claim files outside its directory whose changes
-should run its tests, such as a website it serves and tests:
+A package can also have tests for files outside its directory, such as a
+website it serves. A change to those files runs only the tests listed for
+them, and does not affect the packages that depend on this one:
 
-	[tool.ckg.ci]
-	also-tests = ["../frontend"]
+	[tool.ckg.ci.also-tests]
+	"../frontend" = ["tests/test_frontend.py"]
 
 Paths are relative to the package's directory.
 
@@ -23,7 +24,8 @@ Usage:
 	affected_packages.py --all
 	affected_packages.py --files path [path ...]
 
-Prints a JSON list of {"name": ..., "path": ...} objects. With
+Prints a JSON list of {"name": ..., "path": ..., "tests": ...} objects,
+where tests is what to give pytest: the package, or some of its tests. With
 --github-output, also writes ``packages=<json>`` and ``any=<bool>`` to
 the file named by $GITHUB_OUTPUT.
 """
@@ -36,7 +38,7 @@ import re
 import subprocess
 import sys
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
 
@@ -56,11 +58,15 @@ class Package:
 	name: str
 	path: str
 	dependencies: frozenset[str]
-	also_tests: tuple[str, ...] = ()
+	also_tests: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
 	def owns(self, file):
-		"""Whether a change to ``file`` (a ``PurePosixPath``) runs this package's tests."""
-		return any(file.is_relative_to(path) for path in (self.path, *self.also_tests))
+		"""Whether ``file`` (a ``PurePosixPath``) is inside this package."""
+		return file.is_relative_to(self.path)
+
+	def tests_for(self, file):
+		"""The tests this package has for ``file``, which is outside it."""
+		return {test for path, tests in self.also_tests.items() if file.is_relative_to(path) for test in tests}
 
 
 def normalize(name):
@@ -77,6 +83,10 @@ def discover_packages(root):
 	"""Return the workspace members, keyed by normalized name."""
 
 	root = Path(root)
+
+	def from_root(path):
+		return path.resolve().relative_to(root.resolve()).as_posix()
+
 	config = tomllib.loads((root / "pyproject.toml").read_text())
 	workspace = config.get("tool", {}).get("uv", {}).get("workspace", {})
 
@@ -105,7 +115,7 @@ def discover_packages(root):
 			requirements.extend(item for item in group if isinstance(item, str))
 
 		name = normalize(project["name"])
-		extra = project_config.get("tool", {}).get("ckg", {}).get("ci", {}).get("also-tests", [])
+		extra = project_config.get("tool", {}).get("ckg", {}).get("ci", {}).get("also-tests", {})
 
 		packages[name] = Package(
 			name=name,
@@ -113,9 +123,10 @@ def discover_packages(root):
 			dependencies=frozenset(
 				filter(None, (requirement_name(item) for item in requirements))
 			),
-			also_tests=tuple(
-				(path / item).resolve().relative_to(root.resolve()).as_posix() for item in extra
-			),
+			also_tests={
+				from_root(path / item): tuple(from_root(path / test) for test in tests)
+				for item, tests in extra.items()
+			},
 		)
 
 	return packages
@@ -125,10 +136,15 @@ def matches(file, patterns):
 	return any(fnmatch.fnmatch(str(file), pattern) for pattern in patterns)
 
 
+def whole_packages(packages):
+	return {name: (package.path,) for name, package in packages.items()}
+
+
 def affected_packages(packages, changed_files):
-	"""Return the names of packages affected by ``changed_files``."""
+	"""Return what to test for ``changed_files``: the paths for pytest, by package name."""
 
 	directly = set()
+	outside = {}
 
 	for file in changed_files:
 		file = PurePosixPath(file)
@@ -138,10 +154,16 @@ def affected_packages(packages, changed_files):
 
 		owners = {package.name for package in packages.values() if package.owns(file)}
 
-		if owners:
+		claims = {package.name: package.tests_for(file) for package in packages.values()}
+		claims = {name: tests for name, tests in claims.items() if tests}
+
+		if owners or claims:
 			directly |= owners
+
+			for name, tests in claims.items():
+				outside.setdefault(name, set()).update(tests)
 		elif not matches(file, IGNORED_PATTERNS):
-			return set(packages)
+			return whole_packages(packages)
 
 	dependents = {name: set() for name in packages}
 
@@ -159,7 +181,10 @@ def affected_packages(packages, changed_files):
 			affected.add(name)
 			pending.extend(dependents[name])
 
-	return affected
+	# A package tested as a whole already runs the tests it has for other files.
+	return {name: tuple(sorted(tests)) for name, tests in outside.items()} | {
+		name: (packages[name].path,) for name in affected
+	}
 
 
 def changed_files(base, head):
@@ -191,14 +216,14 @@ def main(argv=None):
 	packages = discover_packages(args.root)
 
 	if args.all:
-		names = set(packages)
+		tests = whole_packages(packages)
 	else:
 		files = args.files or changed_files(args.base, args.head)
-		names = affected_packages(packages, files)
+		tests = affected_packages(packages, files)
 
 	selected = [
-		{"name": packages[name].name, "path": packages[name].path}
-		for name in sorted(names)
+		{"name": packages[name].name, "path": packages[name].path, "tests": " ".join(tests[name])}
+		for name in sorted(tests)
 	]
 
 	text = json.dumps(selected)

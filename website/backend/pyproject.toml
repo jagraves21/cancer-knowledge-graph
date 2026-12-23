@@ -26,6 +26,6 @@ dev = [
 	"httpx2>=2.18",
 ]
 
-# CI runs this package's tests when the website changes too: tests/ serves and checks it.
-[tool.ckg.ci]
-also-tests = ["../frontend"]
+# When only the website changes, CI runs only the tests that check its files.
+[tool.ckg.ci.also-tests]
+"../frontend" = ["tests/ckg_webapp/test_frontend.py"]
