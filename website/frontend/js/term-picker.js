@@ -5,8 +5,8 @@
  *   var picker = termPicker.create({
  *       search, results, chips,  // the <input>, the suggestions <ul>, the chips <ul>
  *       max,                     // how many terms can be chosen; 1 replaces the term
- *       pages,                   // the page ids each chosen term's name opens a menu of
- *                                // (nav.termLinks); without them, the name is plain text
+ *       menu,                    // the options of nav.termMenu for the menu each chosen
+ *                                // term's name opens; without them, the name is plain text
  *       onChange(terms),         // after a term is added or removed
  *       onError(text),           // a message to show, such as too many terms
  *   });
@@ -245,8 +245,8 @@ var termPicker = (function () {
 					item.appendChild(swatch);
 				}
 
-				if (options.pages && term.name) {
-					name = nav.termMenu(term, {pages: options.pages, text: term.name});
+				if (options.menu && term.name) {
+					name = nav.termMenu(term, {except: options.menu.except, text: term.name});
 				} else {
 					name = document.createElement("span");
 					name.textContent = term.name || "Loading Term…";

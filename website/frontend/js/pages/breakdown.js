@@ -38,6 +38,7 @@
 		startYear: document.getElementById("start-year"),
 		endYear: document.getElementById("end-year"),
 		title: document.getElementById("page-title"),
+		titleMenu: document.getElementById("title-menu"),
 		message: document.getElementById("message"),
 		yearError: document.getElementById("year-error"),
 		driversYearError: document.getElementById("drivers-year-error"),
@@ -153,7 +154,7 @@
 	function refresh() {
 		writeAddress();
 		renderBreadcrumb();
-		util.showTerm(elements.title, state.term, "Breakdown");
+		showTerm();
 		panel.show(elements.message, null);
 
 		if (!util.checkYears(elements.yearError, [[elements.startYear, elements.endYear]])) {
@@ -177,7 +178,7 @@
 		state.term = body.term;
 		state.result = body;
 		picker.setNames([body.term]);
-		util.showTerm(elements.title, state.term, "Breakdown");
+		showTerm();
 		renderBreadcrumb();
 	}
 
@@ -188,7 +189,7 @@
 		if (!state.term.name) {
 			state.term = {ui: state.term.ui, name: state.term.ui};
 			picker.setNames([state.term]);
-			util.showTerm(elements.title, state.term, "Breakdown");
+			showTerm();
 			renderBreadcrumb();
 		}
 	}
@@ -202,6 +203,13 @@
 	function redrawAll() {
 		breakdown.redraw();
 		drivers.redraw();
+	}
+
+	// The page title, with a menu of the term's other pages beside it.
+	function showTerm() {
+		util.showTerm(elements.title, state.term, "Breakdown");
+		// The name arrives with the first answer.
+		elements.titleMenu.replaceChildren(state.term.name ? nav.termMenu(state.term, {except: ["breakdown"]}) : "");
 	}
 
 	// ---- Breadcrumb: the term's place in the tree ----
@@ -223,7 +231,6 @@
 
 		elements.breadcrumb.innerHTML = "";
 		elements.breadcrumb.appendChild(list);
-		elements.breadcrumb.appendChild(nav.treeLink({ui: state.term.ui}));
 	}
 
 	// A button that breaks a term down.
@@ -600,7 +607,7 @@
 					actions.appendChild(termButton(series, "Break Down"));
 				}
 
-				actions.appendChild(nav.termMenu(series, {pages: ["trends", "profile", "tree"]}));
+				actions.appendChild(nav.termMenu(series));
 			}
 
 			row.appendChild(actions);

@@ -483,16 +483,6 @@
 		nav.termLinks(term).forEach(function (link) {
 			elements.picked.appendChild(link);
 		});
-
-		var rank = document.createElement("button");
-		rank.type = "button";
-		rank.className = "link";
-		rank.textContent = "Rank Its Subterms";
-		rank.addEventListener("click", function () {
-			chooseTerm(term);
-			tabs.show("ranks");
-		});
-		elements.picked.appendChild(rank);
 	}
 
 	function renderGrowthNotes(body, chosen) {
@@ -1196,7 +1186,6 @@
 
 		elements.mapBreadcrumb.innerHTML = "";
 		elements.mapBreadcrumb.appendChild(list);
-		elements.mapBreadcrumb.appendChild(nav.treeLink({at: state.mapPath}));
 	}
 
 	function renderMapLegend() {
@@ -1238,7 +1227,7 @@
 			scatterChart.formatRatio(1 + term.share_growth) + " in share, " + scatterChart.formatRatio(1 + term.growth) + " in papers."
 		));
 
-		nav.termLinks(term, {at: number}).forEach(function (link) {
+		nav.termLinks(term, {at: number, except: ["map"]}).forEach(function (link) {
 			elements.mapPicked.appendChild(link);
 		});
 	}
@@ -1338,7 +1327,6 @@
 
 		elements.ranksBreadcrumb.innerHTML = "";
 		elements.ranksBreadcrumb.appendChild(list);
-		elements.ranksBreadcrumb.appendChild(nav.treeLink({ui: term.ui}));
 	}
 
 	// Decades as {start, end, label}, oldest first, the newest MAX_DECADES with papers.

@@ -207,7 +207,7 @@
 		includeOther: document.getElementById("include-other"),
 		yearError: document.getElementById("year-error"),
 		title: document.getElementById("page-title"),
-		treeLink: document.getElementById("tree-link"),
+		titleMenu: document.getElementById("title-menu"),
 		message: document.getElementById("message"),
 		legend: document.getElementById("legend"),
 		chart: document.getElementById("chart"),
@@ -591,10 +591,11 @@
 		return util.checkYears(elements.yearError, [[elements.startYear, elements.endYear]]);
 	}
 
-	// The page title, with a link to the term's places in the tree beside it.
+	// The page title, with a menu of the term's other pages beside it.
 	function showTerm() {
 		util.showTerm(elements.title, state.term, "Profile");
-		elements.treeLink.replaceChildren(nav.treeLink({ui: state.term.ui}));
+		// The name arrives with the first answer.
+		elements.titleMenu.replaceChildren(state.term.name ? nav.termMenu(state.term, {except: ["profile"]}) : "");
 	}
 
 	// Every answer names the term, which matters for one read from the address bar.
