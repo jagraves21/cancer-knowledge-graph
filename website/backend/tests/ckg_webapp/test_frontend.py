@@ -57,6 +57,16 @@ def test_page_loads_the_shared_scripts_first_and_its_own_script_last(page):
 	assert 'id="site-nav"' in page.read_text(encoding="utf-8")
 
 
+@pytest.mark.parametrize("page", PAGES, ids=lambda page: page.name)
+def test_page_links_icons_that_exist(page):
+	icons = re.findall(r'<link rel="(?:icon|apple-touch-icon)" href="([^"]+)"', page.read_text(encoding="utf-8"))
+
+	assert icons == ["favicon.ico", "favicon.svg", "apple-touch-icon.png"]
+
+	for icon in icons:
+		assert (FRONTEND / icon).is_file(), icon
+
+
 def test_navigation_links_only_pages_that_exist():
 	script = (FRONTEND / "js" / "nav.js").read_text(encoding="utf-8")
 	hrefs = re.findall(r'href: "([^"]+)"', script)
