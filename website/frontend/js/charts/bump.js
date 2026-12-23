@@ -12,6 +12,7 @@
  * options:
  *   formatValue(v)   tooltip text for a value (default: whole numbers with commas)
  *   shortColumns     shorter period names, for a phone
+ *   selected         the ui of the series to make stand out
  *   onSelect(s)      called when a series' name is clicked
  *   label            what the chart shows, for screen readers
  *
@@ -90,7 +91,7 @@ var bumpChart = (function () {
 		var groups = plot.selectAll(".bump")
 			.data(ordered)
 			.join("g")
-			.attr("class", function (s) { return s.color ? "bump" : "bump reference"; });
+			.attr("class", function (s) { return "bump" + (s.color ? "" : " reference") + (options.selected && s.ui === options.selected ? " selected" : ""); });
 
 		groups.append("path")
 			.attr("class", "bump-line")

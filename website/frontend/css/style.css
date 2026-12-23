@@ -1438,6 +1438,15 @@ tfoot td:first-child {
 	fill: var(--text-secondary);
 }
 
+.bump-chart .bump.selected .bump-label {
+	fill: var(--text-primary);
+	font-weight: 700;
+}
+
+.bump-chart .bump.selected .bump-line {
+	stroke-width: 5px;
+}
+
 .bump-chart .bump-label.link {
 	cursor: pointer;
 }
