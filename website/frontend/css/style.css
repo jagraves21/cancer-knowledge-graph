@@ -163,13 +163,22 @@ h3 {
 }
 
 .site-name {
+	margin: 0;
+	font-size: 15px;
+	font-weight: 600;
+}
+
+.site-name a {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	margin: 0;
+	width: fit-content;
 	color: #ffffff;
-	font-size: 15px;
-	font-weight: 600;
+	text-decoration: none;
+}
+
+.site-name a:hover {
+	text-decoration: underline;
 }
 
 /* The icon is the bar's own color, so it needs an edge to stand out. */
@@ -1838,12 +1847,15 @@ tfoot td:first-child {
 	.site-bar {
 		display: block;
 		margin: -12px 0 14px;
-		padding: 10px 0 4px;
+		padding: 0 0 4px;
+	}
+
+	.site-name a {
+		min-height: 44px;
 	}
 
 	.site-nav ul {
 		gap: 0;
-		margin-top: 4px;
 	}
 
 	.site-nav a {
