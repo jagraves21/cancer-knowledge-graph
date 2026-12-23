@@ -363,6 +363,25 @@ var api = (function () {
 		return get("/clinicaltrials/trials-per-year", params);
 	}
 
+	// GET /api/v1/clinicaltrials/term-trials-by: a term's trials started per year, split
+	// by phase, status, or sponsor.
+	function termTrialsBy(ui, by, options) {
+		var params = new URLSearchParams();
+		params.set("term", ui);
+		params.set("by", by);
+		params.set("include_narrower", options.includeNarrower ? "true" : "false");
+
+		if (options.startYear) {
+			params.set("start_year", String(options.startYear));
+		}
+
+		if (options.endYear) {
+			params.set("end_year", String(options.endYear));
+		}
+
+		return get("/clinicaltrials/term-trials-by", params);
+	}
+
 	// GET /api/v1/pubmed/tree/children: what sits directly under a tree number.
 	function treeChildren(parent) {
 		var params = new URLSearchParams();
@@ -392,6 +411,7 @@ var api = (function () {
 		termRecipients: termRecipients,
 		termInvestigators: termInvestigators,
 		project: project,
+		termTrialsBy: termTrialsBy,
 		trialsPerYear: trialsPerYear,
 		coTopics: coTopics,
 		termGrowth: termGrowth,

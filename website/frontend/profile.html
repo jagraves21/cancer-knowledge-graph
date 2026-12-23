@@ -62,6 +62,7 @@
 		<div class="tabs scroll-x" role="tablist" aria-label="Parts of the profile">
 			<button type="button" role="tab" id="research-tab" data-tab="research" aria-controls="research-tab-panel">Research Types</button>
 			<button type="button" role="tab" id="drugs-tab" data-tab="drugs" aria-controls="drugs-tab-panel">Drugs and Techniques</button>
+			<button type="button" role="tab" id="trials-tab" data-tab="trials" aria-controls="trials-tab-panel">Clinical Trials</button>
 			<button type="button" role="tab" id="funding-tab" data-tab="funding" aria-controls="funding-tab-panel">Funding</button>
 			<button type="button" role="tab" id="papers-tab" data-tab="papers" aria-controls="papers-tab-panel">Papers and Grants</button>
 		</div>
@@ -129,6 +130,43 @@
 						<div id="topics-table" class="table-wrap"></div>
 					</div>
 					<div id="topics-notes" class="notes"></div>
+				</div>
+			</section>
+		</div>
+
+		<div id="trials-tab-panel" class="tab-panel" role="tabpanel" aria-labelledby="trials-tab" hidden>
+			<section id="trials-panel" class="panel" aria-labelledby="trials-title">
+				<div class="panel-head">
+					<h2 id="trials-title">Trials per Year</h2>
+				</div>
+				<div class="options">
+					<label class="field">
+						<span>Split By</span>
+						<select id="trials-by">
+							<option value="phase">Phase</option>
+							<option value="status">Status</option>
+							<option value="sponsor">Sponsor</option>
+						</select>
+					</label>
+					<label class="field">
+						<span>Show</span>
+						<select id="trials-measure">
+							<option value="trials">Trials</option>
+							<option value="share">% of the Term's Trials</option>
+						</select>
+					</label>
+				</div>
+				<div class="panel-body">
+					<p id="trials-message" class="summary"></p>
+					<div class="view-chart">
+						<ul id="trials-legend" class="legend" aria-label="Groups of trials"></ul>
+						<div id="trials-chart" class="chart"></div>
+					</div>
+					<div class="view-table">
+						<h3 id="trials-table-title">Trials</h3>
+						<div id="trials-table" class="table-wrap"></div>
+					</div>
+					<div id="trials-notes" class="notes"></div>
 				</div>
 			</section>
 		</div>
@@ -296,7 +334,7 @@
 	</main>
 
 	<footer class="page-footer">
-		Counts are papers indexed in PubMed with each MeSH term, grouped by their MeSH publication types.
+		Counts are papers indexed in PubMed with each MeSH term, grouped by their MeSH publication types. Trials are from ClinicalTrials.gov.
 		<a id="api-docs" href="/docs">API Documentation</a>
 	</footer>
 

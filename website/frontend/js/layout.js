@@ -7,6 +7,9 @@
  *   layout.filters()                  folds every .filters element behind a Filters button
  *                                     on a small screen; returns update(), to call after the
  *                                     page sets its controls
+ *   layout.turnOff(control, reason)   turns off a checkbox that what is shown has no use for,
+ *                                     keeping its setting, with the reason as its tooltip;
+ *                                     without a reason, turns it back on
  *   layout.menuButton(text, name, build)  a button that opens a small menu; build() returns
  *                                     its links and buttons, and name is for screen readers
  *
@@ -118,6 +121,17 @@ var layout = (function () {
 		return function () {
 			updates.forEach(function (update) { update(); });
 		};
+	}
+
+	function turnOff(control, reason) {
+		var label = control.closest("label");
+
+		if (label.dataset.title === undefined) {
+			label.dataset.title = label.title;
+		}
+
+		control.disabled = Boolean(reason);
+		label.title = reason || label.dataset.title;
 	}
 
 	// ---- Menus ----
@@ -239,6 +253,7 @@ var layout = (function () {
 		keepInView: keepInView,
 		menuButton: menuButton,
 		tabs: tabs,
+		turnOff: turnOff,
 		watchEdges: watchEdges,
 	};
 })();

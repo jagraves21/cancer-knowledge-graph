@@ -41,7 +41,8 @@ info:
 
     Use `GET /api/v1/clinicaltrials/trials-per-year?term=D008175` for the
     interventional trials of a cancer term started each year, with the
-    trials of any cancer term beside them.
+    trials of any cancer term beside them, and `term-trials-by` to split a
+    term's trials by phase, status, or sponsor.
   version: 0.1.0
 paths:
   /api/v1/status:
@@ -1707,6 +1708,98 @@ paths:
                 detail: 'Not a MeSH descriptor: D999999'
         '422':
           description: No terms, too many, a malformed UI, or start_year after end_year.
+          content:
+            application/json:
+              example:
+                detail: start_year (2020) is after end_year (2010)
+        '503':
+          description: The clinicaltrials or mesh store is not configured or could not be opened.
+          content:
+            application/json:
+              example:
+                detail: 'Store ''clinicaltrials'' is unavailable: No file at data/clinicaltrials/build/clinicaltrials.duckdb'
+  /api/v1/clinicaltrials/term-trials-by:
+    get:
+      tags:
+      - ClinicalTrials.gov
+      summary: Split a term's clinical trials by phase, status, or sponsor
+      description: Returns the trials trials-per-year counts for one term, split into groups that never
+        overlap and add up to them. phase keeps Phase 1/2 and Phase 2/3 as groups of their own, and trials
+        without a phase, such as those of a device or a procedure, as No Phase. status is each trial's
+        status on the day of the data, not the year it started. sponsor is the site's class for the lead
+        sponsor, which puts universities, hospitals, and foundations together.
+      operationId: get_clinicaltrials_term_trials_by
+      parameters:
+      - name: term
+        in: query
+        required: true
+        schema:
+          type: string
+          description: MeSH descriptor UI of the term.
+          examples:
+          - D008175
+          title: Term
+        description: MeSH descriptor UI of the term.
+      - name: by
+        in: query
+        required: true
+        schema:
+          enum:
+          - phase
+          - status
+          - sponsor
+          type: string
+          description: How to split the trials.
+          title: By
+        description: How to split the trials.
+      - name: include_narrower
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Also count trials of terms below the term in the MeSH tree.
+          default: true
+          title: Include Narrower
+        description: Also count trials of terms below the term in the MeSH tree.
+      - name: start_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: First year to count.
+          title: Start Year
+        description: First year to count.
+      - name: end_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: Last year to count.
+          title: End Year
+        description: Last year to count.
+      responses:
+        '200':
+          description: The term's trials started per year, by group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TermTrialsByResponse'
+        '404':
+          description: The term is not a MeSH descriptor.
+          content:
+            application/json:
+              example:
+                detail: 'Not a MeSH descriptor: D999999'
+        '422':
+          description: A malformed UI, an unknown split, or start_year after end_year.
           content:
             application/json:
               example:
@@ -3794,6 +3887,80 @@ components:
       - total
       - counts
       title: TermSeriesModel
+    TermTrialsByResponse:
+      properties:
+        term:
+          $ref: '#/components/schemas/NamedTermModel'
+          description: The term.
+        by:
+          type: string
+          title: By
+          description: 'How the trials are split: phase, status, or sponsor.'
+          examples:
+          - phase
+        start_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Start Year
+          description: First year counted; null when the term has no trials.
+          examples:
+          - 1990
+        end_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: End Year
+          description: Last year counted; null when the term has no trials.
+          examples:
+          - 2026
+        include_narrower:
+          type: boolean
+          title: Include Narrower
+          description: Whether trials of narrower terms were counted.
+          examples:
+          - true
+        provisional_from:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Provisional From
+          description: First of the newest years in the data. Many trials are registered after they start,
+            so these years' counts will still rise. Null when the store has no trials.
+          examples:
+          - 2025
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          description: The term's trials over the whole year range.
+          examples:
+          - 9290
+        counts:
+          items:
+            $ref: '#/components/schemas/YearTrialsModel'
+          type: array
+          title: Counts
+          description: The term's trials started each year.
+        groups:
+          items:
+            $ref: '#/components/schemas/TrialGroupModel'
+          type: array
+          title: Groups
+          description: Every group of the split, zeros included. Each trial is in one group, so they add
+            up to counts.
+      type: object
+      required:
+      - term
+      - by
+      - start_year
+      - end_year
+      - include_narrower
+      - provisional_from
+      - total
+      - counts
+      - groups
+      title: TermTrialsByResponse
     TermTrialsModel:
       properties:
         ui:
@@ -4013,6 +4180,40 @@ components:
       - papers
       - tree_numbers
       title: TreeNodeModel
+    TrialGroupModel:
+      properties:
+        id:
+          type: string
+          title: Id
+          description: Group ID.
+          examples:
+          - phase-3
+        name:
+          type: string
+          title: Name
+          description: Group name.
+          examples:
+          - Phase 3
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          description: The group's trials over the whole year range.
+          examples:
+          - 1210
+        counts:
+          items:
+            $ref: '#/components/schemas/YearTrialsModel'
+          type: array
+          title: Counts
+          description: One entry per year from start_year to end_year, zeros included.
+      type: object
+      required:
+      - id
+      - name
+      - total
+      - counts
+      title: TrialGroupModel
     TrialsPerYearResponse:
       properties:
         start_year:
