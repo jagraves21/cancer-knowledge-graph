@@ -1,0 +1,14 @@
+{
+	"name": "Cancer Knowledge Graph",
+	"short_name": "Cancer Graph",
+	"description": "Explore cancer research: papers in PubMed, by MeSH term, and the NIH dollars behind them.",
+	"start_url": "./",
+	"scope": "./",
+	"display": "minimal-ui",
+	"background_color": "#f3f8f7",
+	"theme_color": "#0b4f55",
+	"icons": [
+		{"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+		{"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"}
+	]
+}
