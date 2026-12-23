@@ -13,13 +13,14 @@
  *
  *   nav.treeHref({ui: "D008175"})        the Tree page at every place of a term
  *   nav.treeHref({at: "C04.588.894"})    the Tree page at one place
- *   nav.treeLink(where, text)            a "View in Tree" link to treeHref
  *   nav.termLinks(term, {at, pages})     links to a term on Trends, Breakdown,
  *                                        Profile, and Tree, or only the page
  *                                        ids listed in pages, which can also be
  *                                        "map" and "ranks", two tabs of Landscape
  *   nav.termMenu(term, {at, pages, text})  the same links in a menu, for a row of a table
  *                                        or a chosen term; its button reads text, or "Open In"
+ *   nav.renderTitleMenu(container, term, currentId)  the menu beside the heading of a
+ *                                        page about one term, to the other pages and views
  */
 
 var nav = (function () {
@@ -87,16 +88,6 @@ var nav = (function () {
 		return "tree.html?" + params.toString();
 	}
 
-	// A small link beside a term or a breadcrumb to its place in the tree.
-	function treeLink(where, text) {
-		var link = document.createElement("a");
-		link.className = "tree-link";
-		link.href = treeHref(where);
-		link.textContent = text || "View in Tree";
-		link.title = where.at ? "Open the Tree at " + where.at : "Open the Tree at Every Place This Term Sits";
-		return link;
-	}
-
 	// A tab of Landscape with a term chosen, and on the map one of its places (at).
 	function viewHref(view, ui, at) {
 		var params = new URLSearchParams();
@@ -142,12 +133,20 @@ var nav = (function () {
 		});
 	}
 
+	// The menu beside a page's heading, to every other page and view of its term.
+	function renderTitleMenu(container, term, currentId) {
+		var ids = ["trends", "breakdown", "profile", "map", "ranks", "tree"].filter(function (id) { return id !== currentId; });
+
+		// The name arrives with the first answer.
+		container.replaceChildren.apply(container, term.name ? [termMenu(term, {pages: ids})] : []);
+	}
+
 	return {
 		pages: PAGES,
 		render: render,
 		treeHref: treeHref,
-		treeLink: treeLink,
 		termLinks: termLinks,
 		termMenu: termMenu,
+		renderTitleMenu: renderTitleMenu,
 	};
 })();

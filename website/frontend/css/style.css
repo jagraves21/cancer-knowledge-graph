@@ -971,17 +971,13 @@ button.link {
 	gap: 4px 16px;
 }
 
-/* A page title with a link beside it. */
+/* A page title with a menu beside it. */
 
 .title-line {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: baseline;
 	gap: 0 16px;
-}
-
-.tree-link {
-	font-size: 14px;
 }
 
 .breadcrumb ol {

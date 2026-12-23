@@ -1196,7 +1196,6 @@
 
 		elements.mapBreadcrumb.innerHTML = "";
 		elements.mapBreadcrumb.appendChild(list);
-		elements.mapBreadcrumb.appendChild(nav.treeLink({at: state.mapPath}));
 	}
 
 	function renderMapLegend() {
@@ -1338,7 +1337,6 @@
 
 		elements.ranksBreadcrumb.innerHTML = "";
 		elements.ranksBreadcrumb.appendChild(list);
-		elements.ranksBreadcrumb.appendChild(nav.treeLink({ui: term.ui}));
 	}
 
 	// Decades as {start, end, label}, oldest first, the newest MAX_DECADES with papers.
