@@ -114,6 +114,18 @@ def test_vendored_d3_is_7_9_2():
 	assert first_line.startswith("// https://d3js.org v7.9.2 ")
 
 
+def test_trial_filters_offer_every_group():
+	from ckg_webapp.services.trials import SPLITS
+
+	page = (FRONTEND / "profile.html").read_text(encoding="utf-8")
+
+	for split in ("phase", "status"):
+		menu = re.search(rf'<select id="trial-list-{split}">(.*?)</select>', page, re.DOTALL).group(1)
+		options = dict(re.findall(r'<option value="([^"]+)">([^<]+)</option>', menu))
+
+		assert options == SPLITS[split][1]
+
+
 def test_api_paths_used_by_the_page_exist(client_for):
 	from ckg_webapp.config import parse_settings
 

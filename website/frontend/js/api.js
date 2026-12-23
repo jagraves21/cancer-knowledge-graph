@@ -419,6 +419,14 @@ var api = (function () {
 			params.set("end_year", String(options.endYear));
 		}
 
+		if (options.phase) {
+			params.set("phase", options.phase);
+		}
+
+		if (options.status) {
+			params.set("status", options.status);
+		}
+
 		params.set("limit", String(options.limit || 25));
 		params.set("offset", String(options.offset || 0));
 

@@ -50,7 +50,11 @@ class TermTrialsListResponse(BaseModel):
 
 	end_year: int | None = Field(description="Last start year asked for, if any.", examples=[2026])
 
-	total: int = Field(ge=0, description="The term's trials in the range.", examples=[9290])
+	phase: str | None = Field(description="Phase asked for, if any.", examples=["phase-3"])
+
+	status: str | None = Field(description="Status asked for, if any.", examples=["recruiting"])
+
+	total: int = Field(ge=0, description="The term's trials in the range, phase, and status.", examples=[9290])
 
 	offset: int = Field(ge=0, description="Trials skipped before these.", examples=[0])
 

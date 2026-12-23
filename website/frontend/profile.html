@@ -207,6 +207,36 @@
 				<div class="panel-head">
 					<h2 id="trial-list-title">All Trials</h2>
 				</div>
+				<div class="options">
+					<label class="field">
+						<span>Phase</span>
+						<select id="trial-list-phase">
+							<option value="">All Phases</option>
+							<option value="early-phase-1">Early Phase 1</option>
+							<option value="phase-1">Phase 1</option>
+							<option value="phase-1-2">Phase 1/2</option>
+							<option value="phase-2">Phase 2</option>
+							<option value="phase-2-3">Phase 2/3</option>
+							<option value="phase-3">Phase 3</option>
+							<option value="phase-4">Phase 4</option>
+							<option value="none">No Phase</option>
+						</select>
+					</label>
+					<label class="field">
+						<span>Status</span>
+						<select id="trial-list-status">
+							<option value="">All Statuses</option>
+							<option value="not-yet-recruiting">Not Yet Recruiting</option>
+							<option value="recruiting">Recruiting</option>
+							<option value="active">Active, Not Recruiting</option>
+							<option value="completed">Completed</option>
+							<option value="suspended">Suspended</option>
+							<option value="terminated">Terminated</option>
+							<option value="withdrawn">Withdrawn</option>
+							<option value="unknown">Unknown</option>
+						</select>
+					</label>
+				</div>
 				<div class="panel-body">
 					<p id="trial-list-message" class="summary"></p>
 					<div id="trial-list-table" class="table-wrap"></div>

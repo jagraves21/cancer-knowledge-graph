@@ -220,6 +220,8 @@
 		treatmentsTable: document.getElementById("treatments-table"),
 		treatmentsTableTitle: document.getElementById("treatments-table-title"),
 		trialListPanel: document.getElementById("trial-list-panel"),
+		trialListPhase: document.getElementById("trial-list-phase"),
+		trialListStatus: document.getElementById("trial-list-status"),
 		trialListMessage: document.getElementById("trial-list-message"),
 		trialListTable: document.getElementById("trial-list-table"),
 		trialListPrevious: document.getElementById("trial-list-previous"),
@@ -364,7 +366,7 @@
 		trials: {
 			loads: [refreshTrials, refreshTreatments, function () { refreshTrialList(0); }],
 			sections: [trials, treatments, trialList, trial],
-			params: ["tby", "trials", "tbranch", "treatments"],
+			params: ["tby", "trials", "tbranch", "treatments", "phase", "status"],
 		},
 		funding: {
 			loads: [loadNihDollars, refreshFunding, refreshDollars, refreshPlaces, refreshInvestigators],
@@ -438,6 +440,12 @@
 		});
 		elements.papersNext.addEventListener("click", function () {
 			refreshPapers(state.papersOffset + PAPERS_PER_PAGE);
+		});
+		[elements.trialListPhase, elements.trialListStatus].forEach(function (select) {
+			select.addEventListener("change", function () {
+				writeAddress();
+				refreshTrialList(0);
+			});
 		});
 		elements.trialListPrevious.addEventListener("click", function () {
 			refreshTrialList(Math.max(0, state.trialList.offset - TRIALS_PER_PAGE));
@@ -550,6 +558,8 @@
 			trialsMeasure: elements.trialsMeasure.value === "share" ? "share" : "trials",
 			treatmentsBranch: elements.treatmentsBranch.value === "E" ? "E" : "D",
 			treatmentsMeasure: elements.treatmentsMeasure.value === "trials" ? "trials" : "share",
+			trialPhase: elements.trialListPhase.value,
+			trialStatus: elements.trialListStatus.value,
 			fundersBy: elements.fundersBy.value === "country" ? "country" : "agency",
 			fundingMeasure: elements.fundingMeasure.value === "papers" ? "papers" : "share",
 			dollarsBy: DOLLAR_SPLITS[elements.dollarsBy.value] ? elements.dollarsBy.value : "",
@@ -1512,6 +1522,8 @@
 				includeNarrower: chosen.includeNarrower,
 				startYear: chosen.startYear,
 				endYear: chosen.endYear,
+				phase: chosen.trialPhase,
+				status: chosen.trialStatus,
 				limit: TRIALS_PER_PAGE,
 				offset: offset,
 			});
@@ -1521,20 +1533,33 @@
 		});
 	}
 
+	// The names of the phase and status the list is of, as in "Phase 3 and Recruiting".
+	function trialFilters(body) {
+		return [[elements.trialListPhase, body.phase], [elements.trialListStatus, body.status]].filter(function (pair) {
+			return pair[1];
+		}).map(function (pair) {
+			return pair[0].querySelector('option[value="' + pair[1] + '"]').textContent;
+		}).join(" and ");
+	}
+
 	function renderTrialList() {
 		var body = state.trialList;
 		var name = body.term.name;
+		var filters = trialFilters(body);
 
 		elements.trialListTable.innerHTML = "";
 
 		if (!body.total) {
-			trialList.empty("No clinical trials for " + name + " in this range.");
+			trialList.empty("No clinical trials for " + name + " in this range" + (filters ? " match " + filters : "") + ".");
 			return;
 		}
 
-		elements.trialListMessage.textContent = body.total === 1
-			? "There is 1 trial on " + name + "."
-			: "There are " + util.formatNumber(body.total) + " trials on " + name + ", latest start first. Click a trial's ID to see more about it.";
+		var one = body.total === 1;
+		var count = util.formatNumber(body.total) + (one ? " trial on " : " trials on ") + name;
+
+		elements.trialListMessage.textContent =
+			(filters ? count + (one ? " matches " : " match ") + filters : (one ? "There is " : "There are ") + count) +
+			(one ? "." : ", latest start first.") + " Click a trial's ID to see more about it.";
 
 		var table = document.createElement("table");
 		table.className = "papers trial-list";
@@ -1574,7 +1599,8 @@
 		elements.trialListNext.hidden = last >= body.total;
 
 		panel.notes(elements.trialListNotes, [
-			"These are the trials the charts above count. People is how many enrolled, or for a trial still under way, how many the sponsor expects.",
+			"The list comes from the trials the charts above count, which Phase and Status here do not change. People is how many enrolled, or for a trial still under way, how many the sponsor expects.",
+			"Phase and Status use the same groups as Trials per Year. Phase 1/2 and Phase 2/3 are groups of their own, so Phase 2 leaves them out. Recruiting includes trials enrolling by invitation.",
 		]);
 	}
 
@@ -2344,6 +2370,15 @@
 
 	// ---- Address bar ----
 
+	// Chooses a menu's option by value, or its first when there is no such option.
+	function chooseOption(select, value) {
+		select.value = value || "";
+
+		if (select.selectedIndex === -1) {
+			select.selectedIndex = 0;
+		}
+	}
+
 	function readAddress() {
 		var params = new URLSearchParams(window.location.search);
 		var ui = params.getAll("term").filter(function (value) { return /^D\d+$/.test(value); })[0];
@@ -2361,6 +2396,8 @@
 		elements.trialsMeasure.value = params.get("trials") === "share" ? "share" : "trials";
 		elements.treatmentsBranch.value = params.get("tbranch") === "E" ? "E" : "D";
 		elements.treatmentsMeasure.value = params.get("treatments") === "trials" ? "trials" : "share";
+		chooseOption(elements.trialListPhase, params.get("phase"));
+		chooseOption(elements.trialListStatus, params.get("status"));
 		elements.fundersBy.value = params.get("funders") === "country" ? "country" : "agency";
 		elements.fundingMeasure.value = params.get("fmeasure") === "papers" ? "papers" : "share";
 		elements.dollarsBy.value = DOLLAR_SPLITS[params.get("dby")] ? params.get("dby") : "";
@@ -2415,6 +2452,14 @@
 
 		if (chosen.treatmentsMeasure !== "share") {
 			params.set("treatments", chosen.treatmentsMeasure);
+		}
+
+		if (chosen.trialPhase) {
+			params.set("phase", chosen.trialPhase);
+		}
+
+		if (chosen.trialStatus) {
+			params.set("status", chosen.trialStatus);
 		}
 
 		if (chosen.fundersBy !== "agency") {
