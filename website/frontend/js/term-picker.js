@@ -22,6 +22,8 @@
  *   picker.show(term)       mark a term that was clicked on the page: a chosen one, or
  *                           else one that takes the place of the marked one, or is added
  *                           when that is Neoplasms
+ *   picker.toggle(term)     add a term and mark it, or remove a chosen one; false when there
+ *                           is no room for it
  *
  * Searching adds a term and marks it. There is always a term: without one,
  * Neoplasms is chosen. It stays until it is removed: nothing takes its place.
@@ -231,7 +233,8 @@ var termPicker = (function () {
 					return;
 				}
 
-				terms.push({ui: term.ui, name: term.name, slot: slot});
+				terms.push({ui: term.ui, name: term.name || null, slot: slot});
+				findNames();
 			}
 
 			mark(term.ui);
@@ -394,6 +397,18 @@ var termPicker = (function () {
 			return added;
 		}
 
+		function toggle(term) {
+			if (isChosen(term.ui)) {
+				remove(term.ui);
+			} else if (freeSlot() === null) {
+				return false;
+			} else {
+				add(term);
+			}
+
+			return true;
+		}
+
 		function show(term) {
 			if (!isChosen(term.ui)) {
 				var place = placeFor();
@@ -424,6 +439,7 @@ var termPicker = (function () {
 			read: read,
 			write: write,
 			show: show,
+			toggle: toggle,
 			setTerms: setTerms,
 			setNames: setNames,
 		};

@@ -21,7 +21,7 @@
  *   formatY(v)       y axis tick text, for a y that is a size and not a ratio
  *   references       dashed lines with names: horizontal ones {y, name}, or the
  *                    line where y is always the same multiple of x, {perX, name}
- *   selected         the id of the point to ring
+ *   selected         the ids of the points to ring, and to name before any others
  *   onSelect(point)  called when a dot is clicked
  *   label            what the chart shows, for screen readers
  */
@@ -159,8 +159,14 @@ var scatterChart = (function () {
 
 		var tooltip = chartParts.tooltip(frame);
 
-		// Biggest first, so small dots are drawn on top and stay clickable.
-		var ordered = points.slice().sort(function (a, b) { return b.x - a.x; });
+		var selected = new Set(options.selected);
+
+		function isSelected(p) {
+			return selected.has(p.id);
+		}
+
+		// Biggest first, so small dots are drawn on top and stay clickable, but the ringed ones over all.
+		var ordered = points.slice().sort(function (a, b) { return isSelected(a) - isSelected(b) || b.x - a.x; });
 
 		function show(event, p) {
 			tooltip.show(p.name, p.rows.map(function (r) { return {name: r.name, color: p.color, value: r.value}; }), x(p.x), y(p.y));
@@ -170,14 +176,15 @@ var scatterChart = (function () {
 			.selectAll("circle")
 			.data(ordered)
 			.join("circle")
-			.attr("class", function (p) { return p.id === options.selected ? "dot selected" : "dot"; })
+			.attr("class", function (p) { return isSelected(p) ? "dot selected" : "dot"; })
 			.attr("cx", function (p) { return x(p.x); })
 			.attr("cy", function (p) { return y(p.y); })
-			.attr("r", function (p) { return p.id === options.selected ? RADIUS + 2 : RADIUS; })
+			.attr("r", function (p) { return isSelected(p) ? RADIUS + 2 : RADIUS; })
 			.attr("fill", function (p) { return p.color; })
 			.attr("tabindex", options.onSelect ? 0 : null)
 			.attr("role", options.onSelect ? "button" : null)
 			.attr("aria-label", function (p) { return p.name; })
+			.attr("aria-pressed", options.onSelect ? isSelected : null)
 			.on("focus", show)
 			.on("blur", tooltip.hide)
 			.on("keydown", function (event, p) {
@@ -219,19 +226,28 @@ var scatterChart = (function () {
 				.text(line.name);
 		});
 
-		addLabels(plot, points, x, y, frame, placed);
+		addLabels(plot, points, isSelected, x, y, frame, placed);
 	}
 
 	// Names beside the dots marked label, skipping any that would overlap a box in placed.
-	function addLabels(plot, points, x, y, frame, placed) {
+	function addLabels(plot, points, isSelected, x, y, frame, placed) {
 		var group = plot.append("g").attr("class", "point-labels");
 
 		var narrow = chartParts.isNarrow(frame.container);
 		var written = 0;
 
-		// The biggest first, so a phone names the terms people look for.
-		points.filter(function (p) { return p.label; }).sort(function (a, b) { return b.x - a.x; }).forEach(function (p) {
-			if (narrow && written === NARROW_LABELS) {
+		function fits(box) {
+			return box.left >= 0 && box.right <= frame.plotWidth && box.top >= 0 && box.bottom <= frame.plotHeight &&
+				!placed.some(function (other) {
+					return box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top;
+				});
+		}
+
+		// The ringed ones, then the biggest first, so a phone names the terms people look for.
+		points.filter(function (p) { return p.label || isSelected(p); }).sort(function (a, b) {
+			return isSelected(b) - isSelected(a) || b.x - a.x;
+		}).forEach(function (p) {
+			if (narrow && written >= NARROW_LABELS && !isSelected(p)) {
 				return;
 			}
 
@@ -239,15 +255,16 @@ var scatterChart = (function () {
 			var width = text.length * 6.2;
 			var px = x(p.x);
 			var py = y(p.y);
-			// Right of the dot, or left of it near the right edge.
-			var left = px + width + 10 > frame.plotWidth ? px - width - 8 : px + 8;
-			var box = {left: left, right: left + width, top: py - LABEL_HEIGHT / 2, bottom: py + LABEL_HEIGHT / 2};
+			var gap = isSelected(p) ? 11 : 8;
+			var right = px + gap;
+			var left = px - width - gap;
+			// Right of the dot, or left of it near the right edge. A ringed one can take either side.
+			var sides = right + width + 2 > frame.plotWidth ? [left] : isSelected(p) ? [right, left] : [right];
+			var box = sides.map(function (side) {
+				return {left: side, right: side + width, top: py - LABEL_HEIGHT / 2, bottom: py + LABEL_HEIGHT / 2};
+			}).filter(fits)[0];
 
-			var overlaps = placed.some(function (other) {
-				return box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top;
-			});
-
-			if (overlaps || box.left < 0 || box.right > frame.plotWidth || box.top < 0 || box.bottom > frame.plotHeight) {
+			if (!box) {
 				return;
 			}
 
@@ -255,7 +272,8 @@ var scatterChart = (function () {
 			written++;
 
 			group.append("text")
-				.attr("x", left)
+				.attr("x", box.left < px ? box.right : box.left)
+				.attr("text-anchor", box.left < px ? "end" : null)
 				.attr("y", py)
 				.attr("dy", "0.35em")
 				.text(text);

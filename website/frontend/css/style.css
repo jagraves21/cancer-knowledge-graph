@@ -1510,6 +1510,19 @@ tfoot td:first-child {
 	margin: 8px 0 0;
 }
 
+.picked-terms {
+	margin-top: 8px;
+}
+
+.picked-terms .picked {
+	margin: 0;
+	gap: 0 12px;
+}
+
+.picked-terms .picked + .picked {
+	margin-top: 4px;
+}
+
 .picked strong {
 	font-weight: 600;
 }
