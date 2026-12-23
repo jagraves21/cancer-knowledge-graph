@@ -20,10 +20,11 @@
  *                           the last one (a term without a name reads "Loading Term…")
  *   picker.setNames(list)   update names from [{ui, name}], such as an API answer
  *   picker.show(term)       mark a term that was clicked on the page: a chosen one, or
- *                           else one that takes the place of the marked one
+ *                           else one that takes the place of the marked one, or is added
+ *                           when that is Neoplasms
  *
  * Searching adds a term and marks it. There is always a term: without one,
- * Neoplasms is chosen, until the first term added takes its place.
+ * Neoplasms is chosen. It stays until it is removed: nothing takes its place.
  *
  * Each chosen term keeps its color slot (1 to nav.maxTerms) until it is
  * removed, so removing one term never repaints the others. Where every term
@@ -223,10 +224,6 @@ var termPicker = (function () {
 			search.value = "";
 
 			if (!isChosen(term.ui)) {
-				if (isDefault()) {
-					terms = [];
-				}
-
 				var slot = freeSlot();
 
 				if (slot === null) {
@@ -379,9 +376,27 @@ var termPicker = (function () {
 			return {ui: term.ui, name: term.name};
 		}
 
+		// The chosen term that a clicked one replaces, or a new one after Neoplasms. With
+		// no room for a new one, that is the last of the others.
+		function placeFor() {
+			var top = nav.topTerm.ui;
+
+			if (marked !== top) {
+				return find(marked);
+			}
+
+			if (terms.length === max) {
+				return terms.filter(function (term) { return term.ui !== top; }).pop();
+			}
+
+			var added = {slot: freeSlot()};
+			terms.push(added);
+			return added;
+		}
+
 		function show(term) {
 			if (!isChosen(term.ui)) {
-				var place = find(marked);
+				var place = placeFor();
 				place.ui = term.ui;
 				place.name = term.name || null;
 			}

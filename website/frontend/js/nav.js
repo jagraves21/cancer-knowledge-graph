@@ -78,11 +78,9 @@ var nav = (function () {
 		}
 	}
 
-	// The chosen terms with one more, for a link to it. Neoplasms on its own is only
-	// what a page starts with, so the term takes its place.
+	// The chosen terms with one more, for a link to it.
 	function addTerm(params, ui) {
-		var now = chosen();
-		var terms = now.terms.filter(function (item) { return now.terms.length > 1 || item !== TOP_TERM.ui; });
+		var terms = chosen().terms;
 
 		if (terms.indexOf(ui) === -1) {
 			terms.push(ui);
