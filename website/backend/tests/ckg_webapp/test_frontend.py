@@ -26,18 +26,21 @@ def scripts(page):
 	return re.findall(r'<script src="([^"]+)"></script>', page.read_text(encoding="utf-8"))
 
 
-def test_serves_the_trends_page_and_its_files(stores, client_for):
+@pytest.mark.parametrize("path, heading", [("/", "Explore Cancer Research"), ("/trends.html", "PubMed Publications Over Time")])
+def test_serves_a_page_and_its_files(path, heading, stores, client_for):
 	client = client_for(settings_for(**stores), frontend=FRONTEND)
 
-	page = client.get("/")
+	page = client.get(path)
 
 	assert page.status_code == 200
-	assert "PubMed Publications Over Time" in page.text
+	assert heading in page.text
 
-	for path in ["css/style.css"] + [path for path in scripts(FRONTEND / "index.html") if path != "config.js"]:
-		response = client.get("/" + path)
+	html = FRONTEND / ("index.html" if path == "/" else path[1:])
 
-		assert response.status_code == 200, path
+	for file in ["css/style.css"] + [file for file in scripts(html) if file != "config.js"]:
+		response = client.get("/" + file)
+
+		assert response.status_code == 200, file
 		assert response.content
 
 
@@ -94,13 +97,13 @@ def test_navigation_links_only_pages_that_exist():
 	script = (FRONTEND / "js" / "nav.js").read_text(encoding="utf-8")
 	hrefs = re.findall(r'href: "([^"]+)"', script)
 
-	assert hrefs[0] == "./"
+	assert hrefs[0] == "trends.html"
 
 	for href in hrefs:
-		assert (FRONTEND / ("index.html" if href == "./" else href)).is_file(), href
+		assert (FRONTEND / href).is_file(), href
 
 
-def test_front_page_examples_open_sections_that_exist():
+def test_home_page_examples_open_sections_that_exist():
 	index = (FRONTEND / "index.html").read_text(encoding="utf-8")
 	anchors = re.findall(r'href="([\w.]+)\?[^"#]*#([^"]+)"', index)
 

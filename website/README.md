@@ -40,7 +40,8 @@ The website only reads data. It never downloads or builds any, and it opens ever
 
 | Page | What It Shows | Databases It Uses |
 |---|---|---|
-| Trends (`index.html`) | Papers, NIH dollars, and clinical trials per year for the cancer terms you pick. | MeSH, PubMed, RePORTER, and ClinicalTrials.gov |
+| Home (`index.html`) | What the site is about, and examples that open the other pages. | None, though it says so when MeSH or PubMed is missing |
+| Trends (`trends.html`) | Papers, NIH dollars, and clinical trials per year for the cancer terms you pick. | MeSH, PubMed, RePORTER, and ClinicalTrials.gov |
 | Breakdown (`breakdown.html`) | A term's papers per year, split by its subterms. | MeSH and PubMed |
 | Profile (`profile.html`) | A term's kinds of research, drugs, techniques, clinical trials, and funders, and where its NIH dollars go, each on its own tab. | MeSH, PubMed, RePORTER, and ClinicalTrials.gov |
 | Landscape (`landscape.html`) | Every cancer term at once: which are growing, how they rank, what NIH spends on them, and how much they are tested in trials, each on its own tab. | MeSH, PubMed, RePORTER, and ClinicalTrials.gov |

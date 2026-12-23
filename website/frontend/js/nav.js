@@ -26,7 +26,7 @@
 
 var nav = (function () {
 	var PAGES = [
-		{id: "trends", title: "Trends", href: "./", description: "Compare Terms Over Time"},
+		{id: "trends", title: "Trends", href: "trends.html", description: "Compare Terms Over Time"},
 		{id: "breakdown", title: "Breakdown", href: "breakdown.html", description: "Which Subterms Drive a Term's Trend"},
 		{id: "profile", title: "Profile", href: "profile.html", description: "What Kind of Research a Term Has"},
 		{id: "landscape", title: "Landscape", href: "landscape.html", description: "Where Cancer Research Is Moving"},
