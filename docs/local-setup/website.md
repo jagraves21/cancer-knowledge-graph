@@ -11,7 +11,7 @@ See [`website/README.md`](../../website/README.md) for what each page shows, and
 
 ## Before You Start
 
-- **Other guides.** Do [Setting Up MeSH](mesh.md), [Setting Up PubMed](pubmed.md), and [Setting Up RePORTER](reporter.md) first. The website reads the DuckDB file each one makes. [Setting Up ClinicalTrials.gov](clinicaltrials.md) is optional: the API reads its file, but no page shows trials yet.
+- **Other guides.** Do [Setting Up MeSH](mesh.md), [Setting Up PubMed](pubmed.md), and [Setting Up RePORTER](reporter.md) first. The website reads the DuckDB file each one makes. [Setting Up ClinicalTrials.gov](clinicaltrials.md) is optional: without its file, a notice takes the place of the trial charts, and the rest works.
 - **Software.** Python and uv, with the repository installed as in [Setup](../../README.md#setup). Nothing else: Java, Jena, and Fuseki are not needed.
 - **Where to run the commands.** Every command runs from the repository root. The commands are written for macOS and Linux; for Windows, see [Running the Commands on Windows](#running-the-commands-on-windows).
 

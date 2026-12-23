@@ -74,7 +74,7 @@ var layout = (function () {
 	// ---- Filters ----
 
 	function isChanged(control) {
-		if (control.closest("[hidden]")) {
+		if (control.disabled || control.closest("[hidden]")) {
 			return false;
 		}
 

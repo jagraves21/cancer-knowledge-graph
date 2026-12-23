@@ -44,6 +44,8 @@
 						<option value="index">Growth Index</option>
 						<option value="dollars">NIH Dollars</option>
 						<option value="share-nih">% of NIH Dollars</option>
+						<option value="trials">Trials</option>
+						<option value="share-trials">% of Cancer Trials</option>
 					</select>
 				</label>
 				<label id="base-year-label" class="field" hidden>
@@ -55,7 +57,7 @@
 						<input id="include-narrower" type="checkbox" checked>
 						Include Narrower Terms
 					</label>
-					<label class="checkbox" title="Count a paper only when the term is one of its main subjects, not a passing mention.">
+					<label id="major-only-label" class="checkbox" title="Count a paper only when the term is one of its main subjects, not a passing mention.">
 						<input id="major-only" type="checkbox">
 						Major Topic Only
 					</label>
@@ -107,7 +109,7 @@
 	</main>
 
 	<footer class="page-footer">
-		Counts are papers indexed in PubMed with each MeSH term.
+		Papers are counted from PubMed, NIH dollars from RePORTER, and trials from ClinicalTrials.gov, by MeSH term.
 		<a id="api-docs" href="/docs">API Documentation</a>
 	</footer>
 

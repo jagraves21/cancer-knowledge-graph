@@ -12,6 +12,11 @@
  * per term), and their share of all of NIH's dollars (dollars-per-year,
  * loaded once).
  *
+ * Trials and % of Cancer Trials show the clinical trials started on each
+ * term per year (trials-per-year, one request for every term), and their
+ * share of all cancer trials. Trials have no major topics, so Major Topic
+ * Only is turned off for them.
+ *
  * Until a term is chosen the page offers examples and links to the other
  * pages instead of a chart.
  *
@@ -23,6 +28,10 @@
 (function () {
 	// Eight line colors (--series-1 to --series-8 in style.css).
 	var MAX_TERMS = 8;
+
+	// Shares of cancer trials start in the first year with this many: before the
+	// 1990s only a few trials are registered, and one alone could be 100%.
+	var MIN_CANCER_TRIALS = 100;
 
 	// What each measure shows, and how to read it.
 	var MEASURES = {
@@ -52,7 +61,19 @@
 			dollars: true,
 			note: "Each term's NIH dollars as a percentage of all of NIH's dollars that fiscal year, traced through papers: a project's dollars each year are shared equally among the papers it lists, whatever their year, and each paper's share among its cancer terms. A term gets the part that falls on it",
 		},
+		"trials": {
+			label: "Trials Started per Year",
+			trials: true,
+			note: "Clinical trials on each term, by the year they started. A trial counts for a term when the term, or a narrower one if those are included, is among the conditions it studies, and once however many of its conditions match.",
+		},
+		"share-trials": {
+			label: "% of Cancer Trials",
+			trials: true,
+			note: "Each term's trials as a percentage of all cancer trials started that year: trials of any term under Neoplasms. This shows whether a term is gaining ground within cancer trials. A trial of several cancers counts for each, so shares can add up to more than 100%. Shares start in the first year with " + MIN_CANCER_TRIALS + " cancer trials, since few older trials are registered.",
+		},
 	};
+
+	var TRIALS_NOTE = "Trials come from ClinicalTrials.gov. Only interventional trials are counted, the ones that assign a treatment or other intervention to people. Trials whose conditions have no MeSH term are left out, and so are those with no start date or one still to come.";
 
 	var DOLLARS_NOTE = "Dollars reach a term only through papers, so projects that have not published yet add nothing, and the newest fiscal years show less than they will. Dollars are NIH's alone, not adjusted for inflation. Years are NIH fiscal years, October to September: FY2024 began in October 2023.";
 
@@ -69,6 +90,7 @@
 		baseYearLabel: document.getElementById("base-year-label"),
 		includeNarrower: document.getElementById("include-narrower"),
 		majorOnly: document.getElementById("major-only"),
+		majorOnlyLabel: document.getElementById("major-only-label"),
 		startYear: document.getElementById("start-year"),
 		endYear: document.getElementById("end-year"),
 		message: document.getElementById("message"),
@@ -87,6 +109,7 @@
 		totals: null, // year -> {papers, indexed_papers, cancer_papers}, from papers-per-year, for the current major-topic setting
 		totalsCache: {}, // "true" / "false" (major topics only) -> totals, so switching back needs no request
 		provisionalFrom: null, // first provisional year in the database
+		trials: null, // {key, body}: the last trials-per-year response, and the terms and options it is for
 		dollars: {}, // "ui|narrower|major|from|to" -> term-dollars response
 		nihDollars: null, // fiscal year -> NIH's dollars, from dollars-per-year
 	};
@@ -101,14 +124,16 @@
 		onError: function (text) { panel.show(elements.message, {kind: "warning", text: text}); },
 	});
 
-	// What the panel loads depends on the measure: NIH dollars come from another database.
+	// What the panel loads depends on the measure: NIH dollars and trials come from other databases.
 	var sources = {
 		papers: {label: "Papers", data: "PubMed Data"},
 		dollars: {label: "NIH Dollars", data: "NIH Funding Data"},
+		trials: {label: "Clinical Trials", data: "Clinical Trial Data"},
 	};
-	var source = {render: render, onError: nameUnknown};
+	var source = {render: render, onError: showFailure};
 	var chart = panel.create(elements.section, source);
 	var updateFilters = layout.filters();
+	var majorOnlyTitle = elements.majorOnlyLabel.title;
 
 	// ---- Start up ----
 
@@ -164,6 +189,7 @@
 	// going from one measure to another is quick.
 	function refresh() {
 		writeAddress();
+		updateMajorOnly();
 		panel.show(elements.message, null);
 
 		var terms = picker.terms();
@@ -179,10 +205,18 @@
 		var measure = MEASURES[chosen.measure];
 
 		elements.baseYearLabel.hidden = chosen.measure !== "index";
-		Object.assign(source, measure.dollars ? sources.dollars : sources.papers);
+		Object.assign(source, measure.dollars ? sources.dollars : measure.trials ? sources.trials : sources.papers);
 
 		if (measure.dollars) {
 			chart.load(function () { return loadDollars(terms, chosen); }, function () {});
+			return;
+		}
+
+		if (measure.trials) {
+			chart.load(function () { return loadTrials(terms, chosen); }, function (answer) {
+				picker.setNames(answer.body.series);
+				state.trials = answer;
+			});
 			return;
 		}
 
@@ -192,6 +226,15 @@
 			state.result = answers[0];
 			state.totals = answers[1];
 		});
+	}
+
+	// Major Topic Only keeps its setting while a trial measure has no use for it.
+	function updateMajorOnly() {
+		var unused = Boolean(MEASURES[options().measure].trials);
+
+		elements.majorOnly.disabled = unused;
+		elements.majorOnlyLabel.title = unused ? "Trials have no major topics, so this does not apply to them." : majorOnlyTitle;
+		updateFilters();
 	}
 
 	function papersKey(terms, chosen) {
@@ -212,8 +255,9 @@
 		return Promise.all([counts, loadTotals(chosen.majorOnly)]);
 	}
 
-	// A term that could not be loaded is shown by its ID.
-	function nameUnknown() {
+	// What could not be loaded keeps its title, and a term without a name is shown by its ID.
+	function showFailure() {
+		elements.title.textContent = MEASURES[options().measure].label;
 		picker.setNames(picker.terms().filter(function (term) { return !term.name; }).map(function (term) {
 			return {ui: term.ui, name: term.ui};
 		}));
@@ -243,6 +287,20 @@
 		}
 	}
 
+	// ---- Trials, for the trial measures ----
+
+	// One answer has the counts of every term and of all cancer trials, so it serves both measures.
+	async function loadTrials(terms, chosen) {
+		var uis = terms.map(function (term) { return term.ui; });
+		var key = [uis.join(" "), chosen.includeNarrower, chosen.startYear || "", chosen.endYear || ""].join("|");
+
+		if (state.trials && state.trials.key === key) {
+			return state.trials;
+		}
+
+		return {key: key, body: await api.trialsPerYear(uis, chosen)};
+	}
+
 	// ---- Chart and table ----
 
 	function render() {
@@ -265,7 +323,7 @@
 			yLabel: measure.label,
 			formatAxis: view.formatAxis,
 			formatValue: view.formatValue,
-			provisionalFrom: view.fiscal ? null : state.provisionalFrom, // provisional years are about papers
+			provisionalFrom: view.provisionalFrom,
 			reference: view.reference,
 		});
 		renderNotes(measure, view);
@@ -278,6 +336,7 @@
 			series: [],
 			reference: null,
 			baseYear: null,
+			provisionalFrom: state.provisionalFrom,
 			formatAxis: d3.format(",d"),
 			formatValue: d3.format(",d"),
 			message: "", // why there is nothing to show, or what is missing from it
@@ -285,6 +344,10 @@
 
 		if (MEASURES[chosen.measure].dollars) {
 			return buildDollarsView(chosen, view);
+		}
+
+		if (MEASURES[chosen.measure].trials) {
+			return buildTrialsView(chosen, view);
 		}
 
 		if (!state.result.series.length || !state.result.series[0].counts.length) {
@@ -301,7 +364,7 @@
 				var total = state.totals[d.year] ? state.totals[d.year][field] : 0;
 				return total ? (100 * d.papers) / total : null;
 			};
-			view.formatAxis = function (v) { return d3.format("~g")(v) + "%"; };
+			view.formatAxis = formatPercentAxis;
 			view.formatValue = util.formatPercent;
 		} else if (chosen.measure === "index") {
 			var base = chooseBaseYear(chosen.baseYear);
@@ -364,6 +427,7 @@
 		var answers = picker.terms().map(function (term) { return state.dollars[dollarsKey(term.ui, chosen)]; });
 
 		view.fiscal = true;
+		view.provisionalFrom = null; // provisional years are about papers and trials
 
 		var years = [];
 
@@ -378,7 +442,7 @@
 
 		var span = d3.range(chosen.startYear || d3.min(years), (chosen.endYear || d3.max(years)) + 1);
 
-		view.formatAxis = share ? function (v) { return d3.format("~g")(v) + "%"; } : util.formatDollars;
+		view.formatAxis = share ? formatPercentAxis : util.formatDollars;
 		view.formatValue = share ? util.formatPercent : util.formatDollars;
 
 		view.series = answers.map(function (body) {
@@ -402,6 +466,60 @@
 		});
 
 		return view;
+	}
+
+	// Each term's trials started per year, or their share of all cancer trials.
+	function buildTrialsView(chosen, view) {
+		var body = state.trials.body;
+		var share = chosen.measure === "share-trials";
+
+		view.provisionalFrom = body.provisional_from;
+
+		if (!body.cancer_trials.length) {
+			view.message = "No clinical trials for these terms in this range.";
+			return view;
+		}
+
+		var first = 0;
+
+		if (share) {
+			first = body.cancer_trials.findIndex(function (d) { return d.trials >= MIN_CANCER_TRIALS; });
+
+			if (first === -1) {
+				view.message = "No year in this range has " + MIN_CANCER_TRIALS + " cancer trials or more, too few for a share to mean much.";
+				return view;
+			}
+
+			view.formatAxis = formatPercentAxis;
+			view.formatValue = util.formatPercent;
+		}
+
+		var totals = body.cancer_trials.slice(first);
+
+		view.cancerTrials = d3.sum(totals, function (d) { return d.trials; });
+
+		view.series = body.series.map(function (s) {
+			var term = picker.terms().find(function (t) { return t.ui === s.ui; });
+			var counts = s.counts.slice(first);
+
+			return {
+				ui: s.ui,
+				name: s.name,
+				total: d3.sum(counts, function (d) { return d.trials; }),
+				color: util.colorFor(term ? term.slot : 1),
+				counts: counts,
+				values: counts.map(function (d, i) {
+					var whole = totals[i].trials; // the same years, in the same order
+					return {year: d.year, value: share ? (whole ? (100 * d.trials) / whole : null) : d.trials};
+				}),
+			};
+		});
+
+		return view;
+	}
+
+	function formatPercentAxis(value) {
+		return d3.format("~g")(value) + "%";
 	}
 
 	// The base year for the growth index: the one chosen, or else the
@@ -441,7 +559,11 @@
 			notes.unshift(DOLLARS_NOTE);
 		}
 
-		if (options().majorOnly) {
+		if (measure.trials) {
+			notes.push(TRIALS_NOTE);
+		}
+
+		if (options().majorOnly && !measure.trials) {
 			notes.push(
 				"Major Topic Only: a paper counts only when the term, or a narrower one, is one of its main subjects as marked by NLM's indexers, " +
 				(measure.dollars
@@ -456,12 +578,15 @@
 
 		var years = view.series.length ? view.series[0].values.map(function (d) { return d.year; }) : [];
 
-		if (!measure.dollars && state.provisionalFrom !== null && years.length && state.provisionalFrom <= years[years.length - 1]) {
+		if (view.provisionalFrom !== null && years.length && view.provisionalFrom <= years[years.length - 1]) {
 			// The drop at the end of every line is the easiest thing to misread.
 			notes.unshift(
-				"From " + state.provisionalFrom + " on, the numbers are provisional (dashed lines): " +
-				"many recent papers are not indexed with MeSH terms yet, so their counts will still rise. " +
-				"Shares are affected less, since they are taken of indexed papers only."
+				"From " + view.provisionalFrom + " on, the numbers are provisional (dashed lines): " +
+				(measure.trials
+					? "the newest year is not over, and many trials are registered after they start, so their counts will still rise. " +
+						"Shares are affected less, since they are taken of the trials registered so far."
+					: "many recent papers are not indexed with MeSH terms yet, so their counts will still rise. " +
+						"Shares are affected less, since they are taken of indexed papers only.")
 			);
 		}
 
@@ -495,7 +620,7 @@
 		for (var i = series[0].values.length - 1; i >= 0; i--) {
 			var row = body.insertRow();
 			var year = series[0].values[i].year;
-			var provisional = state.provisionalFrom !== null && year >= state.provisionalFrom;
+			var provisional = view.provisionalFrom !== null && year >= view.provisionalFrom;
 
 			addCell(row, "td", view.fiscal ? "FY" + year : year + (provisional ? " (Provisional)" : ""));
 
@@ -521,6 +646,21 @@
 
 				var whole = d3.sum(s.counts, function (d) { return state.nihDollars[d.year] || 0; });
 				addCell(footer, "td", whole ? util.formatPercent((100 * s.total) / whole) : "–");
+			});
+		}
+
+		// Totals: trials over the range, or their share of all cancer trials.
+		if (measure === "trials" || measure === "share-trials") {
+			var trials = table.createTFoot().insertRow();
+			addCell(trials, "td", measure === "trials" ? "Total" : "All Years");
+
+			series.forEach(function (s) {
+				if (measure === "trials") {
+					addCell(trials, "td", util.formatNumber(s.total));
+					return;
+				}
+
+				addCell(trials, "td", view.cancerTrials ? util.formatPercent((100 * s.total) / view.cancerTrials) : "–");
 			});
 		}
 
