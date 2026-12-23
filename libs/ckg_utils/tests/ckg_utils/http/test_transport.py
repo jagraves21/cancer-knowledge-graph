@@ -1,3 +1,4 @@
+import gzip
 import time
 import urllib.parse
 
@@ -55,6 +56,22 @@ class TestRequests:
 		assert request["method"] == "GET"
 		assert path == "/esearch"
 		assert urllib.parse.parse_qs(query) == {"term": ["a b"], "n": ["2"]}
+
+	def test_unzips_a_gzipped_reply_when_asked_for(self, scripted_server):
+		scripted_server.responses = [
+			(200, gzip.compress(b"hello"), {"Content-Encoding": "gzip"}),
+			(200, b"plain"),
+		]
+		transport = make_transport(accept_gzip=True)
+
+		assert transport.get(scripted_server.url) == b"hello"
+		assert transport.get(scripted_server.url) == b"plain"
+		assert scripted_server.requests[0]["headers"]["Accept-Encoding"] == "gzip"
+
+	def test_does_not_ask_for_gzip_by_default(self, scripted_server):
+		make_transport().get(scripted_server.url)
+
+		assert scripted_server.requests[0]["headers"]["Accept-Encoding"] == "identity"
 
 	def test_post_encodes_params_in_body(self, scripted_server):
 		make_transport().post(scripted_server.url, params={"id": "1,2"})

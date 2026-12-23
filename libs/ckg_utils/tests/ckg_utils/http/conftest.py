@@ -7,7 +7,8 @@ import pytest
 class ScriptedServer:
 	"""Local HTTP server that replies with a scripted list of responses.
 
-	Each response is ``(status, body_bytes)``. Once the script runs out,
+	Each response is ``(status, body_bytes)``, or ``(status, body_bytes,
+	headers)`` to send more headers. Once the script runs out,
 	the last response is repeated. Every request is recorded.
 	"""
 
@@ -30,12 +31,16 @@ class ScriptedServer:
 				})
 
 				if len(server.responses) > 1:
-					status, payload = server.responses.pop(0)
+					status, payload, *extra = server.responses.pop(0)
 				else:
-					status, payload = server.responses[0]
+					status, payload, *extra = server.responses[0]
 
 				self.send_response(status)
 				self.send_header("Content-Length", str(len(payload)))
+
+				for name, value in (extra[0] if extra else {}).items():
+					self.send_header(name, value)
+
 				self.end_headers()
 				self.wfile.write(payload)
 
