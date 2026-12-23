@@ -425,7 +425,7 @@
 	function renderGrowthNotes(body, chosen) {
 		var notes = [
 			MEASURES[chosen.measure].note,
-			"Both axes are logarithmic. Across, each step is ten times more papers. Up, doubling (+100%) and halving (−50%) are the same distance from no change. Blue dots gained ground and orange dots lost it, measured by their share of cancer papers, whichever change is shown.",
+			"Both axes are logarithmic. Across, each step is ten times more papers. Up, doubling (+100%) and halving (−50%) are the same distance from no change. Teal dots gained ground and orange dots lost it, measured by their share of cancer papers, whichever change is shown.",
 			"A term counts its papers with narrower terms, as on Trends, so a broad term like Neoplasms by Site includes its subterms. Neoplasms itself is left out, since it is all cancer papers.",
 			"A term added to MeSH recently can look like it grew fast: papers before it existed were indexed with a broader term. Terms with too few papers are left out because their growth is mostly noise; change At Least to see more or fewer.",
 		];
@@ -700,7 +700,7 @@
 		return {byNumber: byNumber, children: children};
 	}
 
-	// A color from orange (lost share) through gray (kept pace) to blue (gained), capped at halving and doubling.
+	// A color from orange (lost share) through gray (kept pace) to teal (gained), capped at halving and doubling.
 	function growthColor(shareGrowth) {
 		var neutral = getComputedStyle(document.documentElement).getPropertyValue("--surface-2").trim() || "#eeeeee";
 		var t = Math.max(-1, Math.min(1, Math.log2(1 + shareGrowth)));
@@ -888,7 +888,7 @@
 
 	function renderMapNotes(body, boxes) {
 		var notes = [
-			"Color is the change in the term's share of cancer papers from " + periodLabel(body.earlier) + ": blue gained ground, orange lost it, and gray kept pace with cancer research. The color stops getting stronger past halving or doubling.",
+			"Color is the change in the term's share of cancer papers from " + periodLabel(body.earlier) + ": teal gained ground, orange lost it, and gray kept pace with cancer research. The color stops getting stronger past halving or doubling.",
 			"Each box is one term, sized by its papers a year in " + periodLabel(body.recent) + " with narrower terms, as on Trends. A paper can be in several boxes, so the boxes at one level can add up to more than the term above them, and a term's own papers that are in none of its subterms have no box.",
 			"A term that sits in two places in the cancer tree, as many histologic types do, appears in both, with the same papers.",
 			"As on Rising and Falling, terms with fewer than " + util.formatNumber(body.min_papers) + " papers in the two periods, or none in one of them, are left out, along with their subterms. Lower At Least to see more of the tree.",

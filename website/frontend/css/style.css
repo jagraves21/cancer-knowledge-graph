@@ -5,53 +5,57 @@
  */
 :root {
 	color-scheme: light;
-	--page: #f6f7f8;
+	--page: #f3f8f7;
 	--surface-1: #ffffff;
-	--surface-2: #f5f5f5;
-	--border: #d9d9d9;
-	--grid: #ececec;
-	--text-primary: #191919;
-	--text-secondary: #666666;
-	--accent: #1b64be;
+	--surface-2: #ebf3f1;
+	--border: #cfdcd9;
+	--grid: #e4ecea;
+	--text-primary: #14211f;
+	--text-secondary: #52635f;
+	--accent: #00717a;
+	--bar: #0b4f55;
+	--bar-text: #d5ebe9;
 	--error: #b3261e;
 	--error-surface: #fdeeec;
 	--warning: #8a5300;
 	--warning-surface: #fff5df;
 
-	--series-1: #257de0;
-	--series-2: #f47230;
-	--series-3: #00b894;
-	--series-4: #f2a600;
-	--series-5: #ee7fac;
-	--series-6: #008a17;
-	--series-7: #6a4ce2;
-	--series-8: #ec4647;
+	--series-1: #008e9b;
+	--series-2: #f07a3a;
+	--series-3: #4d5fd0;
+	--series-4: #eaa310;
+	--series-5: #c94a8c;
+	--series-6: #5b9e31;
+	--series-7: #7f56d9;
+	--series-8: #e0524a;
 }
 
 @media (prefers-color-scheme: dark) {
 	:root {
 		color-scheme: dark;
-		--page: #111111;
-	--surface-1: #191919;
-		--surface-2: #232323;
-		--border: #3a3a3a;
-		--grid: #2c2c2c;
-		--text-primary: #efefef;
-		--text-secondary: #9c9c9c;
-		--accent: #6aabf1;
+		--page: #0e1615;
+		--surface-1: #16211f;
+		--surface-2: #1f2d2a;
+		--border: #354743;
+		--grid: #263532;
+		--text-primary: #e8f0ee;
+		--text-secondary: #9db0ab;
+		--accent: #56c5ca;
+		--bar: #0c3a3e;
+		--bar-text: #cfe6e3;
 		--error: #f2938c;
 		--error-surface: #391d1a;
 		--warning: #f0b95c;
 		--warning-surface: #33270f;
 
-		--series-1: #338ced;
-		--series-2: #e76624;
-		--series-3: #00a888;
-		--series-4: #d28e05;
-		--series-5: #e24d8b;
-		--series-6: #0aac23;
-		--series-7: #9887ef;
-		--series-8: #eb6263;
+		--series-1: #1aa5ae;
+		--series-2: #e9763a;
+		--series-3: #6f86ea;
+		--series-4: #c48a0c;
+		--series-5: #dc5f9c;
+		--series-6: #5aa637;
+		--series-7: #a07ae6;
+		--series-8: #e5645a;
 	}
 }
 
@@ -65,6 +69,7 @@
 }
 
 body {
+	accent-color: var(--accent);
 	margin: 0 auto;
 	max-width: 1180px;
 	padding: 20px 24px 40px;
@@ -107,9 +112,16 @@ h3 {
 	align-items: center;
 	gap: 16px;
 	flex-wrap: wrap;
-	margin-bottom: 12px;
-	padding-bottom: 8px;
-	border-bottom: 1px solid var(--border);
+	margin: -20px 0 20px;
+	padding: 10px 0;
+	background: var(--bar);
+	/* The color runs to both edges of the window, past the page's own width. */
+	box-shadow: 0 0 0 100vmax var(--bar);
+	clip-path: inset(0 -100vmax);
+}
+
+.site-bar :focus-visible {
+	outline-color: #ffffff;
 }
 
 .site-nav {
@@ -128,28 +140,38 @@ h3 {
 	display: block;
 	padding: 4px 12px;
 	border-radius: 999px;
-	color: var(--text-secondary);
+	color: var(--bar-text);
 	font-size: 14px;
 	text-decoration: none;
 }
 
 .site-nav a:hover {
-	background: var(--border);
-	color: var(--text-primary);
+	background: rgba(255, 255, 255, 0.14);
+	color: #ffffff;
 }
 
 .site-nav a[aria-current="page"] {
-	background: var(--border);
-	color: var(--text-primary);
+	background: rgba(255, 255, 255, 0.14);
+	color: #ffffff;
 	font-weight: 600;
 }
 
 .site-name {
+	display: flex;
+	align-items: center;
+	gap: 8px;
 	margin: 0;
-	color: var(--text-secondary);
-	font-size: 13px;
-	text-transform: uppercase;
-	letter-spacing: 0.06em;
+	color: #ffffff;
+	font-size: 15px;
+	font-weight: 600;
+}
+
+/* The icon is the bar's own color, so it needs an edge to stand out. */
+.site-name img {
+	width: 26px;
+	height: 26px;
+	border-radius: 6px;
+	box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
 }
 
 .page-name {
@@ -1651,12 +1673,13 @@ tfoot td:first-child {
 
 	.site-bar {
 		display: block;
-		margin-bottom: 10px;
-		padding-bottom: 4px;
+		margin: -12px 0 14px;
+		padding: 10px 0 4px;
 	}
 
 	.site-nav ul {
 		gap: 0;
+		margin-top: 4px;
 	}
 
 	.site-nav a {
