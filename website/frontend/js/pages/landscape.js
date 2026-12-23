@@ -349,6 +349,10 @@
 			growthAnswer = answer;
 			answer.then(function (body) {
 				state.provisionalFrom = body.provisional_from;
+
+				if (growthAnswer === answer) {
+					showPeriods(body);
+				}
 			}, function () {
 				if (growthAnswer === answer) {
 					growthAnswer = null; // So that trying again asks again.
@@ -357,6 +361,16 @@
 		}
 
 		return growthAnswer;
+	}
+
+	// Shows the years and fewest papers used where none were typed. Several tabs share
+	// these boxes, so this is done when the answer comes, whichever tab asked.
+	function showPeriods(body) {
+		[["earlierStart", "earlier", "start_year"], ["earlierEnd", "earlier", "end_year"], ["recentStart", "recent", "start_year"], ["recentEnd", "recent", "end_year"]].forEach(function (field) {
+			elements[field[0]].placeholder = String(body[field[1]][field[2]]);
+		});
+
+		elements.minPapers.placeholder = String(body.min_papers);
 	}
 
 	function keepGrowth(body) {
@@ -371,12 +385,6 @@
 		var body = state.growth;
 
 		elements.picked.hidden = true;
-
-		[["earlierStart", "earlier", "start_year"], ["earlierEnd", "earlier", "end_year"], ["recentStart", "recent", "start_year"], ["recentEnd", "recent", "end_year"]].forEach(function (field) {
-			elements[field[0]].placeholder = String(body[field[1]][field[2]]);
-		});
-
-		elements.minPapers.placeholder = String(body.min_papers);
 
 		var chosen = options();
 		var measure = MEASURES[chosen.measure];
