@@ -226,7 +226,7 @@ The fields of a trial are described in the site's [data structure](https://clini
 | Path | What It Holds |
 |---|---|
 | `trials.parquet` | One row per trial (columns below). |
-| `trial_mesh.parquet` | One row per trial and MeSH term: `nct_id`, `ui`, and `kind` (`condition` or `intervention`). Broader terms are not included; join to the tree numbers the [MeSH source](../mesh/README.md) builds. A `ui` that starts with `C` is a supplementary concept, such as a new drug, which is not in the tree. |
+| `trial_mesh.parquet` | One row per trial and MeSH term: `nct_id`, `ui`, `name` (as the site writes it), and `kind` (`condition` or `intervention`). Broader terms are not included; join to the tree numbers the [MeSH source](../mesh/README.md) builds. A `ui` that starts with `C` is a supplementary concept, such as a new drug, which is not in the tree or in the MeSH source's `descriptors`, so `name` is the only name it has. |
 | `trial_interventions.parquet` | One row per trial and treatment: `nct_id`, `position`, `type` (such as `DRUG` or `PROCEDURE`), `name`, and `other_names`, in the sponsor's words. |
 | `trial_publications.parquet` | One row per trial and paper: `nct_id`, `pmid`, and `type` (`RESULT`, `DERIVED`, or `BACKGROUND`). Join it to PubMed on `pmid`. |
 | `trial_grants.parquet` | One row per trial and grant or contract: `nct_id`, `grant_id` as the site writes it, `type` (the agency, such as `NIH`, or `OTHER_GRANT`), and `core_project_num`. Join it to RePORTER's `projects` on `core_project_num`, which is `NULL` for other funders and for IDs in no known form. |

@@ -52,9 +52,9 @@ def test_a_full_trial():
 		"has_results": True,
 	}]
 	# The broader term, Neoplasms, is not the trial's own.
-	assert [(row["kind"], row["ui"]) for row in rows["trial_mesh"]] == [
-		("condition", "D008175"),
-		("intervention", "C416835"),
+	assert [(row["kind"], row["ui"], row["name"]) for row in rows["trial_mesh"]] == [
+		("condition", "D008175", "Lung Neoplasms"),
+		("intervention", "C416835", "drug A"),
 	]
 	assert [(row["position"], row["type"], row["name"], row["other_names"]) for row in rows["trial_interventions"]] == [
 		(1, "DRUG", "Drug A 10 mg", ["A-1"]),

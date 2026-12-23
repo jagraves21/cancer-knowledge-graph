@@ -57,6 +57,7 @@ TABLES = {
 	TRIAL_MESH: {
 		"nct_id": "VARCHAR",
 		"ui": "VARCHAR",
+		"name": "VARCHAR",
 		"kind": "VARCHAR",
 	},
 	TRIAL_INTERVENTIONS: {
@@ -93,20 +94,20 @@ def trial_rows(trial):
 	"""Return ``{table name: [row, ...]}`` for one trial, with a ``dict`` per row."""
 	nct_id = helpers.get_nct_id(trial)
 
-	mesh = [
-		(kind, term.ui)
+	# Keyed by kind and UI, so a term listed twice counts once.
+	mesh = {
+		(kind, term.ui): term.name
 		for kind, terms in (
 			("condition", helpers.get_condition_mesh(trial)),
 			("intervention", helpers.get_intervention_mesh(trial)),
 		)
 		for term in terms
-	]
+	}
 	papers = [(paper.pmid, paper.kind) for paper in helpers.get_publications(trial)]
 
 	return {
 		TRIALS: [_trial_row(trial)],
-		# dict.fromkeys drops repeats and keeps the order.
-		TRIAL_MESH: [{"nct_id": nct_id, "ui": ui, "kind": kind} for kind, ui in dict.fromkeys(mesh)],
+		TRIAL_MESH: [{"nct_id": nct_id, "ui": ui, "name": name, "kind": kind} for (kind, ui), name in mesh.items()],
 		TRIAL_INTERVENTIONS: [
 			{
 				"nct_id": nct_id,
@@ -117,6 +118,7 @@ def trial_rows(trial):
 			}
 			for position, item in enumerate(helpers.get_interventions(trial), start=1)
 		],
+		# dict.fromkeys drops repeats and keeps the order.
 		TRIAL_PUBLICATIONS: [{"nct_id": nct_id, "pmid": pmid, "type": kind} for pmid, kind in dict.fromkeys(papers)],
 		TRIAL_GRANTS: [
 			{

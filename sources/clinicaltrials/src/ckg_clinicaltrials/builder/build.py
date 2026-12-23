@@ -5,7 +5,7 @@ site's own IDs. ``rows.TABLES`` lists every column:
 
 - ``trials.parquet``: one row per trial.
 - ``trial_mesh.parquet``: one row per trial and MeSH term, for its
-  conditions and its treatments.
+  conditions and its treatments, with the site's name for the term.
 - ``trial_interventions.parquet``: one row per trial and treatment, in
   the sponsor's words.
 - ``trial_publications.parquet``: one row per trial and PMID.
