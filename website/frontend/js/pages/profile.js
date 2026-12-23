@@ -119,7 +119,8 @@
 
 	var TOPIC_LIMIT = 20;
 
-	var PHASES = {"phase-4": -0.7, "phase-3": 0, "phase-2": 0.6, "phase-1": 1.2};
+	// How far each phase's color goes toward black (negative) or white.
+	var PHASES = {"phase-4": -0.4, "phase-3": 0, "phase-2": 0.35, "phase-1": 0.65};
 
 	var elements = {
 		apiDocs: document.getElementById("api-docs"),
@@ -440,8 +441,8 @@
 	function colorOf(group) {
 		if (PHASES[group.id] !== undefined) {
 			var shift = PHASES[group.id];
-			var base = d3.hsl(util.colorFor(1));
-			return (shift < 0 ? base.darker(-shift) : base.brighter(shift)).formatHex();
+
+			return d3.interpolateLab(util.colorFor(1), shift < 0 ? "#000000" : "#ffffff")(Math.abs(shift));
 		}
 
 		return SLOTS[group.id] ? util.colorFor(SLOTS[group.id]) : null;

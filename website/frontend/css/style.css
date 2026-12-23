@@ -13,6 +13,10 @@
 	--text-primary: #14211f;
 	--text-secondary: #52635f;
 	--accent: #00717a;
+	/* No change, on the cancer map: a true gray, so it leans to neither side. */
+	--neutral: #efefef;
+	/* Other, unspecified, and the rest: a true gray, unlike any group's color. */
+	--reference: #d4d4d4;
 	--bar: #0b4f55;
 	--bar-text: #d5ebe9;
 	--error: #b3261e;
@@ -41,6 +45,8 @@
 		--text-primary: #e8f0ee;
 		--text-secondary: #9db0ab;
 		--accent: #56c5ca;
+		--neutral: #2b2b2b;
+		--reference: #464646;
 		--bar: #0c3a3e;
 		--bar-text: #cfe6e3;
 		--error: #f2938c;
@@ -897,7 +903,7 @@ summary {
 }
 
 .chart .area.reference {
-	fill: var(--border);
+	fill: var(--reference);
 }
 
 /* Over a stacked area the provisional band is a light veil instead of a background. */
@@ -979,7 +985,7 @@ td .swatch {
 }
 
 .swatch.reference {
-	background: var(--border);
+	background: var(--reference);
 }
 
 td .swatch {
@@ -1018,7 +1024,7 @@ td.actions {
 }
 
 .bar-chart .bar.reference {
-	fill: var(--border);
+	fill: var(--reference);
 }
 
 .bar-chart .bar-name,
@@ -1359,11 +1365,11 @@ tfoot td:first-child {
 }
 
 .bump-chart .bump.reference .bump-line {
-	stroke: var(--border);
+	stroke: var(--reference);
 }
 
 .bump-chart .bump.reference circle {
-	fill: var(--border);
+	fill: var(--reference);
 }
 
 .bump-chart .bump-label {

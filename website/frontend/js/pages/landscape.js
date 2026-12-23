@@ -702,7 +702,7 @@
 
 	// A color from orange (lost share) through gray (kept pace) to teal (gained), capped at halving and doubling.
 	function growthColor(shareGrowth) {
-		var neutral = getComputedStyle(document.documentElement).getPropertyValue("--surface-2").trim() || "#eeeeee";
+		var neutral = getComputedStyle(document.documentElement).getPropertyValue("--neutral").trim() || "#eeeeee";
 		var t = Math.max(-1, Math.min(1, Math.log2(1 + shareGrowth)));
 
 		return t >= 0
