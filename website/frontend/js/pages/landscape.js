@@ -15,10 +15,11 @@
  * with few papers for their money sit low on the right. Center grants
  * are left out unless Include center grants is checked.
  *
- * Cancer map (the same term-growth answer): the cancer tree one level at
- * a time as a treemap, each box a term sized by its recent papers a year
- * and colored by the change in its share of cancer papers. Clicking a box
- * with subterms zooms in; the breadcrumb goes back up.
+ * Cancer map (the same term-growth answer): the cancer tree, each term
+ * sized by its recent papers a year and colored by the change in its share
+ * of cancer papers, as a sunburst of a few levels or a treemap of one.
+ * Clicking a term with subterms zooms in; the breadcrumb, or the middle of
+ * the sunburst, goes back up.
  *
  * Ranks by decade (subterm-counts): the subterms of one term, ranked by
  * papers in each decade, as a bump chart. Clicking a name ranks that
@@ -34,7 +35,7 @@
  * request, and the categories use its recent period.
  *
  * The view is kept in the address bar
- * (landscape.html?tab=growth&earlier=2010-2014&recent=2018-2022&measure=papers&min=50&major=1&dyears=2015-2019&centers=1&map=C04.588&ranks=D009371&cyears=2015-2019).
+ * (landscape.html?tab=growth&earlier=2010-2014&recent=2018-2022&measure=papers&min=50&major=1&dyears=2015-2019&centers=1&map=C04.588&shape=boxes&ranks=D009371&cyears=2015-2019).
  */
 
 (function () {
@@ -63,6 +64,28 @@
 			field: "growth",
 			axis: "Change in Papers a Year",
 			note: "Up is more papers a year in the recent period than in the earlier one. This includes the growth of PubMed itself: the dashed line is all cancer papers, so a term above it gained ground and a term below it lost ground, even if its own count grew.",
+		},
+	};
+
+	// The ways to draw the cancer map, and how many levels of the tree each needs.
+	var MAP_SHAPES = {
+		sunburst: {
+			className: "sunburst",
+			levels: 3,
+			draw: drawMapSunburst,
+			note: function (recent) {
+				return "The middle is one term, and each ring outward is one level further down the tree. Slices that share the same term inside them are sized against each other by papers a year in " + recent + ", with narrower terms, as on Trends. A paper can be in several subterms, so compare slices within one term, not across the chart, and hover over a slice for its count. A blank gap is papers in none of the subterms shown.";
+			},
+			zoomNote: "Terms marked › have subterms: click one to zoom in, and click the middle to go back up. Slices too thin for a name show it when you hover over them.",
+		},
+		boxes: {
+			className: "treemap",
+			levels: 1,
+			draw: drawMapBoxes,
+			note: function (recent) {
+				return "Each box is one term, sized by its papers a year in " + recent + " with narrower terms, as on Trends. A paper can be in several boxes, so the boxes at one level can add up to more than the term above them, and a term's own papers that are in none of its subterms have no box.";
+			},
+			zoomNote: "Boxes marked › have subterms: click one to zoom in, and use the path above the map to go back up.",
 		},
 	};
 
@@ -98,6 +121,7 @@
 		dollarsTableTitle: document.getElementById("dollars-table-title"),
 		mapBreadcrumb: document.getElementById("map-breadcrumb"),
 		mapLegend: document.getElementById("map-legend"),
+		mapShape: document.getElementById("map-shape"),
 		mapChart: document.getElementById("map-chart"),
 		mapPicked: document.getElementById("map-picked"),
 		mapNotes: document.getElementById("map-notes"),
@@ -120,7 +144,7 @@
 		funding: null, // the last cancer-term-dollars response
 		fundingPicked: null, // ui of the dollars dot clicked
 		mapPath: MAP_ROOT, // the tree number the map shows the children of
-		mapPicked: null, // ui of the box clicked that has no subterms
+		mapPicked: null, // the tree number of the term clicked that has no subterms
 		ranksTerm: RANKS_TERM, // {ui, name}
 		ranks: null, // the last subterm-counts response
 		provisionalFrom: null,
@@ -146,7 +170,7 @@
 	var TABS = {
 		growth: {section: growth, load: refreshGrowth, params: []},
 		dollars: {section: funding, load: refreshFunding, params: ["dyears", "centers"]},
-		map: {section: map, load: refreshMap, params: ["map"]},
+		map: {section: map, load: refreshMap, params: ["map", "shape"]},
 		ranks: {section: ranks, load: refreshRanks, params: ["ranks"]},
 		categories: {section: categories, load: refreshCategories, params: ["cyears"]},
 	};
@@ -181,9 +205,11 @@
 			input.addEventListener("change", function () { reload(["categories"]); });
 		});
 
-		elements.measure.addEventListener("change", function () {
-			writeAddress();
-			redrawTab();
+		[elements.measure, elements.mapShape].forEach(function (select) {
+			select.addEventListener("change", function () {
+				writeAddress();
+				redrawTab();
+			});
 		});
 
 		util.onRedraw(redrawTab);
@@ -246,6 +272,7 @@
 			recent: [util.parseYear(elements.recentStart.value), util.parseYear(elements.recentEnd.value)],
 			categoryYears: [util.parseYear(elements.categoriesStart.value), util.parseYear(elements.categoriesEnd.value)],
 			measure: MEASURES[elements.measure.value] ? elements.measure.value : "share",
+			mapShape: MAP_SHAPES[elements.mapShape.value] ? elements.mapShape.value : "sunburst",
 			minPapers: parseInt(elements.minPapers.value, 10) > 0 ? parseInt(elements.minPapers.value, 10) : null,
 			dollarYears: [util.parseYear(elements.dollarsStart.value), util.parseYear(elements.dollarsEnd.value)],
 			includeCenters: elements.includeCenters.checked,
@@ -684,7 +711,7 @@
 		return cut === -1 ? null : treeNumber.slice(0, cut);
 	}
 
-	// The listed terms by tree number, and how many listed children each tree number has.
+	// The listed terms by tree number, and the listed tree numbers under each.
 	function mapIndex(body) {
 		var byNumber = {};
 		var children = {};
@@ -693,7 +720,7 @@
 			(term.tree_numbers || []).forEach(function (number) {
 				byNumber[number] = term;
 				var parent = parentOf(number);
-				children[parent] = (children[parent] || 0) + 1;
+				(children[parent] = children[parent] || []).push(number);
 			});
 		});
 
@@ -727,77 +754,116 @@
 		var index = mapIndex(body);
 
 		// The level shown can vanish when the options change: go up to one that is still there.
-		while (state.mapPath !== MAP_ROOT && !index.byNumber[state.mapPath]) {
-			state.mapPath = parentOf(state.mapPath) || MAP_ROOT;
+		if (state.mapPath !== MAP_ROOT && !index.byNumber[state.mapPath]) {
+			state.mapPath = levelAbove(index, state.mapPath);
 		}
 
-		var chosen = options();
-		var field = MEASURES[chosen.measure].field;
-		var earlier = periodLabel(body.earlier);
-		var recent = periodLabel(body.recent);
-		var seen = {};
-		var boxes = [];
+		var shape = MAP_SHAPES[options().mapShape];
+		var items = mapItems(body, index, state.mapPath, shape.levels);
 
-		Object.keys(index.byNumber).sort().forEach(function (number) {
-			var term = index.byNumber[number];
-
-			if (parentOf(number) !== state.mapPath || seen[term.ui]) {
-				return;
-			}
-
-			seen[term.ui] = true;
-
-			var subterms = index.children[number] || 0;
-
-			boxes.push({
-				id: term.ui,
-				number: number,
-				term: term,
-				name: term.name,
-				value: term.recent.per_year,
-				color: growthColor(term.share_growth),
-				zoomable: subterms > 0,
-				lines: [
-					scatterChart.formatRatio(1 + term[field]) + (chosen.measure === "share" ? " share" : " papers"),
-					d3.format(",.0f")(term.recent.per_year) + " a year",
-				],
-				rows: [
-					{name: "Papers a Year, " + earlier, value: d3.format(",.1~f")(term.earlier.per_year)},
-					{name: "Papers a Year, " + recent, value: d3.format(",.1~f")(term.recent.per_year)},
-					{name: "Change in Papers", value: scatterChart.formatRatio(1 + term.growth)},
-					{name: "Change in Share", value: scatterChart.formatRatio(1 + term.share_growth)},
-					{name: "Subterms Shown", value: subterms ? String(subterms) : "None"},
-				],
-			});
-		});
-
+		elements.mapChart.className = "chart " + shape.className;
 		renderMapBreadcrumb(index);
 		renderMapLegend();
+		renderMapPicked(index);
+		renderMapNotes(body, items, shape);
 
-		if (!boxes.length) {
+		if (!items.length) {
 			elements.mapChart.innerHTML = "";
 			elements.mapPicked.hidden = false;
 			elements.mapPicked.textContent = "No subterms here have enough papers to show. Lower At Least above to see more.";
 			return;
 		}
 
-		treemapChart.draw(elements.mapChart, boxes, {
-			onSelect: function (box) {
-				if (box.zoomable) {
-					state.mapPath = box.number;
-					state.mapPicked = null;
-					writeAddress();
-				} else {
-					state.mapPicked = box.id;
-				}
+		shape.draw(items, body, index, "Cancer terms under " + mapName(index, state.mapPath) + ", sized by papers a year in " + periodLabel(body.recent) + " and colored by the change in share of cancer papers");
+	}
 
-				map.redraw();
-			},
-			label: "Cancer terms under " + mapName(index, state.mapPath) + ", sized by papers a year in " + recent + " and colored by the change in share of cancer papers",
+	// The terms under a tree number, each with the ones under it, for as many levels as asked.
+	function mapItems(body, index, parent, levels) {
+		var chosen = options();
+		var field = MEASURES[chosen.measure].field;
+		var seen = {};
+
+		return (index.children[parent] || []).slice().sort().filter(function (number) {
+			var ui = index.byNumber[number].ui;
+			var first = !seen[ui];
+			seen[ui] = true;
+			return first;
+		}).map(function (number) {
+			var term = index.byNumber[number];
+			var subterms = (index.children[number] || []).length;
+
+			return {
+				id: number,
+				name: term.name,
+				value: term.recent.per_year,
+				color: growthColor(term.share_growth),
+				zoomable: subterms > 0,
+				children: levels > 1 ? mapItems(body, index, number, levels - 1) : [],
+				lines: [
+					scatterChart.formatRatio(1 + term[field]) + (chosen.measure === "share" ? " share" : " papers"),
+					papersAYear(term.recent),
+				],
+				rows: [
+					{name: "Papers a Year, " + periodLabel(body.earlier), value: d3.format(",.1~f")(term.earlier.per_year)},
+					{name: "Papers a Year, " + periodLabel(body.recent), value: d3.format(",.1~f")(term.recent.per_year)},
+					{name: "Change in Papers", value: scatterChart.formatRatio(1 + term.growth)},
+					{name: "Change in Share", value: scatterChart.formatRatio(1 + term.share_growth)},
+					{name: "Subterms Shown", value: subterms ? String(subterms) : "None"},
+				],
+			};
 		});
+	}
 
-		renderMapPicked(index, boxes);
-		renderMapNotes(body, boxes);
+	function papersAYear(period) {
+		return d3.format(",.0f")(period.per_year) + " a year";
+	}
+
+	function drawMapSunburst(items, body, index, label) {
+		var path = state.mapPath;
+		var period = path === MAP_ROOT ? body.recent : index.byNumber[path].recent;
+
+		sunburstChart.draw(elements.mapChart, {
+			id: path,
+			name: mapName(index, path),
+			value: period.per_year,
+			lines: [papersAYear(period)],
+			children: items,
+		}, {
+			onSelect: chooseOnMap,
+			onUp: path === MAP_ROOT ? null : function () { showOnMap(levelAbove(index, path)); },
+			selected: state.mapPicked,
+			label: label,
+		});
+	}
+
+	function drawMapBoxes(items, body, index, label) {
+		treemapChart.draw(elements.mapChart, items, {onSelect: chooseOnMap, label: label});
+	}
+
+	// A term with subterms zooms in; one without is picked, for its links.
+	function chooseOnMap(item) {
+		if (item.zoomable) {
+			showOnMap(item.id);
+		} else {
+			state.mapPicked = item.id;
+			map.redraw();
+		}
+	}
+
+	function showOnMap(number) {
+		state.mapPath = number;
+		state.mapPicked = null;
+		writeAddress();
+		map.redraw();
+	}
+
+	// The nearest listed level above a tree number: one can be left out for too few papers.
+	function levelAbove(index, number) {
+		do {
+			number = parentOf(number) || MAP_ROOT;
+		} while (number !== MAP_ROOT && !index.byNumber[number]);
+
+		return number;
 	}
 
 	function mapName(index, number) {
@@ -823,12 +889,7 @@
 				button.type = "button";
 				button.className = "link";
 				button.textContent = mapName(index, number);
-				button.addEventListener("click", function () {
-					state.mapPath = number;
-					state.mapPicked = null;
-					writeAddress();
-					map.redraw();
-				});
+				button.addEventListener("click", function () { showOnMap(number); });
 				item.appendChild(button);
 			} else {
 				return; // A level left out for too few papers.
@@ -862,10 +923,10 @@
 		elements.mapLegend.appendChild(gained);
 	}
 
-	// Links for the box clicked, or else for the level shown.
-	function renderMapPicked(index, boxes) {
-		var picked = boxes.filter(function (box) { return box.id === state.mapPicked; })[0];
-		var term = picked ? picked.term : (state.mapPath === MAP_ROOT ? null : index.byNumber[state.mapPath]);
+	// Links for the term picked, or else for the level shown.
+	function renderMapPicked(index) {
+		var number = index.byNumber[state.mapPicked] ? state.mapPicked : state.mapPath;
+		var term = index.byNumber[number];
 
 		elements.mapPicked.innerHTML = "";
 		elements.mapPicked.hidden = !term;
@@ -881,21 +942,21 @@
 			scatterChart.formatRatio(1 + term.share_growth) + " in share, " + scatterChart.formatRatio(1 + term.growth) + " in papers."
 		));
 
-		nav.termLinks(term, {at: picked ? picked.number : state.mapPath}).forEach(function (link) {
+		nav.termLinks(term, {at: number}).forEach(function (link) {
 			elements.mapPicked.appendChild(link);
 		});
 	}
 
-	function renderMapNotes(body, boxes) {
+	function renderMapNotes(body, items, shape) {
 		var notes = [
 			"Color is the change in the term's share of cancer papers from " + periodLabel(body.earlier) + ": teal gained ground, orange lost it, and gray kept pace with cancer research. The color stops getting stronger past halving or doubling.",
-			"Each box is one term, sized by its papers a year in " + periodLabel(body.recent) + " with narrower terms, as on Trends. A paper can be in several boxes, so the boxes at one level can add up to more than the term above them, and a term's own papers that are in none of its subterms have no box.",
+			shape.note(periodLabel(body.recent)),
 			"A term that sits in two places in the cancer tree, as many histologic types do, appears in both, with the same papers.",
 			"As on Rising and Falling, terms with fewer than " + util.formatNumber(body.min_papers) + " papers in the two periods, or none in one of them, are left out, along with their subterms. Lower At Least to see more of the tree.",
 		];
 
-		if (boxes.some(function (box) { return box.zoomable; })) {
-			notes.push("Boxes marked › have subterms: click one to zoom in, and use the path above the map to go back up.");
+		if (items.some(function (item) { return item.zoomable; })) {
+			notes.push(shape.zoomNote);
 		}
 
 		panel.notes(elements.mapNotes, notes);
@@ -1230,6 +1291,8 @@
 			state.mapPath = mapPath;
 		}
 
+		elements.mapShape.value = params.get("shape") === "boxes" ? "boxes" : "sunburst";
+
 		var ranksUi = params.get("ranks");
 
 		if (/^D\d+$/.test(ranksUi || "")) {
@@ -1280,6 +1343,10 @@
 
 		if (state.mapPath !== MAP_ROOT) {
 			params.set("map", state.mapPath);
+		}
+
+		if (chosen.mapShape !== "sunburst") {
+			params.set("shape", chosen.mapShape);
 		}
 
 		if (state.ranksTerm.ui !== RANKS_TERM.ui) {
