@@ -15,7 +15,8 @@
  * The Radial Tree tab draws one branch (tree/branch) as a radial tidy
  * tree: a place in the middle and a few levels under it. Clicking a place
  * with more under it puts it in the middle, and clicking the middle goes
- * back up. Finding a term shows the branch its first place is in.
+ * back up. Finding a term shows the branch its first place is in. Outside
+ * Neoplasms, going up never leads there, so a button does.
  *
  * The address bar holds the term, the place in view, and on the Radial
  * Tree tab the place in the middle
@@ -40,6 +41,7 @@
 		radialBreadcrumb: document.getElementById("radial-breadcrumb"),
 		radialChart: document.getElementById("radial-chart"),
 		radialPicked: document.getElementById("radial-picked"),
+		radialHome: document.getElementById("radial-home"),
 		radialNotes: document.getElementById("radial-notes"),
 	};
 
@@ -90,6 +92,8 @@
 			state.expanded = new Set(state.roots);
 			render();
 		});
+
+		elements.radialHome.addEventListener("click", function () { showBranch(ROOT); });
 
 		util.checkStores(elements.message);
 		util.onRedraw(radial.redraw);
@@ -499,6 +503,7 @@
 		var body = state.branchBody;
 		var above = body.ancestors[body.ancestors.length - 1];
 
+		elements.radialHome.hidden = topOf(body.root.tree_number) === ROOT;
 		renderBreadcrumb(body);
 		renderRadialPicked(body);
 
@@ -593,7 +598,8 @@
 		if (tabs.current() === "radial") {
 			params.set("tab", "radial");
 
-			if (state.branch !== ROOT) {
+			// A term or a place has a branch of its own, which would be shown without this.
+			if (state.branch !== ROOT || state.term || state.at) {
 				params.set("branch", state.branch);
 			}
 		}
