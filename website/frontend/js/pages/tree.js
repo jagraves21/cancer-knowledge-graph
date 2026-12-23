@@ -557,10 +557,7 @@
 		elements.radialPicked.innerHTML = "";
 		elements.radialPicked.appendChild(name);
 		elements.radialPicked.appendChild(document.createTextNode(papersText(place.papers)));
-
-		nav.termLinks(place, linkOptions(place)).forEach(function (link) {
-			elements.radialPicked.appendChild(link);
-		});
+		elements.radialPicked.appendChild(nav.termMenu(place, linkOptions(place)));
 
 		var also = alsoAt(place);
 

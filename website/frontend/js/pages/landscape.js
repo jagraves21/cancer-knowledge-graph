@@ -479,10 +479,7 @@
 		elements.picked.appendChild(document.createTextNode(
 			scatterChart.formatRatio(1 + term.share_growth) + " in share, " + scatterChart.formatRatio(1 + term.growth) + " in papers."
 		));
-
-		nav.termLinks(term).forEach(function (link) {
-			elements.picked.appendChild(link);
-		});
+		elements.picked.appendChild(nav.termMenu(term));
 	}
 
 	function renderGrowthNotes(body, chosen) {
@@ -658,10 +655,7 @@
 			util.formatDollars(term.dollars) + ", " + util.formatNumber(term.papers) + " papers, " +
 			d3.format(",.2~f")(perMillion(term)) + " per $1M (" + scatterChart.formatRatio(perMillion(term) / rate) + " against all cancer research)."
 		));
-
-		nav.termLinks(term).forEach(function (link) {
-			elements.dollarsPicked.appendChild(link);
-		});
+		elements.dollarsPicked.appendChild(nav.termMenu(term));
 	}
 
 	function renderFundingNotes(body) {
@@ -836,10 +830,7 @@
 			util.formatNumber(term.trials) + (term.trials === 1 ? " trial, " : " trials, ") + util.formatNumber(term.papers) + " papers, " +
 			formatRate(perHundred(term)) + " per 100 (" + scatterChart.formatRatio(perHundred(term) / rate) + " against all cancer research)."
 		));
-
-		nav.termLinks(term).forEach(function (link) {
-			elements.trialsPicked.appendChild(link);
-		});
+		elements.trialsPicked.appendChild(nav.termMenu(term));
 	}
 
 	function renderTrialsNotes(body, untested) {
@@ -1226,10 +1217,7 @@
 		elements.mapPicked.appendChild(document.createTextNode(
 			scatterChart.formatRatio(1 + term.share_growth) + " in share, " + scatterChart.formatRatio(1 + term.growth) + " in papers."
 		));
-
-		nav.termLinks(term, {at: number, except: ["map"]}).forEach(function (link) {
-			elements.mapPicked.appendChild(link);
-		});
+		elements.mapPicked.appendChild(nav.termMenu(term, {at: number, except: ["map"]}));
 	}
 
 	function renderMapNotes(body, items, shape) {
