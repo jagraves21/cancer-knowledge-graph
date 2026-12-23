@@ -17,9 +17,9 @@
  * share of all cancer trials. Trials have no major topics, so Major Topic
  * Only is turned off for them.
  *
- * Without a term, the page starts with Neoplasms. That is not a choice:
- * the first term chosen replaces it, and it is not in the address bar. With
- * every term removed, the page says how to start instead of a chart.
+ * Without a term, the page starts with Neoplasms, as Breakdown and Profile
+ * do. Opened with only that, the first term chosen replaces it. With every
+ * term removed, the page says how to start instead of a chart.
  *
  * The chosen terms and options are kept in the address bar
  * (?term=D008175&term=D001943&narrower=0&major=1&from=2000&to=2020&measure=index&base=2000),
@@ -105,7 +105,7 @@
 	};
 
 	var state = {
-		isDefault: false, // whether the only term is TOP_TERM, because none was given
+		isDefault: false, // whether the page opened with only TOP_TERM, and no term was chosen since
 		result: null, // the last publications-per-year response
 		counts: null, // {key, body}: the last counts loaded, and the terms and options they are for
 		totals: null, // year -> {papers, indexed_papers, cancer_papers}, from papers-per-year, for the current major-topic setting
@@ -715,7 +715,9 @@
 			.filter(function (ui) { return /^D\d+$/.test(ui); })
 			.map(function (ui) { return {ui: ui, name: null}; });
 
-		state.isDefault = !terms.length;
+		// Links from Breakdown and Profile carry Neoplasms when nothing was chosen
+		// there, so an address with only that is not a choice either.
+		state.isDefault = terms.every(function (term) { return term.ui === TOP_TERM.ui; });
 		picker.setTerms(state.isDefault ? [TOP_TERM] : terms);
 
 		elements.measure.value = MEASURES[params.get("measure")] ? params.get("measure") : "papers";
@@ -730,11 +732,9 @@
 	function writeAddress() {
 		var params = new URLSearchParams();
 
-		if (!state.isDefault) {
-			picker.terms().forEach(function (term) {
-				params.append("term", term.ui);
-			});
-		}
+		picker.terms().forEach(function (term) {
+			params.append("term", term.ui);
+		});
 
 		var chosen = options();
 
