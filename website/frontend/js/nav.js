@@ -17,7 +17,8 @@
  *   nav.termLinks(term, {at, pages})     links to a term on Trends, Breakdown,
  *                                        Profile, and Tree, or only the page
  *                                        ids listed in pages
- *   nav.termMenu(term, {at, pages})      the same links in a menu, for a row of a table
+ *   nav.termMenu(term, {at, pages, text})  the same links in a menu, for a row of a table
+ *                                        or a chosen term; its button reads text, or "Open In"
  */
 
 var nav = (function () {
@@ -113,7 +114,7 @@ var nav = (function () {
 	}
 
 	function termMenu(term, options) {
-		return layout.menuButton("Open In", "Open " + term.name + " on another page", function () {
+		return layout.menuButton((options && options.text) || "Open In", "Open " + term.name + " on another page", function () {
 			return termLinks(term, options);
 		});
 	}

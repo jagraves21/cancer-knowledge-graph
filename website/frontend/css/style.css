@@ -423,7 +423,20 @@ select {
 	border-radius: 2px;
 }
 
-.chip button {
+.chip .menu-button {
+	padding: 2px 0;
+	border: 0;
+	color: inherit;
+	font-size: inherit;
+	text-align: left;
+	white-space: normal;
+}
+
+.chip .menu-button:hover {
+	text-decoration: underline;
+}
+
+.chip .remove {
 	width: 24px;
 	height: 24px;
 	border: 0;
@@ -435,7 +448,7 @@ select {
 	cursor: pointer;
 }
 
-.chip button:hover {
+.chip .remove:hover {
 	background: var(--surface-2);
 	color: var(--text-primary);
 }
@@ -951,6 +964,15 @@ button.link {
 	flex-wrap: wrap;
 	align-items: baseline;
 	gap: 4px 16px;
+}
+
+/* A page title with a link beside it. */
+
+.title-line {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0 16px;
 }
 
 .tree-link {
@@ -1900,7 +1922,7 @@ tfoot td:first-child {
 		height: 20px;
 	}
 
-	.chip button {
+	.chip .remove {
 		width: 44px;
 		height: 36px;
 	}

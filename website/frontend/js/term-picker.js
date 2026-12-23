@@ -5,6 +5,8 @@
  *   var picker = termPicker.create({
  *       search, results, chips,  // the <input>, the suggestions <ul>, the chips <ul>
  *       max,                     // how many terms can be chosen; 1 replaces the term
+ *       pages,                   // the page ids each chosen term's name opens a menu of
+ *                                // (nav.termLinks); without them, the name is plain text
  *       onChange(terms),         // after a term is added or removed
  *       onError(text),           // a message to show, such as too many terms
  *   });
@@ -231,8 +233,8 @@ var termPicker = (function () {
 
 			terms.forEach(function (term) {
 				var item = document.createElement("li");
-				var name = document.createElement("span");
 				var button = document.createElement("button");
+				var name;
 
 				item.className = "chip";
 
@@ -243,8 +245,15 @@ var termPicker = (function () {
 					item.appendChild(swatch);
 				}
 
-				name.textContent = term.name || "Loading Term…";
+				if (options.pages && term.name) {
+					name = nav.termMenu(term, {pages: options.pages, text: term.name});
+				} else {
+					name = document.createElement("span");
+					name.textContent = term.name || "Loading Term…";
+				}
+
 				button.type = "button";
+				button.className = "remove";
 				button.textContent = "×";
 				button.title = "Remove " + (term.name || term.ui);
 				button.setAttribute("aria-label", button.title);

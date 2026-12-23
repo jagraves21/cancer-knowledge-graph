@@ -119,6 +119,7 @@
 		results: document.getElementById("search-results"),
 		chips: document.getElementById("selected-terms"),
 		max: MAX_TERMS,
+		pages: ["breakdown", "profile", "tree"],
 		onChange: refresh,
 		onError: function (text) { panel.show(elements.message, {kind: "warning", text: text}); },
 	});

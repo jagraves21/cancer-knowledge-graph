@@ -207,6 +207,7 @@
 		includeOther: document.getElementById("include-other"),
 		yearError: document.getElementById("year-error"),
 		title: document.getElementById("page-title"),
+		treeLink: document.getElementById("tree-link"),
 		message: document.getElementById("message"),
 		legend: document.getElementById("legend"),
 		chart: document.getElementById("chart"),
@@ -590,12 +591,18 @@
 		return util.checkYears(elements.yearError, [[elements.startYear, elements.endYear]]);
 	}
 
+	// The page title, with a link to the term's places in the tree beside it.
+	function showTerm() {
+		util.showTerm(elements.title, state.term, "Profile");
+		elements.treeLink.replaceChildren(nav.treeLink({ui: state.term.ui}));
+	}
+
 	// Every answer names the term, which matters for one read from the address bar.
 	function nameTerm(term) {
 		if (term.ui === state.term.ui) {
 			state.term = {ui: term.ui, name: term.name};
 			picker.setNames([term]);
-			util.showTerm(elements.title, state.term, "Profile");
+			showTerm();
 		}
 	}
 
@@ -666,7 +673,7 @@
 
 	// The term or the filters changed: load the open tab, and the others when they are opened.
 	function refresh() {
-		util.showTerm(elements.title, state.term, "Profile");
+		showTerm();
 
 		if (!yearsFit()) {
 			return;
@@ -2786,7 +2793,7 @@
 		// The name arrives with the first answer.
 		state.term = ui ? {ui: ui, name: null} : TOP_TERM;
 		picker.setTerms([state.term]);
-		util.showTerm(elements.title, state.term, "Profile");
+		showTerm();
 
 		elements.measure.value = params.get("measure") === "share" ? "share" : "papers";
 		elements.includeOther.checked = params.get("other") === "1";
