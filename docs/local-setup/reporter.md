@@ -196,7 +196,7 @@ In PowerShell, put each `uv run` command on one line: where a line ends with `\`
 |---|---|
 | `HTTP request failed`, timeouts, or `did not send a ZIP file`. | RePORTER is busy or down for maintenance. Run the same command again later; it resumes. |
 | `The API listed N projects but returned M` from `fetch_recent.py`. | NIH changed records while the year was being pulled. Run it again. |
-| `serve.py` says the address is in use. | Another mirror is already running on port 8003; stop it, or add `--port 8004`. |
+| `serve.py` says the address is in use. | Another mirror is already running on port 8003; stop it, or add `--port 8005`. |
 | The newest fiscal year has few papers. | The link tables cover papers through the end of the calendar year before each release, and the API's years have none. This is expected. |
 | `load.py` says the output exists. | Add `--overwrite` to replace it. |
 

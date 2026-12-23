@@ -92,7 +92,8 @@ The guides in [`docs/local-setup/`](docs/local-setup/) build every database on y
 1. [Setting Up MeSH](docs/local-setup/mesh.md): the MeSH database and the cancer filter file.
 2. [Setting Up PubMed](docs/local-setup/pubmed.md): the PubMed database and the RDF in Jena and Fuseki, as a quick build or a 10% sample.
 3. [Setting Up RePORTER](docs/local-setup/reporter.md): the database of NIH's funded projects, as a quick build or a full build.
-4. [Running the Website](docs/local-setup/website.md): the API and the website, on one server or two.
+4. [Setting Up ClinicalTrials.gov](docs/local-setup/clinicaltrials.md): the database of clinical trials, as a quick build or a full build. Optional, because the website does not use it yet.
+5. [Running the Website](docs/local-setup/website.md): the API and the website, on one server or two.
 
 To see it working first, the overview's [Quick Start](docs/local-setup/README.md#quick-start) has every command for a small version. [The website's README](website/README.md) says what each page shows, and which of the files you build it uses.
 

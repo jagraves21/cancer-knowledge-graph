@@ -290,7 +290,7 @@ curl.exe -s http://localhost:3030/pubmed/sparql -H "Accept: text/csv" --data-url
 | `build.py` says the inputs mix baseline years. | A directory holds one baseline year. When NLM publishes the next year's baseline (`pubmed27n…`), download it into a new directory, such as `raw2027-10`, and build MeSH for the same year. |
 | `tdb2.tdbloader` or `fuseki-server` is not found. | Install the [dependencies](README.md#dependencies), put Jena's `bin/` directory and the Fuseki directory on your `PATH`, and check `java -version`. |
 | Every request to Fuseki gets `Error 404: Not Found`, and its log has no `Config` lines. | Fuseki looks for its web pages in a `webapp/` directory under the one it starts from before its own; a `webapp/` directory there, such as this repository's before it was renamed to `website/`, replaces them. Start Fuseki from a directory without one. |
-| `serve.py` says the address is in use. | Another mirror is already running on port 8002; stop it, or add `--port 8004`. |
+| `serve.py` says the address is in use. | Another mirror is already running on port 8002; stop it, or add `--port 8005`. |
 | Fuseki says the address is in use. | Another Fuseki is already running on port 3030; stop it, or add `--port 3031`. |
 | Fuseki has papers the build no longer has. | `tdb2/` was loaded on top of an older load; delete it and load it again. |
 | `load.py` says the output exists. | Add `--overwrite` to replace it. |
