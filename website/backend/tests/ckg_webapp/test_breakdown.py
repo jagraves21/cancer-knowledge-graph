@@ -154,7 +154,7 @@ def test_limit_groups_the_rest(client):
 	body = client.get(BREAKDOWN, params={"term": "D013899", "limit": 1}).json()
 
 	assert [series["name"] for series in body["subterms"]] == ["Respiratory Tract Neoplasms"]
-	assert body["other"]["name"] == "Other subterms (1)"
+	assert body["other"]["name"] == "Other Subterms (1)"
 	assert body["other"]["ui"] is None
 	assert full(body["other"]) == [(2020, 1), (2021, 0)]
 	assert client.get(BREAKDOWN, params={"term": "D013899"}).json()["other"] is None

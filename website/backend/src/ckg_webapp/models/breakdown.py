@@ -42,7 +42,7 @@ class SubtermSeriesModel(BaseModel):
 	)
 
 	name: str = Field(
-		description="MeSH preferred name, or a label such as Other subterms (12) or Unspecified.",
+		description="MeSH preferred name, or a label such as Other Subterms (12) or Unspecified.",
 		examples=["Lung Neoplasms"],
 	)
 

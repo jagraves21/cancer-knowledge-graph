@@ -20,7 +20,7 @@
 	<main>
 		<section class="controls" aria-label="Choose a term">
 			<div class="search">
-				<label for="term-search">Find a cancer term</label>
+				<label for="term-search">Find a Cancer Term</label>
 				<input id="term-search" type="search" autocomplete="off"
 					placeholder="e.g. lung, breast, leukemia" aria-controls="search-results">
 				<ul id="search-results" class="search-results" hidden></ul>
@@ -33,26 +33,26 @@
 					<span>Show</span>
 					<select id="measure">
 						<option value="papers">Papers</option>
-						<option value="share">% of the term's papers</option>
+						<option value="share">% of the Term's Papers</option>
 					</select>
 				</label>
 				<div class="filters">
 					<label class="field">
 						<span>Counting</span>
 						<select id="counting">
-							<option value="fractional">Fractional: adds up to the term</option>
-							<option value="full">Full: every subterm a paper is in</option>
+							<option value="fractional">Fractional: Adds Up to the Term</option>
+							<option value="full">Full: Every Subterm a Paper Is In</option>
 						</select>
 					</label>
 					<label class="checkbox" title="Count a paper only when the term is one of its main subjects, not a passing mention.">
 						<input id="major-only" type="checkbox">
-						Major topic only
+						Major Topic Only
 					</label>
 					<div class="field">
 						<label for="start-year">From</label>
-						<input id="start-year" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="first">
+						<input id="start-year" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="First">
 						<label for="end-year">to</label>
-						<input id="end-year" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="last">
+						<input id="end-year" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Last">
 					</div>
 				</div>
 			</div>
@@ -66,7 +66,7 @@
 
 		<section id="breakdown-panel" class="panel" aria-labelledby="panel-title">
 			<div class="panel-head">
-				<h2 id="panel-title">Papers by subterm</h2>
+				<h2 id="panel-title">Papers by Subterm</h2>
 			</div>
 			<div class="panel-body">
 				<div class="view-chart">
@@ -83,21 +83,21 @@
 
 		<section id="drivers-panel" class="panel" aria-labelledby="drivers-title">
 			<div class="panel-head">
-				<h2 id="drivers-title">What drove the change</h2>
+				<h2 id="drivers-title">What Drove the Change</h2>
 			</div>
 			<div class="options">
 				<div class="filters">
 					<div class="field" role="group" aria-label="Earlier">
 						<span>Earlier</span>
-						<input id="earlier-start" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="auto" aria-label="Earlier period, first year">
+						<input id="earlier-start" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Auto" aria-label="Earlier period, first year">
 						<span>to</span>
-						<input id="earlier-end" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="auto" aria-label="Earlier period, last year">
+						<input id="earlier-end" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Auto" aria-label="Earlier period, last year">
 					</div>
 					<div class="field" role="group" aria-label="Recent">
 						<span>Recent</span>
-						<input id="recent-start" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="auto" aria-label="Recent period, first year">
+						<input id="recent-start" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Auto" aria-label="Recent period, first year">
 						<span>to</span>
-						<input id="recent-end" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="auto" aria-label="Recent period, last year">
+						<input id="recent-end" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Auto" aria-label="Recent period, last year">
 					</div>
 				</div>
 			</div>
@@ -112,7 +112,7 @@
 
 	<footer class="page-footer">
 		Counts are papers indexed in PubMed with each MeSH term.
-		<a id="api-docs" href="/docs">API documentation</a>
+		<a id="api-docs" href="/docs">API Documentation</a>
 	</footer>
 
 	<script src="vendor/d3/d3.min.js"></script>

@@ -251,9 +251,9 @@ def test_term_dollars_by_kind_and_award(linked):
 	award = linked.get(TERM_DOLLARS_BY, params={"term": "D008175", "by": "award"}).json()
 
 	assert [(group["key"], group["name"], group["total"]) for group in kind["groups"]] == [
-		("research", "Research projects", 1500),
-		("centers", "Centers and program projects", 450),
-		("cooperative", "Cooperative agreements", 300),
+		("research", "Research Projects", 1500),
+		("centers", "Centers and Program Projects", 450),
+		("cooperative", "Cooperative Agreements", 300),
 	]
 	assert [(group["key"], group["total"]) for group in award["groups"]] == [
 		("new", 500),

@@ -171,7 +171,7 @@ def subterm_counts(cursor, ui, *, major_only=False, start_year=None, end_year=No
 	if rest:
 		other = _series(
 			None,
-			f"Other subterms ({len(rest)})",
+			f"Other Subterms ({len(rest)})",
 			False,
 			{year: (count, float(fractional)) for year, count, fractional in other_rows},
 			span,

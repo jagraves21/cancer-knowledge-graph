@@ -1993,7 +1993,7 @@ components:
           title: Name
           description: Display name of the group.
           examples:
-          - Phase III trials
+          - Phase III Trials
         types:
           items:
             type: string
@@ -3001,7 +3001,7 @@ components:
         name:
           type: string
           title: Name
-          description: MeSH preferred name, or a label such as Other subterms (12) or Unspecified.
+          description: MeSH preferred name, or a label such as Other Subterms (12) or Unspecified.
           examples:
           - Lung Neoplasms
         has_subterms:

@@ -231,7 +231,7 @@ curl 'http://127.0.0.1:8080/api/v1/pubmed/publication-types-per-year?term=D00817
     {"id": "meta-analyses", "name": "Meta-analyses and systematic reviews",
      "types": ["Meta-Analysis", "Network Meta-Analysis", "Systematic Review"], "total": 0,
      "counts": [{"year": 2020, "papers": 0}]},
-    {"id": "phase-3", "name": "Phase III trials", "types": ["Clinical Trial, Phase III"], "total": 1,
+    {"id": "phase-3", "name": "Phase III Trials", "types": ["Clinical Trial, Phase III"], "total": 1,
      "counts": [{"year": 2020, "papers": 1}]},
     {"id": "other", "name": "Other papers", "types": [], "total": 1, "counts": [{"year": 2020, "papers": 1}]}
   ]

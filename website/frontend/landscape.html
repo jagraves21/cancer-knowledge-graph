@@ -12,7 +12,7 @@
 			<p class="site-name">Cancer Knowledge Graph</p>
 			<nav id="site-nav" class="site-nav" aria-label="Pages"></nav>
 		</div>
-		<h1>Where cancer research is moving</h1>
+		<h1>Where Cancer Research Is Moving</h1>
 		<p class="lead">Every cancer term at once: what is gaining ground, what is losing it, and what NIH spends.</p>
 	</header>
 
@@ -33,8 +33,8 @@
 					<label class="field">
 						<span>Show</span>
 						<select id="measure">
-							<option value="share">Change in share of cancer papers</option>
-							<option value="papers">Change in papers</option>
+							<option value="share">Change in Share of Cancer Papers</option>
+							<option value="papers">Change in Papers</option>
 						</select>
 					</label>
 				</div>
@@ -42,26 +42,26 @@
 					<div class="field-group" data-tabs="growth map">
 						<div class="field" role="group" aria-label="Earlier">
 							<span>Earlier</span>
-							<input id="earlier-start" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="auto" aria-label="Earlier period, first year">
+							<input id="earlier-start" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Auto" aria-label="Earlier period, first year">
 							<span>to</span>
-							<input id="earlier-end" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="auto" aria-label="Earlier period, last year">
+							<input id="earlier-end" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Auto" aria-label="Earlier period, last year">
 						</div>
 						<div class="field" role="group" aria-label="Recent">
 							<span>Recent</span>
-							<input id="recent-start" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="auto" aria-label="Recent period, first year">
+							<input id="recent-start" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Auto" aria-label="Recent period, first year">
 							<span>to</span>
-							<input id="recent-end" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="auto" aria-label="Recent period, last year">
+							<input id="recent-end" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Auto" aria-label="Recent period, last year">
 						</div>
 						<label class="field" title="Terms with fewer papers, both periods together, are left out: their growth is mostly noise.">
-							<span>At least</span>
+							<span>At Least</span>
 							<input id="min-papers" type="number" inputmode="numeric" min="1" step="1" placeholder="100" aria-label="Fewest papers for a term to be shown">
-							<span>papers</span>
+							<span>Papers</span>
 						</label>
 					</div>
 					<div class="field-group" data-tabs="growth dollars map ranks">
 						<label class="checkbox" title="Count a paper only when the term is one of its main subjects, not a passing mention.">
 							<input id="major-only" type="checkbox">
-							Major topic only
+							Major Topic Only
 						</label>
 					</div>
 				</div>
@@ -73,7 +73,7 @@
 		<div id="growth-tab-panel" class="tab-panel" role="tabpanel" aria-labelledby="growth-tab" hidden>
 			<section id="growth-panel" class="panel" aria-labelledby="growth-title">
 				<div class="panel-head">
-					<h2 id="growth-title">Rising and falling</h2>
+					<h2 id="growth-title">Rising and Falling</h2>
 				</div>
 				<div class="panel-body">
 					<p id="growth-summary" class="summary"></p>
@@ -82,7 +82,7 @@
 						<p id="picked" class="picked" hidden></p>
 					</div>
 					<div class="view-table">
-						<h3 id="growth-table-title">Cancer terms</h3>
+						<h3 id="growth-table-title">Cancer Terms</h3>
 						<div id="growth-table" class="table-wrap"></div>
 					</div>
 					<div id="growth-notes" class="notes"></div>
@@ -93,19 +93,19 @@
 		<div id="dollars-tab-panel" class="tab-panel" role="tabpanel" aria-labelledby="dollars-tab" hidden>
 			<section id="dollars-panel" class="panel" aria-labelledby="dollars-title">
 				<div class="panel-head">
-					<h2 id="dollars-title">Dollars and papers</h2>
+					<h2 id="dollars-title">Dollars and Papers</h2>
 				</div>
 				<div class="options">
 					<div class="filters">
 						<div class="field" role="group" aria-label="Years">
 							<span>Years</span>
-							<input id="dollars-start" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="auto" aria-label="First fiscal year of dollars and year of papers">
+							<input id="dollars-start" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Auto" aria-label="First fiscal year of dollars and year of papers">
 							<span>to</span>
-							<input id="dollars-end" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="auto" aria-label="Last fiscal year of dollars and year of papers">
+							<input id="dollars-end" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Auto" aria-label="Last fiscal year of dollars and year of papers">
 						</div>
 						<label class="checkbox" title="Cancer center grants (P30 and P50) list tens of thousands of papers each, which would swamp papers per $1M.">
 							<input id="include-centers" type="checkbox">
-							Include center grants
+							Include Center Grants
 						</label>
 					</div>
 				</div>
@@ -117,7 +117,7 @@
 						<p id="dollars-picked" class="picked" hidden></p>
 					</div>
 					<div class="view-table">
-						<h3 id="dollars-table-title">Cancer terms by NIH dollars</h3>
+						<h3 id="dollars-table-title">Cancer Terms by NIH Dollars</h3>
 						<div id="dollars-table" class="table-wrap"></div>
 					</div>
 					<div id="dollars-notes" class="notes"></div>
@@ -128,7 +128,7 @@
 		<div id="map-tab-panel" class="tab-panel" role="tabpanel" aria-labelledby="map-tab" hidden>
 			<section id="map-panel" class="panel" aria-labelledby="map-title">
 				<div class="panel-head">
-					<h2 id="map-title">Cancer map</h2>
+					<h2 id="map-title">Cancer Map</h2>
 				</div>
 				<p class="lead">The cancer tree one level at a time. A bigger box has more papers a year, and its color shows whether its share of cancer papers grew. Choose a box with › to zoom in.</p>
 				<div class="panel-body">
@@ -144,7 +144,7 @@
 		<div id="ranks-tab-panel" class="tab-panel" role="tabpanel" aria-labelledby="ranks-tab" hidden>
 			<section id="ranks-panel" class="panel" aria-labelledby="ranks-title">
 				<div class="panel-head">
-					<h2 id="ranks-title">Ranks by decade</h2>
+					<h2 id="ranks-title">Ranks by Decade</h2>
 				</div>
 				<p class="lead">The subterms of one term, ranked by papers in each decade. Choose a name to rank its own subterms.</p>
 				<nav id="ranks-breadcrumb" class="breadcrumb" aria-label="Where the term sits in the tree"></nav>
@@ -164,16 +164,16 @@
 		<div id="categories-tab-panel" class="tab-panel" role="tabpanel" aria-labelledby="categories-tab" hidden>
 			<section id="categories-panel" class="panel" aria-labelledby="categories-title">
 				<div class="panel-head">
-					<h2 id="categories-title">NIH's cancer categories</h2>
+					<h2 id="categories-title">NIH's Cancer Categories</h2>
 				</div>
 				<p class="lead">The dollars NIH itself counts for cancer: each award tagged with one of NIH's own cancer spending categories, counted in full.</p>
 				<div class="options">
 					<div class="filters">
 						<div class="field" role="group" aria-label="Years">
 							<span>Years</span>
-							<input id="categories-start" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="auto" aria-label="First fiscal year">
+							<input id="categories-start" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Auto" aria-label="First fiscal year">
 							<span>to</span>
-							<input id="categories-end" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="auto" aria-label="Last fiscal year">
+							<input id="categories-end" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Auto" aria-label="Last fiscal year">
 						</div>
 					</div>
 				</div>
@@ -190,7 +190,7 @@
 
 	<footer class="page-footer">
 		Counts are papers indexed in PubMed with each MeSH term, narrower terms included.
-		<a id="api-docs" href="/docs">API documentation</a>
+		<a id="api-docs" href="/docs">API Documentation</a>
 	</footer>
 
 	<script src="vendor/d3/d3.min.js"></script>

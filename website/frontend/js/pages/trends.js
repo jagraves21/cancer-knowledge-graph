@@ -27,28 +27,28 @@
 	// What each measure shows, and how to read it.
 	var MEASURES = {
 		"papers": {
-			label: "Papers per year",
-			note: "Papers indexed with each term per year. PubMed itself grows every year, so a rising count alone does not mean a term is gaining attention: compare it with % of all papers or the growth index.",
+			label: "Papers per Year",
+			note: "Papers indexed with each term per year. PubMed itself grows every year, so a rising count alone does not mean a term is gaining attention: compare it with % of All Papers or the Growth Index.",
 		},
 		"share-all": {
-			label: "% of all papers",
+			label: "% of All Papers",
 			note: "Each term's papers as a percentage of all papers indexed with MeSH terms that year. A count that rises while its share falls is growing more slowly than PubMed as a whole.",
 		},
 		"share-cancer": {
-			label: "% of cancer papers",
+			label: "% of Cancer Papers",
 			note: "Each term's papers as a percentage of all cancer papers that year: papers indexed with any term under Neoplasms, or a narrower one. This shows whether a term is gaining ground within cancer research.",
 		},
 		"index": {
-			label: "Growth index (base year = 100)",
+			label: "Growth Index (Base Year = 100)",
 			note: "Each term's papers relative to the base year, which is 100: 250 means two and a half times as many papers as in the base year. The gray line is all papers indexed with MeSH terms on the same scale, so a term above it is growing faster than PubMed as a whole.",
 		},
 		"dollars": {
-			label: "NIH dollars per fiscal year",
+			label: "NIH Dollars per Fiscal Year",
 			dollars: true,
 			note: "Each term's NIH dollars per fiscal year, traced through papers: a project's dollars each year are shared equally among the papers it lists, whatever their year, and each paper's share among its cancer terms. A term gets the part that falls on it" ,
 		},
 		"share-nih": {
-			label: "% of NIH dollars",
+			label: "% of NIH Dollars",
 			dollars: true,
 			note: "Each term's NIH dollars as a percentage of all of NIH's dollars that fiscal year, traced through papers: a project's dollars each year are shared equally among the papers it lists, whatever their year, and each paper's share among its cancer terms. A term gets the part that falls on it",
 		},
@@ -56,7 +56,7 @@
 
 	var DOLLARS_NOTE = "Dollars reach a term only through papers, so projects that have not published yet add nothing, and the newest fiscal years show less than they will. Dollars are NIH's alone, not adjusted for inflation. Years are NIH fiscal years, October to September: FY2024 began in October 2023.";
 
-	var REFERENCE_NAME = "All indexed papers";
+	var REFERENCE_NAME = "All Indexed Papers";
 
 	var elements = {
 		apiDocs: document.getElementById("api-docs"),
@@ -103,8 +103,8 @@
 
 	// What the panel loads depends on the measure: NIH dollars come from another database.
 	var sources = {
-		papers: {label: "papers", data: "PubMed data"},
-		dollars: {label: "NIH dollars", data: "NIH funding data"},
+		papers: {label: "Papers", data: "PubMed Data"},
+		dollars: {label: "NIH Dollars", data: "NIH Funding Data"},
 	};
 	var source = {render: render, onError: nameUnknown};
 	var chart = panel.create(elements.section, source);
@@ -443,7 +443,7 @@
 
 		if (options().majorOnly) {
 			notes.push(
-				"Major topic only: a paper counts only when the term, or a narrower one, is one of its main subjects as marked by NLM's indexers, " +
+				"Major Topic Only: a paper counts only when the term, or a narrower one, is one of its main subjects as marked by NLM's indexers, " +
 				(measure.dollars
 					? "not when it is only mentioned. For dollars, a paper's cancer terms are only its major topics, for the term and for the split alike."
 					: "not when it is only mentioned. The totals behind the shares and the growth index are counted the same way.")
@@ -497,7 +497,7 @@
 			var year = series[0].values[i].year;
 			var provisional = state.provisionalFrom !== null && year >= state.provisionalFrom;
 
-			addCell(row, "td", view.fiscal ? "FY" + year : year + (provisional ? " (provisional)" : ""));
+			addCell(row, "td", view.fiscal ? "FY" + year : year + (provisional ? " (Provisional)" : ""));
 
 			series.forEach(function (s) {
 				addCell(row, "td", formatCell(s.values[i].value, view));
@@ -511,7 +511,7 @@
 		// Totals: dollars over the range, or their share of NIH's.
 		if (measure === "dollars" || measure === "share-nih") {
 			var footer = table.createTFoot().insertRow();
-			addCell(footer, "td", measure === "dollars" ? "Total" : "All years");
+			addCell(footer, "td", measure === "dollars" ? "Total" : "All Years");
 
 			series.forEach(function (s) {
 				if (measure === "dollars") {
@@ -527,7 +527,7 @@
 		// Totals: papers over the range, or the share over the whole range.
 		if (measure === "papers" || measure === "share-all" || measure === "share-cancer") {
 			var total = table.createTFoot().insertRow();
-			addCell(total, "td", measure === "papers" ? "Total" : "All years");
+			addCell(total, "td", measure === "papers" ? "Total" : "All Years");
 
 			series.forEach(function (s) {
 				if (measure === "papers") {

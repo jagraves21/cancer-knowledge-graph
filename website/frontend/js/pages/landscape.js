@@ -27,7 +27,7 @@
  * NIH's cancer categories (reporter/cancer-categories): the dollars in
  * NIH's own cancer spending categories over a span of fiscal years, as a
  * table, with links to the MeSH term each matches. Without typed years
- * the span is the recent period of Rising and falling.
+ * the span is the recent period of Rising and Falling.
  *
  * Each is a tab, loaded when it is first opened, and again only after an
  * option it depends on changes. Rising and falling and the map share one
@@ -56,12 +56,12 @@
 	var MEASURES = {
 		share: {
 			field: "share_growth",
-			axis: "Change in share of cancer papers",
+			axis: "Change in Share of Cancer Papers",
 			note: "Up is a term gaining ground: its share of cancer papers grew from the earlier period to the recent one. A term on the dashed line kept pace with cancer research as a whole, so it grew only as much as all cancer papers did.",
 		},
 		papers: {
 			field: "growth",
-			axis: "Change in papers a year",
+			axis: "Change in Papers a Year",
 			note: "Up is more papers a year in the recent period than in the earlier one. This includes the growth of PubMed itself: the dashed line is all cancer papers, so a term above it gained ground and a term below it lost ground, even if its own count grew.",
 		},
 	};
@@ -135,11 +135,11 @@
 		return panel.create(document.getElementById(id), {label: label, data: data, render: render});
 	}
 
-	var growth = section("growth-panel", "cancer terms", "PubMed data", renderGrowth);
-	var funding = section("dollars-panel", "NIH dollars", "NIH funding data", renderFunding);
-	var map = section("map-panel", "the cancer map", "PubMed data", renderMap);
-	var ranks = section("ranks-panel", "ranks", "PubMed data", renderRanks);
-	var categories = section("categories-panel", "NIH's cancer categories", "NIH funding data", renderCategories);
+	var growth = section("growth-panel", "Cancer Terms", "PubMed Data", renderGrowth);
+	var funding = section("dollars-panel", "NIH Dollars", "NIH Funding Data", renderFunding);
+	var map = section("map-panel", "the Cancer Map", "PubMed Data", renderMap);
+	var ranks = section("ranks-panel", "Ranks", "PubMed Data", renderRanks);
+	var categories = section("categories-panel", "NIH's Cancer Categories", "NIH Funding Data", renderCategories);
 
 	// What each tab shows, how it loads, and the options in the address bar that
 	// belong to it: a link without a tab opens the one its options are for.
@@ -318,18 +318,18 @@
 			" with fewer than " + util.formatNumber(body.min_papers) + " papers in the two periods together, or none in one of them, are left out.";
 
 		if (!body.terms.length) {
-			growth.empty("No cancer term has at least " + util.formatNumber(body.min_papers) + " papers in these years. Lower At least to see more.");
+			growth.empty("No cancer term has at least " + util.formatNumber(body.min_papers) + " papers in these years. Lower At Least to see more.");
 			return;
 		}
 
 		var points = growthPoints(body, chosen);
 
 		scatterChart.draw(elements.growthChart, points, {
-			xLabel: "Papers a year, " + recent + " (log scale)",
-			yLabel: measure.axis + " (log scale)",
+			xLabel: "Papers a Year, " + recent + " (Log Scale)",
+			yLabel: measure.axis + " (Log Scale)",
 			references: chosen.measure === "share"
-				? [{y: 1, name: "Keeps pace with cancer research"}]
-				: [{y: 1, name: "No change"}, {y: 1 + body.growth, name: "All cancer papers " + scatterChart.formatRatio(1 + body.growth)}],
+				? [{y: 1, name: "Keeps Pace with Cancer Research"}]
+				: [{y: 1, name: "No Change"}, {y: 1 + body.growth, name: "All Cancer Papers " + scatterChart.formatRatio(1 + body.growth)}],
 			selected: state.picked,
 			onSelect: function (point) {
 				state.picked = point.id;
@@ -360,10 +360,10 @@
 				color: term.share_growth >= 0 ? gaining : losing,
 				label: false,
 				rows: [
-					{name: "Papers a year, " + earlier, value: d3.format(",.1~f")(term.earlier.per_year)},
-					{name: "Papers a year, " + recent, value: d3.format(",.1~f")(term.recent.per_year)},
-					{name: "Change in papers", value: scatterChart.formatRatio(1 + term.growth)},
-					{name: "Change in share", value: scatterChart.formatRatio(1 + term.share_growth)},
+					{name: "Papers a Year, " + earlier, value: d3.format(",.1~f")(term.earlier.per_year)},
+					{name: "Papers a Year, " + recent, value: d3.format(",.1~f")(term.recent.per_year)},
+					{name: "Change in Papers", value: scatterChart.formatRatio(1 + term.growth)},
+					{name: "Change in Share", value: scatterChart.formatRatio(1 + term.share_growth)},
 				],
 			};
 		});
@@ -413,7 +413,7 @@
 		var rank = document.createElement("button");
 		rank.type = "button";
 		rank.className = "link";
-		rank.textContent = "Rank its subterms";
+		rank.textContent = "Rank Its Subterms";
 		rank.addEventListener("click", function () {
 			state.ranksTerm = {ui: term.ui, name: term.name};
 			stale.add("ranks");
@@ -427,7 +427,7 @@
 			MEASURES[chosen.measure].note,
 			"Both axes are logarithmic. Across, each step is ten times more papers. Up, doubling (+100%) and halving (−50%) are the same distance from no change. Blue dots gained ground and orange dots lost it, measured by their share of cancer papers, whichever change is shown.",
 			"A term counts its papers with narrower terms, as on Trends, so a broad term like Neoplasms by Site includes its subterms. Neoplasms itself is left out, since it is all cancer papers.",
-			"A term added to MeSH recently can look like it grew fast: papers before it existed were indexed with a broader term. Terms with too few papers are left out because their growth is mostly noise; change At least to see more or fewer.",
+			"A term added to MeSH recently can look like it grew fast: papers before it existed were indexed with a broader term. Terms with too few papers are left out because their growth is mostly noise; change At Least to see more or fewer.",
 		];
 
 		if (!typedPeriod(options().earlier) || !typedPeriod(options().recent)) {
@@ -439,7 +439,7 @@
 		}
 
 		if (chosen.majorOnly) {
-			notes.push("Major topic only: a paper counts only when the term, or a narrower one, is one of its main subjects, as marked by NLM's indexers. Cancer papers are counted the same way.");
+			notes.push("Major Topic Only: a paper counts only when the term, or a narrower one, is one of its main subjects, as marked by NLM's indexers. Cancer papers are counted the same way.");
 		}
 
 		panel.notes(elements.growthNotes, notes);
@@ -452,7 +452,7 @@
 		var terms = body.terms.slice().sort(function (a, b) { return b[field] - a[field]; });
 
 		elements.growthTable.innerHTML = "";
-		elements.growthTableTitle.textContent = "Cancer terms: papers a year, " + earlier + " against " + recent;
+		elements.growthTableTitle.textContent = "Cancer Terms: Papers a Year, " + earlier + " Against " + recent;
 
 		var table = document.createElement("table");
 		var head = table.createTHead().insertRow();
@@ -478,7 +478,7 @@
 		});
 
 		var total = table.createTFoot().insertRow();
-		addCell(total, "td", "All cancer papers");
+		addCell(total, "td", "All Cancer Papers");
 		addCell(total, "td", d3.format(",.1~f")(body.earlier.per_year));
 		addCell(total, "td", d3.format(",.1~f")(body.recent.per_year));
 		addCell(total, "td", scatterChart.formatRatio(1 + body.growth));
@@ -535,10 +535,10 @@
 		var points = fundingPoints(body, rate);
 
 		scatterChart.draw(elements.dollarsChart, points, {
-			xLabel: "NIH dollars, " + years + " (log scale)",
-			yLabel: "Papers per $1M against all cancer research (log scale)",
+			xLabel: "NIH Dollars, " + years + " (Log Scale)",
+			yLabel: "Papers per $1M Against All Cancer Research (Log Scale)",
 			formatX: util.formatDollars,
-			references: [{y: 1, name: "All cancer research, " + d3.format(",.2~f")(rate) + " per $1M"}],
+			references: [{y: 1, name: "All Cancer Research, " + d3.format(",.2~f")(rate) + " per $1M"}],
 			selected: state.fundingPicked,
 			onSelect: function (point) {
 				state.fundingPicked = point.id;
@@ -567,10 +567,10 @@
 				color: ratio >= 1 ? more : fewer,
 				label: false,
 				rows: [
-					{name: "NIH dollars", value: util.formatDollars(term.dollars)},
+					{name: "NIH Dollars", value: util.formatDollars(term.dollars)},
 					{name: "Papers", value: util.formatNumber(term.papers)},
 					{name: "Papers per $1M", value: d3.format(",.2~f")(perMillion(term))},
-					{name: "Against all cancer research", value: scatterChart.formatRatio(ratio)},
+					{name: "Against All Cancer Research", value: scatterChart.formatRatio(ratio)},
 				],
 			};
 		});
@@ -624,16 +624,16 @@
 			"Across is each term's NIH dollars, traced through papers as on the Profile page: a project's dollars each year are shared equally among the papers it lists, and each paper's share among its cancer terms. A term counts its narrower terms, so broad terms such as Neoplasms by Site include their subterms.",
 			body.include_centers
 				? "Center grants (P30 and P50) are included. One cancer center grant can list tens of thousands of papers, so they can swamp papers per $1M."
-				: "Center grants (P30 and P50) are left out of dollars and papers alike: one cancer center grant can list tens of thousands of papers, which would swamp papers per $1M. Check Include center grants to count them.",
+				: "Center grants (P30 and P50) are left out of dollars and papers alike: one cancer center grant can list tens of thousands of papers, which would swamp papers per $1M. Check Include Center Grants to count them.",
 			"Papers come years after the money, and projects that have not published yet add nothing, so recent years show fewer papers and dollars than they will. Dollars are NIH's alone, not adjusted for inflation. Years are fiscal years for dollars, October to September, and calendar years for papers.",
 		];
 
 		if (!typedPeriod(options().dollarYears)) {
-			notes.push("Unless years are typed here, they are the recent period of Rising and falling.");
+			notes.push("Unless years are typed here, they are the recent period of Rising and Falling.");
 		}
 
 		if (options().majorOnly) {
-			notes.push("Major topic only: a paper's cancer terms are only its major topics, for dollars and papers alike.");
+			notes.push("Major Topic Only: a paper's cancer terms are only its major topics, for dollars and papers alike.");
 		}
 
 		panel.notes(elements.dollarsNotes, notes);
@@ -641,7 +641,7 @@
 
 	function renderFundingTable(body, rate, years) {
 		elements.dollarsTable.innerHTML = "";
-		elements.dollarsTableTitle.textContent = "Cancer terms by NIH dollars, " + years;
+		elements.dollarsTableTitle.textContent = "Cancer Terms by NIH Dollars, " + years;
 
 		var table = document.createElement("table");
 		var head = table.createTHead().insertRow();
@@ -667,7 +667,7 @@
 		});
 
 		var total = table.createTFoot().insertRow();
-		addCell(total, "td", "All cancer research");
+		addCell(total, "td", "All Cancer Research");
 		addCell(total, "td", util.formatDollars(body.all_cancer.dollars));
 		addCell(total, "td", util.formatNumber(body.all_cancer.papers));
 		addCell(total, "td", d3.format(",.2~f")(rate));
@@ -720,7 +720,7 @@
 		elements.mapPicked.hidden = true;
 
 		if (!body.terms.length) {
-			map.empty("No cancer term has at least " + util.formatNumber(body.min_papers) + " papers in these years. Lower At least to see more.");
+			map.empty("No cancer term has at least " + util.formatNumber(body.min_papers) + " papers in these years. Lower At Least to see more.");
 			return;
 		}
 
@@ -762,11 +762,11 @@
 					d3.format(",.0f")(term.recent.per_year) + " a year",
 				],
 				rows: [
-					{name: "Papers a year, " + earlier, value: d3.format(",.1~f")(term.earlier.per_year)},
-					{name: "Papers a year, " + recent, value: d3.format(",.1~f")(term.recent.per_year)},
-					{name: "Change in papers", value: scatterChart.formatRatio(1 + term.growth)},
-					{name: "Change in share", value: scatterChart.formatRatio(1 + term.share_growth)},
-					{name: "Subterms shown", value: subterms ? String(subterms) : "none"},
+					{name: "Papers a Year, " + earlier, value: d3.format(",.1~f")(term.earlier.per_year)},
+					{name: "Papers a Year, " + recent, value: d3.format(",.1~f")(term.recent.per_year)},
+					{name: "Change in Papers", value: scatterChart.formatRatio(1 + term.growth)},
+					{name: "Change in Share", value: scatterChart.formatRatio(1 + term.share_growth)},
+					{name: "Subterms Shown", value: subterms ? String(subterms) : "None"},
 				],
 			});
 		});
@@ -777,7 +777,7 @@
 		if (!boxes.length) {
 			elements.mapChart.innerHTML = "";
 			elements.mapPicked.hidden = false;
-			elements.mapPicked.textContent = "No subterms here have enough papers to show. Lower At least above to see more.";
+			elements.mapPicked.textContent = "No subterms here have enough papers to show. Lower At Least above to see more.";
 			return;
 		}
 
@@ -848,14 +848,14 @@
 		elements.mapLegend.innerHTML = "";
 
 		var lost = document.createElement("span");
-		lost.textContent = "Lost share −50% or more";
+		lost.textContent = "Lost Share −50% or More";
 
 		var ramp = document.createElement("span");
 		ramp.className = "ramp";
 		ramp.style.background = "linear-gradient(to right, " + steps.join(", ") + ")";
 
 		var gained = document.createElement("span");
-		gained.textContent = "Gained +100% or more";
+		gained.textContent = "Gained +100% or More";
 
 		elements.mapLegend.appendChild(lost);
 		elements.mapLegend.appendChild(ramp);
@@ -891,7 +891,7 @@
 			"Color is the change in the term's share of cancer papers from " + periodLabel(body.earlier) + ": blue gained ground, orange lost it, and gray kept pace with cancer research. The color stops getting stronger past halving or doubling.",
 			"Each box is one term, sized by its papers a year in " + periodLabel(body.recent) + " with narrower terms, as on Trends. A paper can be in several boxes, so the boxes at one level can add up to more than the term above them, and a term's own papers that are in none of its subterms have no box.",
 			"A term that sits in two places in the cancer tree, as many histologic types do, appears in both, with the same papers.",
-			"As on Rising and Falling, terms with fewer than " + util.formatNumber(body.min_papers) + " papers in the two periods, or none in one of them, are left out, along with their subterms. Lower At least to see more of the tree.",
+			"As on Rising and Falling, terms with fewer than " + util.formatNumber(body.min_papers) + " papers in the two periods, or none in one of them, are left out, along with their subterms. Lower At Least to see more of the tree.",
 		];
 
 		if (boxes.some(function (box) { return box.zoomable; })) {
@@ -939,7 +939,7 @@
 			button.type = "button";
 			button.className = "link";
 			button.textContent = term.name;
-			button.title = "Rank the subterms of " + term.name;
+			button.title = "Rank the Subterms of " + term.name;
 			button.addEventListener("click", function () { setRanksTerm(term); });
 			item.appendChild(button);
 			list.appendChild(item);
@@ -1057,7 +1057,7 @@
 		}
 
 		if (options().majorOnly) {
-			notes.push("Major topic only: a paper counts only when the subterm, or a narrower one, is one of its main subjects.");
+			notes.push("Major Topic Only: a paper counts only when the subterm, or a narrower one, is one of its main subjects.");
 		}
 
 		panel.notes(elements.ranksNotes, notes);
@@ -1066,7 +1066,7 @@
 
 	function renderRanksTable(result, columns, series) {
 		elements.ranksTable.innerHTML = "";
-		elements.ranksTableTitle.textContent = "Ranks of the subterms of " + result.term.name;
+		elements.ranksTableTitle.textContent = "Ranks of the Subterms of " + result.term.name;
 
 		var table = document.createElement("table");
 		var head = table.createTHead().insertRow();
@@ -1107,7 +1107,7 @@
 
 	// ---- NIH's cancer categories ----
 
-	// Over the typed years, else the recent period of Rising and falling, else the server's default.
+	// Over the typed years, else the recent period of Rising and Falling, else the server's default.
 	function refreshCategories() {
 		var typed = typedPeriod(options().categoryYears);
 
@@ -1162,7 +1162,7 @@
 			"Dollars are what each award got in each fiscal year, October to September, not adjusted for inflation. The parts of center grants are not counted on their own, since their parent's dollars include them.",
 		]);
 
-		elements.categoriesTableTitle.textContent = "NIH's cancer categories, " + span;
+		elements.categoriesTableTitle.textContent = "NIH's Cancer Categories, " + span;
 
 		var table = document.createElement("table");
 		var head = table.createTHead().insertRow();
@@ -1175,7 +1175,7 @@
 
 		body.categories.forEach(function (item) {
 			var row = rows.insertRow();
-			var name = item.names.length > 1 ? item.name + " (also " + item.names.slice(1).join(", ") + ")" : item.name;
+			var name = item.names.length > 1 ? item.name + " (Also " + item.names.slice(1).join(", ") + ")" : item.name;
 
 			addCell(row, "td", name);
 			addCell(row, "td", util.formatDollars(item.dollars));

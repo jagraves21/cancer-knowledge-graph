@@ -80,14 +80,14 @@
 
 	// Both sections draw the same answer.
 	var breakdown = panel.create(document.getElementById("breakdown-panel"), {
-		label: "papers by subterm",
-		data: "PubMed data",
+		label: "Papers by Subterm",
+		data: "PubMed Data",
 		render: render,
 		onError: nameUnknown,
 	});
 	var drivers = panel.create(elements.driversSection, {
-		label: "what drove the change",
-		data: "PubMed data",
+		label: "What Drove the Change",
+		data: "PubMed Data",
 		render: renderDrivers,
 	});
 	var updateFilters = layout.filters();
@@ -218,7 +218,7 @@
 
 		var current = document.createElement("li");
 		current.setAttribute("aria-current", "page");
-		current.textContent = state.term.name || "Loading term…";
+		current.textContent = state.term.name || "Loading Term…";
 		list.appendChild(current);
 
 		elements.breadcrumb.innerHTML = "";
@@ -232,7 +232,7 @@
 		button.type = "button";
 		button.className = "link";
 		button.textContent = text;
-		button.title = "Break down " + term.name;
+		button.title = "Break Down " + term.name;
 		button.addEventListener("click", function () {
 			setTerm(term);
 		});
@@ -293,7 +293,7 @@
 
 		var formatAxis = share ? function (v) { return d3.format("~g")(v) + "%"; } : d3.format(",~g");
 		var formatValue = share ? util.formatPercent : (chosen.counting === "full" ? d3.format(",d") : d3.format(",.1~f"));
-		var yLabel = share ? "% of " + result.term.name + " papers" : "Papers per year";
+		var yLabel = share ? "% of " + result.term.name + " Papers" : "Papers per Year";
 
 		if (chosen.counting === "fractional") {
 			stackedChart.draw(elements.chart, list.map(function (part) {
@@ -546,7 +546,7 @@
 		}
 
 		if (chosen.majorOnly) {
-			notes.push("Major topic only: a paper counts only through terms that are among its main subjects, as marked by NLM's indexers.");
+			notes.push("Major Topic Only: a paper counts only through terms that are among its main subjects, as marked by NLM's indexers.");
 		}
 
 		var years = result.counts.map(function (item) { return item.year; });
@@ -597,7 +597,7 @@
 
 			if (series.ui) {
 				if (series.has_subterms) {
-					actions.appendChild(termButton(series, "Break down"));
+					actions.appendChild(termButton(series, "Break Down"));
 				}
 
 				actions.appendChild(nav.termMenu(series, {pages: ["trends", "profile", "tree"]}));

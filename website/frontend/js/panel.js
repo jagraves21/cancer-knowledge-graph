@@ -10,8 +10,8 @@
  *   panel.notes(element, notes)      the first note, and the rest under "How to Read This"
  *
  *   var section = panel.create(root, {
- *       label,     // what it loads, as in "Loading papers…" and "Could not load papers"
- *       data,      // the data it needs, as in "NIH funding data is not available"
+ *       label,     // what it loads, as in "Loading Papers…" and "Could Not Load Papers"
+ *       data,      // the data it needs, as in "NIH Funding Data Is Not Available"
  *       render(),  // draws the section; called once the data is in, and by redraw
  *       group,     // a panel.group that shares one notice when the data is missing
  *       onError(), // after a request fails
@@ -121,13 +121,13 @@ var panel = (function () {
 		if (error.status === 503) {
 			return {
 				kind: "warning",
-				title: (options.data || "The data") + " is not available",
+				title: (options.data || "The Data") + " Is Not Available",
 				text: "The server could not open the database this comes from. The rest of the website still works.",
 				details: details,
 			};
 		}
 
-		var message = {kind: "error", title: "Could not load " + options.label, details: details};
+		var message = {kind: "error", title: "Could Not Load " + options.label, details: details};
 
 		if (error.status === 0) {
 			message.text = "The website could not reach its server. Check that it is running, then try again.";
@@ -296,7 +296,7 @@ var panel = (function () {
 			var message = describe(error, options);
 
 			if (message.canRetry && last) {
-				message.action = {label: "Try again", run: function () { load(last[0], last[1]); }};
+				message.action = {label: "Try Again", run: function () { load(last[0], last[1]); }};
 			}
 
 			if (error.status === 503 && options.group) {

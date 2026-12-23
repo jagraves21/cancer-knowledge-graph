@@ -56,7 +56,7 @@
 		},
 	});
 
-	var outline = panel.create(document.getElementById("tree-panel"), {label: "the MeSH tree", data: "MeSH data", render: render});
+	var outline = panel.create(document.getElementById("tree-panel"), {label: "the MeSH Tree", data: "MeSH Data", render: render});
 
 	// ---- Start up ----
 
@@ -151,7 +151,7 @@
 			// The top of a branch needs its own name, from its children's answer.
 			await load(top);
 		} catch (error) {
-			showFailure(error, "the tree at " + number, function () { reveal(number, options); });
+			showFailure(error, "the Tree at " + number, function () { reveal(number, options); });
 			return;
 		}
 
@@ -169,13 +169,13 @@
 
 	// Opens the tree at every place a term sits.
 	async function showTerm(term) {
-		showMessage("loading", "Finding " + (term.name || "the term") + "…");
+		showMessage("loading", "Finding " + (term.name || "the Term") + "…");
 
 		try {
 			var body = await api.treeLocations(term.ui);
 		} catch (error) {
 			picker.setNames([{ui: term.ui, name: term.name || term.ui}]);
-			showFailure(error, "the term's places in the tree", function () { showTerm(term); });
+			showFailure(error, "the Term's Places in the Tree", function () { showTerm(term); });
 			return;
 		}
 
@@ -280,10 +280,10 @@
 			also.className = "also";
 			// One other place is a link; more are a menu, since tree numbers are long.
 			if (others.length === 1) {
-				also.appendChild(document.createTextNode("also at"));
+				also.appendChild(document.createTextNode("Also at"));
 				also.appendChild(jumpTo(node, others[0]));
 			} else {
-				also.appendChild(layout.menuButton("Also in " + others.length + " other places", "Other places of " + node.name, function () {
+				also.appendChild(layout.menuButton("Also in " + others.length + " Other Places", "Other places of " + node.name, function () {
 					return others.map(function (other) { return jumpTo(node, other); });
 				}));
 			}
@@ -340,7 +340,7 @@
 			await load(number);
 		} catch (error) {
 			state.expanded.delete(number);
-			showFailure(error, "what is under " + number, function () { flip(number); });
+			showFailure(error, "What Is Under " + number, function () { flip(number); });
 		}
 
 		render();
@@ -385,10 +385,10 @@
 	}
 
 	function showFailure(error, label, retry) {
-		var message = panel.describe(error, {label: label, data: "MeSH data"});
+		var message = panel.describe(error, {label: label, data: "MeSH Data"});
 
 		if (message.canRetry) {
-			message.action = {label: "Try again", run: function () {
+			message.action = {label: "Try Again", run: function () {
 				panel.show(elements.message, null);
 				retry();
 			}};

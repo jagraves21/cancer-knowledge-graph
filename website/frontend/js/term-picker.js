@@ -11,7 +11,7 @@
  *
  *   picker.terms()          [{ui, name, slot}], in the order chosen
  *   picker.setTerms(list)   choose [{ui, name}] at once, such as from the address bar
- *                           (a term without a name reads "Loading term…" until setNames)
+ *                           (a term without a name reads "Loading Term…" until setNames)
  *   picker.setNames(list)   update names from [{ui, name}], such as an API answer
  *
  * Each chosen term keeps its color slot (1 to max) until it is removed,
@@ -122,10 +122,10 @@ var termPicker = (function () {
 
 		function showFailure(error) {
 			var item = document.createElement("li");
-			var message = panel.describe(error, {label: "matching terms", data: "Term search"});
+			var message = panel.describe(error, {label: "Matching Terms", data: "Term Search"});
 
 			if (message.canRetry) {
-				message.action = {label: "Try again", run: runSearch};
+				message.action = {label: "Try Again", run: runSearch};
 			}
 
 			item.className = "failed";
@@ -243,7 +243,7 @@ var termPicker = (function () {
 					item.appendChild(swatch);
 				}
 
-				name.textContent = term.name || "Loading term…";
+				name.textContent = term.name || "Loading Term…";
 				button.type = "button";
 				button.textContent = "×";
 				button.title = "Remove " + (term.name || term.ui);

@@ -52,7 +52,7 @@
 	var DOLLAR_SPLITS = {
 		institute: {
 			column: "Institute",
-			other: "Other institutes",
+			other: "Other Institutes",
 			note: "Each award's dollars are split among the institutes and centers that paid for it, by their shares. Other holds the institutes past the eight with the most dollars, and any part of an award NIH lists no institute for.",
 		},
 		kind: {
@@ -62,7 +62,7 @@
 		},
 		activity: {
 			column: "Activity Code",
-			other: "Other codes",
+			other: "Other Codes",
 			note: "Activity codes are NIH's names for kinds of award, such as R01 (a research project), P30 (a center core grant), or U10 (a cooperative clinical trials network). Other holds the codes past the eight with the most dollars.",
 		},
 		award: {
@@ -76,26 +76,26 @@
 	var PLACES = {
 		organization: {
 			column: "Organization",
-			other: "Other organizations",
-			unknown: "No organization recorded",
+			other: "Other Organizations",
+			unknown: "No Organization Recorded",
 			note: "Organizations are told apart by NIH's own ID for them, since their names change over the years, and each is shown with its most recent name. NIH recorded that ID from FY2006; an older award takes the ID recorded with its organization's name, or with its project in later years. NIH's own labs are listed by their division.",
 		},
 		state: {
 			column: "State",
 			other: "",
-			unknown: "US awards with no state (almost all NIH's own labs)",
+			unknown: "US Awards with No State (Almost All NIH's Own Labs)",
 			note: "States include DC and the territories, such as Puerto Rico and Guam, which the map does not show. NIH's own labs, in Maryland, North Carolina, Montana, and elsewhere, have no state in NIH's records.",
 		},
 		country: {
 			column: "Country",
-			other: "Other countries",
-			unknown: "No country recorded",
+			other: "Other Countries",
+			unknown: "No Country Recorded",
 			note: "The country is the receiving organization's. NIH's own labs are counted in the United States. A foreign award can still pay for work in the US, and a US award for work abroad.",
 		},
 		investigator: {
 			column: "Investigator",
-			other: "Other investigators",
-			unknown: "Awards with no investigator recorded",
+			other: "Other Investigators",
+			unknown: "Awards with No Investigator Recorded",
 			note: "An award led by several principal investigators shares its dollars among them equally. Each investigator is shown with the organization of their latest award for the term.",
 		},
 	};
@@ -233,16 +233,16 @@
 	}
 
 	var nihGroup = panel.group(document.getElementById("funding-nih"));
-	var NIH_DATA = "NIH funding data";
+	var NIH_DATA = "NIH Funding Data";
 
-	var evidence = section("evidence-panel", {label: "kinds of research", data: "PubMed data", render: render});
-	var topics = section("topics-panel", {label: "drugs and techniques", data: "PubMed data", render: renderTopics});
-	var funding = section("funding-panel", {label: "funders", data: "PubMed data", render: renderFunding});
-	var dollars = section("dollars-panel", {label: "NIH dollars", data: NIH_DATA, group: nihGroup, render: renderDollars});
-	var places = section("places-panel", {label: "where NIH's dollars go", data: NIH_DATA, group: nihGroup, render: renderPlaces});
-	var investigators = section("investigators-panel", {label: "investigators", data: NIH_DATA, group: nihGroup, render: renderInvestigators});
-	var papers = section("papers-panel", {label: "papers and grants", data: NIH_DATA, render: renderPapers});
-	var grant = section("grant-panel", {label: "the grant", data: NIH_DATA, render: renderGrant});
+	var evidence = section("evidence-panel", {label: "Kinds of Research", data: "PubMed Data", render: render});
+	var topics = section("topics-panel", {label: "Drugs and Techniques", data: "PubMed Data", render: renderTopics});
+	var funding = section("funding-panel", {label: "Funders", data: "PubMed Data", render: renderFunding});
+	var dollars = section("dollars-panel", {label: "NIH Dollars", data: NIH_DATA, group: nihGroup, render: renderDollars});
+	var places = section("places-panel", {label: "Where NIH's Dollars Go", data: NIH_DATA, group: nihGroup, render: renderPlaces});
+	var investigators = section("investigators-panel", {label: "Investigators", data: NIH_DATA, group: nihGroup, render: renderInvestigators});
+	var papers = section("papers-panel", {label: "Papers and Grants", data: NIH_DATA, render: renderPapers});
+	var grant = section("grant-panel", {label: "the Grant", data: NIH_DATA, render: renderGrant});
 
 	// What each tab loads, what it shows, and the options in the address bar
 	// that belong to it: a link without a tab opens the one its options are for.
@@ -486,10 +486,10 @@
 				}),
 			};
 		}), {
-			yLabel: share ? "% of " + result.term.name + " papers" : "Papers per year",
+			yLabel: share ? "% of " + result.term.name + " Papers" : "Papers per Year",
 			formatAxis: share ? function (v) { return d3.format("~g")(v) + "%"; } : d3.format(",~g"),
 			formatValue: share ? util.formatPercent : d3.format(",d"),
-			totalName: chosen.includeOther ? "All " + result.term.name + " papers" : "These kinds together",
+			totalName: chosen.includeOther ? "All " + result.term.name + " Papers" : "These Kinds Together",
 			provisionalFrom: state.provisionalFrom,
 		});
 
@@ -508,7 +508,7 @@
 
 			var name = document.createElement("span");
 			name.textContent = group.name;
-			name.title = group.types.length ? "MeSH publication types: " + group.types.join("; ") : "";
+			name.title = group.types.length ? "MeSH Publication Types: " + group.types.join("; ") : "";
 			item.appendChild(name);
 
 			elements.legend.appendChild(item);
@@ -520,14 +520,14 @@
 		var other = result.groups.filter(function (group) { return group.id === "other"; })[0];
 		var notes = [
 			"Each paper counts once, in the strongest group it belongs to, in the order of the table: a randomized phase III trial counts as a phase III trial, and a meta-analysis that is also a review counts as a meta-analysis. So the groups never overlap and add up to the term's papers.",
-			"The groups come from the MeSH publication types NLM's indexers give each paper. A trial reported without a phase counts under Other randomized controlled trials or Other clinical trials.",
+			"The groups come from the MeSH publication types NLM's indexers give each paper. A trial reported without a phase counts under Other Randomized Controlled Trials or Other Clinical Trials.",
 		];
 
 		if (!chosen.includeOther && other && result.total) {
 			notes.unshift(
 				"Other papers are hidden: " + util.formatPercent((100 * other.total) / result.total) + " of " + name +
 				" papers (" + util.formatNumber(other.total) + ") have none of these types, mostly original research. " +
-				"Check Include other papers to stack them under the rest."
+				"Check Include Other Papers to stack them under the rest."
 			);
 		}
 
@@ -543,7 +543,7 @@
 		}
 
 		if (chosen.majorOnly) {
-			notes.push("Major topic only: a paper counts only when the term, or a narrower one, is one of its main subjects, as marked by NLM's indexers.");
+			notes.push("Major Topic Only: a paper counts only when the term, or a narrower one, is one of its main subjects, as marked by NLM's indexers.");
 		}
 
 		var years = result.counts.map(function (item) { return item.year; });
@@ -560,7 +560,7 @@
 
 	// One row per group, strongest evidence first, over the whole range.
 	function renderTable(result) {
-		elements.tableTitle.textContent = "Kinds of research in " + result.term.name +
+		elements.tableTitle.textContent = "Kinds of Research in " + result.term.name +
 			(result.start_year !== null ? ", " + result.start_year + " to " + result.end_year : "");
 		elements.table.innerHTML = "";
 
@@ -581,7 +581,7 @@
 			name.appendChild(document.createTextNode(" " + group.name));
 			row.appendChild(name);
 
-			addCell(row, "td", group.types.length ? group.types.join("; ") : "None of these", "text");
+			addCell(row, "td", group.types.length ? group.types.join("; ") : "None of These", "text");
 			addCell(row, "td", util.formatNumber(group.total));
 			addCell(row, "td", result.total ? util.formatPercent((100 * group.total) / result.total) : "–");
 		});
@@ -683,7 +683,7 @@
 
 			link.href = PUBMED_URL + paper.pmid + "/";
 			link.textContent = "PMID " + paper.pmid;
-			link.title = "Open the paper on PubMed";
+			link.title = "Open the Paper on PubMed";
 			cell.appendChild(link);
 			row.appendChild(cell);
 
@@ -726,7 +726,7 @@
 		number.type = "button";
 		number.className = "link";
 		number.textContent = grant.core_project_num;
-		number.title = "Show this grant's years, dollars, and papers";
+		number.title = "Show This Grant's Years, Dollars, and Papers";
 		number.addEventListener("click", function () { openGrant(grant.core_project_num, 0); });
 		item.appendChild(number);
 
@@ -811,11 +811,11 @@
 			: null;
 
 		[
-			["Activity code", body.activity],
+			["Activity Code", body.activity],
 			["Institute", body.institute],
 			["Organization", body.organization ? body.organization + (place ? " (" + place + ")" : "") : null],
 			["Investigators", body.investigators.length ? body.investigators.join("; ") : null],
-			["Project dates", dates],
+			["Project Dates", dates],
 		].forEach(function (pair) {
 			if (!pair[1]) {
 				return;
@@ -892,7 +892,7 @@
 
 			link.href = PUBMED_URL + paper.pmid + "/";
 			link.textContent = "PMID " + paper.pmid;
-			link.title = "Open the paper on PubMed";
+			link.title = "Open the Paper on PubMed";
 			cell.appendChild(link);
 			row.appendChild(cell);
 
@@ -980,14 +980,14 @@
 
 		heatmapChart.draw(elements.topicsChart, years, rows, {
 			formatValue: share ? util.formatPercent : d3.format(",d"),
-			legendLabel: share ? "of the term's papers that year" : "papers that year",
+			legendLabel: share ? "of the Term's Papers That Year" : "Papers That Year",
 			provisionalFrom: state.provisionalFrom,
 			details: function (row, index) {
 				return [
 					{name: share ? "Papers" : "Share", value: share
 						? util.formatNumber(row.topic.counts[index].papers)
 						: (result.counts[index].papers ? util.formatPercent((100 * row.topic.counts[index].papers) / result.counts[index].papers) : "–")},
-					{name: name + " papers", value: util.formatNumber(result.counts[index].papers)},
+					{name: name + " Papers", value: util.formatNumber(result.counts[index].papers)},
 				];
 			},
 			label: (share ? "Share" : "Papers") + " of " + name + " papers indexed with each of the top " + kind + ", by year",
@@ -1004,7 +1004,7 @@
 		];
 
 		if (chosen.majorOnly) {
-			notes.push("Major topic only applies to " + name + ": a paper counts when the term is one of its main subjects, whatever the topic's place on the paper.");
+			notes.push("Major Topic Only applies to " + name + ": a paper counts when the term is one of its main subjects, whatever the topic's place on the paper.");
 		}
 
 		if (chartParts.hasProvisional(years, state.provisionalFrom)) {
@@ -1017,7 +1017,7 @@
 	}
 
 	function renderTopicsTable(result) {
-		elements.topicsTableTitle.textContent = (result.branch === "E" ? "Techniques" : "Drugs and chemicals") + " studied with " +
+		elements.topicsTableTitle.textContent = (result.branch === "E" ? "Techniques" : "Drugs and Chemicals") + " Studied with " +
 			result.term.name + ", " + result.start_year + " to " + result.end_year;
 
 		var table = document.createElement("table");
@@ -1111,17 +1111,17 @@
 		});
 
 		lineChart.draw(elements.fundingChart, lines, {
-			yLabel: share ? "% of " + name + " papers" : "Papers per year",
+			yLabel: share ? "% of " + name + " Papers" : "Papers per Year",
 			formatAxis: share ? function (v) { return d3.format("~g")(v) + "%"; } : d3.format(",~g"),
 			formatValue: share ? util.formatPercent : d3.format(",d"),
 			provisionalFrom: state.provisionalFrom,
 			reference: {
-				name: "Any grant",
+				name: "Any Grant",
 				values: result.counts.map(function (item, i) { return {year: item.year, value: valueOf(item.with_grant, i)}; }),
 			},
 		});
 
-		var legend = [{name: "Any grant", color: null}].concat(lines);
+		var legend = [{name: "Any Grant", color: null}].concat(lines);
 
 		legend.forEach(function (line) {
 			var item = document.createElement("li");
@@ -1144,7 +1144,7 @@
 		}
 
 		if (chosen.majorOnly) {
-			notes.push("Major topic only applies to " + name + ": a paper counts when the term is one of its main subjects.");
+			notes.push("Major Topic Only applies to " + name + ": a paper counts when the term is one of its main subjects.");
 		}
 
 		if (chartParts.hasProvisional(result.counts.map(function (item) { return item.year; }), state.provisionalFrom)) {
@@ -1157,7 +1157,7 @@
 	}
 
 	function renderFundingTable(result, lines) {
-		elements.fundingTableTitle.textContent = (result.by === "country" ? "Funding countries" : "Funding agencies") + " for " +
+		elements.fundingTableTitle.textContent = (result.by === "country" ? "Funding Countries" : "Funding Agencies") + " for " +
 			result.term.name + ", " + result.start_year + " to " + result.end_year;
 
 		var table = document.createElement("table");
@@ -1185,7 +1185,7 @@
 		});
 
 		var total = table.createTFoot().insertRow();
-		addCell(total, "td", "Any grant");
+		addCell(total, "td", "Any Grant");
 		addCell(total, "td", util.formatNumber(result.with_grant));
 		addCell(total, "td", util.formatPercent((100 * result.with_grant) / result.total));
 
@@ -1249,7 +1249,7 @@
 
 		var split = state.dollarsBy && state.dollarsBy.by === chosen.dollarsBy ? state.dollarsBy : null;
 		var chartOptions = {
-			yLabel: share ? "% of NIH dollars" : "NIH dollars per fiscal year",
+			yLabel: share ? "% of NIH Dollars" : "NIH Dollars per Fiscal Year",
 			formatAxis: share ? function (v) { return d3.format("~g")(v) + "%"; } : util.formatDollars,
 			formatValue: share ? util.formatPercent : util.formatDollars,
 			provisionalFrom: state.provisionalFrom,
@@ -1285,7 +1285,7 @@
 		}
 
 		if (chosen.majorOnly) {
-			notes.push("Major topic only takes a paper's cancer terms to be its major topics, for " + name + " and for the split alike.");
+			notes.push("Major Topic Only takes a paper's cancer terms to be its major topics, for " + name + " and for the split alike.");
 		}
 
 		panel.notes(elements.dollarsNotes, notes);
@@ -1330,8 +1330,8 @@
 	}
 
 	function renderSplitTable(split, layers) {
-		elements.dollarsTableTitle.textContent = "NIH dollars for " + split.term.name + " by " +
-			DOLLAR_SPLITS[split.by].column.toLowerCase() + ", FY" + split.start_year + " to FY" + split.end_year;
+		elements.dollarsTableTitle.textContent = "NIH Dollars for " + split.term.name + " by " +
+			DOLLAR_SPLITS[split.by].column + ", FY" + split.start_year + " to FY" + split.end_year;
 
 		var table = document.createElement("table");
 		var head = table.createTHead().insertRow();
@@ -1366,7 +1366,7 @@
 	}
 
 	function renderDollarsTable(result) {
-		elements.dollarsTableTitle.textContent = "NIH dollars for " + result.term.name + ", FY" + result.start_year + " to FY" + result.end_year;
+		elements.dollarsTableTitle.textContent = "NIH Dollars for " + result.term.name + ", FY" + result.start_year + " to FY" + result.end_year;
 
 		var table = document.createElement("table");
 		var head = table.createTHead().insertRow();
@@ -1453,19 +1453,19 @@
 
 			stateMap.draw(elements.placesMap, values, {
 				formatValue: util.formatDollars,
-				legendLabel: "NIH dollars for " + name + years,
+				legendLabel: "NIH Dollars for " + name + years,
 				label: "Map of NIH dollars for " + name + " by US state",
 				details: function (stateName) {
 					var item = byName[stateName];
 					return item ? [
-						{name: "Share of the term", value: share(item.dollars)},
+						{name: "Share of the Term", value: share(item.dollars)},
 						{name: "Projects", value: util.formatNumber(item.projects)},
 					] : [];
 				},
 			}).catch(function (error) {
 				panel.show(elements.placesMap, {
 					kind: "error",
-					title: "Could not draw the map",
+					title: "Could Not Draw the Map",
 					text: "Switch to Table to see the states.",
 					details: error.message,
 				});
@@ -1601,13 +1601,13 @@
 			" (" + util.formatNumber(busiest.investigators) + ").";
 
 		lineChart.draw(elements.investigatorsChart, [{
-			name: showNew ? "New investigators" : "Investigators",
+			name: showNew ? "New Investigators" : "Investigators",
 			color: util.colorFor(showNew ? 3 : 1),
 			values: result.years.map(function (item) {
 				return {year: item.fiscal_year, value: showNew ? item.new_investigators : item.investigators};
 			}),
 		}], {
-			yLabel: showNew ? "New investigators per fiscal year" : "Investigators per fiscal year",
+			yLabel: showNew ? "New Investigators per Fiscal Year" : "Investigators per Fiscal Year",
 			formatAxis: d3.format(",d"),
 			provisionalFrom: state.provisionalFrom,
 		});

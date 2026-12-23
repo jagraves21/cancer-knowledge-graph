@@ -30,7 +30,7 @@ var util = (function () {
 	// The term a page is about, as its heading and in the browser tab's title.
 	// A term from the address bar has no name until the first answer.
 	function showTerm(heading, term, page) {
-		heading.textContent = term.name || "Loading term…";
+		heading.textContent = term.name || "Loading Term…";
 		document.title = (term.name ? term.name + " · " : "") + page + " · Cancer Knowledge Graph";
 	}
 
@@ -52,8 +52,8 @@ var util = (function () {
 		try {
 			var status = await api.getStatus();
 		} catch (error) {
-			var message = panel.describe(error, {label: "this page"});
-			message.action = {label: "Try again", run: function () { window.location.reload(); }};
+			var message = panel.describe(error, {label: "This Page"});
+			message.action = {label: "Try Again", run: function () { window.location.reload(); }};
 			panel.show(element, message);
 			document.body.classList.add("no-data");
 			return;
@@ -66,7 +66,7 @@ var util = (function () {
 		if (missing.length) {
 			panel.show(element, {
 				kind: "warning",
-				title: "The website's data is not available",
+				title: "The Website's Data Is Not Available",
 				text: "Every page needs the MeSH and PubMed databases, and the server could not open " +
 					(missing.length === 2 ? "either one." : (missing[0] === "mesh" ? "MeSH." : "PubMed.")) +
 					" Its log says why.",
