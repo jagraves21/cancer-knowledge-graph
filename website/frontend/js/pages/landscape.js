@@ -476,10 +476,10 @@
 		var name = document.createElement("strong");
 		name.textContent = term.name;
 		elements.picked.appendChild(name);
+		elements.picked.appendChild(nav.termMenu(term));
 		elements.picked.appendChild(document.createTextNode(
 			scatterChart.formatRatio(1 + term.share_growth) + " in share, " + scatterChart.formatRatio(1 + term.growth) + " in papers."
 		));
-		elements.picked.appendChild(nav.termMenu(term));
 	}
 
 	function renderGrowthNotes(body, chosen) {
@@ -651,11 +651,11 @@
 		var name = document.createElement("strong");
 		name.textContent = term.name;
 		elements.dollarsPicked.appendChild(name);
+		elements.dollarsPicked.appendChild(nav.termMenu(term));
 		elements.dollarsPicked.appendChild(document.createTextNode(
 			util.formatDollars(term.dollars) + ", " + util.formatNumber(term.papers) + " papers, " +
 			d3.format(",.2~f")(perMillion(term)) + " per $1M (" + scatterChart.formatRatio(perMillion(term) / rate) + " against all cancer research)."
 		));
-		elements.dollarsPicked.appendChild(nav.termMenu(term));
 	}
 
 	function renderFundingNotes(body) {
@@ -826,11 +826,11 @@
 		var name = document.createElement("strong");
 		name.textContent = term.name;
 		elements.trialsPicked.appendChild(name);
+		elements.trialsPicked.appendChild(nav.termMenu(term));
 		elements.trialsPicked.appendChild(document.createTextNode(
 			util.formatNumber(term.trials) + (term.trials === 1 ? " trial, " : " trials, ") + util.formatNumber(term.papers) + " papers, " +
 			formatRate(perHundred(term)) + " per 100 (" + scatterChart.formatRatio(perHundred(term) / rate) + " against all cancer research)."
 		));
-		elements.trialsPicked.appendChild(nav.termMenu(term));
 	}
 
 	function renderTrialsNotes(body, untested) {
@@ -1214,10 +1214,10 @@
 		var name = document.createElement("strong");
 		name.textContent = term.name;
 		elements.mapPicked.appendChild(name);
+		elements.mapPicked.appendChild(nav.termMenu(term, {at: number, except: ["map"]}));
 		elements.mapPicked.appendChild(document.createTextNode(
 			scatterChart.formatRatio(1 + term.share_growth) + " in share, " + scatterChart.formatRatio(1 + term.growth) + " in papers."
 		));
-		elements.mapPicked.appendChild(nav.termMenu(term, {at: number, except: ["map"]}));
 	}
 
 	function renderMapNotes(body, items, shape) {

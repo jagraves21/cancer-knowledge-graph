@@ -556,8 +556,8 @@
 		name.textContent = place.name;
 		elements.radialPicked.innerHTML = "";
 		elements.radialPicked.appendChild(name);
-		elements.radialPicked.appendChild(document.createTextNode(papersText(place.papers)));
 		elements.radialPicked.appendChild(nav.termMenu(place, linkOptions(place)));
+		elements.radialPicked.appendChild(document.createTextNode(papersText(place.papers)));
 
 		var also = alsoAt(place);
 
