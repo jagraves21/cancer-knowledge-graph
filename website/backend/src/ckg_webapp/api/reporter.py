@@ -14,6 +14,8 @@ from ..models import (
 	PaperGrantModel,
 	ProjectPaperModel,
 	ProjectResponse,
+	ProjectTrialModel,
+	ProjectTrialsResponse,
 	ProjectYearModel,
 	RecipientModel,
 	TermInvestigatorsResponse,
@@ -35,7 +37,7 @@ from ..models import (
 	YearAwardsModel,
 	YearDollarsModel,
 )
-from ..services import cancer_category_dollars, cancer_term_dollars, dollars_per_year, term_dollars, project, term_dollars_by, term_investigators, term_papers, term_recipients, yearly_totals
+from ..services import cancer_category_dollars, cancer_term_dollars, dollars_per_year, term_dollars, project, project_trials, term_dollars_by, term_investigators, term_papers, term_recipients, yearly_totals
 from ..services.landscape import default_periods
 from ..services.papers import DEFAULT_PAPERS, MAX_PAPERS
 from ..services.projects import DEFAULT_PROJECT_PAPERS, MAX_PROJECT_PAPERS
@@ -50,7 +52,9 @@ from ..services.reporter import (
 	TERM_STORES,
 	cancer_descriptors,
 )
+from ..services.trial_records import DEFAULT_PROJECT_TRIALS, MAX_PROJECT_TRIALS
 from ..stores import Database
+from .clinicaltrials import trial_date
 from .dependencies import get_database
 
 
@@ -923,5 +927,76 @@ def project_endpoint(
 		papers=[
 			ProjectPaperModel(pmid=paper.pmid, year=paper.year, journal=paper.journal, in_pubmed=paper.in_pubmed)
 			for paper in result.papers
+		],
+	)
+
+
+@router.get(
+	"/projects/{core_project_num}/trials",
+	response_model=ProjectTrialsResponse,
+	summary="List the clinical trials tied to one NIH project",
+	description=(
+		"Returns the clinical trials tied to an NIH project, latest start first: those whose sponsor "
+		"lists the project's number on ClinicalTrials.gov, and those RePORTER ties to it. Observational "
+		"studies and expanded access programs are only counted. Without the ClinicalTrials.gov store, "
+		"the list has only RePORTER's studies, of every type, with no phase or start. A number with no "
+		"trials has an empty list, whether or not the RePORTER store has the project."
+	),
+	operation_id="get_reporter_project_trials",
+	response_description="One page of the project's trials.",
+	responses={
+		422: {
+			"description": "A malformed project number, or a limit or offset out of range.",
+			"content": {"application/json": {"example": {"detail": "Not a core project number: 'lung'"}}},
+		},
+		**_UNAVAILABLE,
+	},
+)
+def project_trials_endpoint(
+	database: Annotated[Database, Depends(get_database)],
+	core_project_num: Annotated[
+		str,
+		Path(description="The project's core number.", examples=["R01CA288849"]),
+	],
+	limit: Annotated[
+		int,
+		Query(ge=1, le=MAX_PROJECT_TRIALS, description="Most trials to return."),
+	] = DEFAULT_PROJECT_TRIALS,
+	offset: Annotated[
+		int,
+		Query(ge=0, description="Trials to skip, for the next page."),
+	] = 0,
+) -> ProjectTrialsResponse:
+	if not core_project_num.isalnum() or len(core_project_num) > 20:
+		raise HTTPException(status_code=422, detail=f"Not a core project number: {core_project_num!r}")
+
+	database.require("reporter")
+	open_stores = {name for name, status in database.statuses().items() if status.available}
+
+	result = project_trials(
+		database.cursor(),
+		core_project_num.upper(),
+		clinicaltrials="clinicaltrials" in open_stores,
+		limit=limit,
+		offset=offset,
+	)
+
+	return ProjectTrialsResponse(
+		core_project_num=result.core_project_num,
+		total=result.total,
+		other_studies=result.other_studies,
+		offset=result.offset,
+		trials=[
+			ProjectTrialModel(
+				nct_id=item.nct_id,
+				title=item.title,
+				phase=item.phase,
+				status=item.status,
+				start=trial_date(item.start),
+				in_clinicaltrials=item.in_clinicaltrials,
+				listed_by_sponsor=item.listed_by_sponsor,
+				listed_by_reporter=item.listed_by_reporter,
+			)
+			for item in result.trials
 		],
 	)

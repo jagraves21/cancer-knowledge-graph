@@ -467,7 +467,7 @@ def term_trials_endpoint(
 				title=item.title,
 				phase=item.phase,
 				status=item.status,
-				start=_date(item.start),
+				start=trial_date(item.start),
 				sponsor=item.sponsor,
 				enrollment=item.enrollment,
 				enrollment_estimated=item.enrollment_estimated,
@@ -559,9 +559,9 @@ def trial_endpoint(
 		purpose=result.purpose,
 		status=result.status,
 		why_stopped=result.why_stopped,
-		start=_date(result.start),
-		primary_completion=_date(result.primary_completion),
-		completion=_date(result.completion),
+		start=trial_date(result.start),
+		primary_completion=trial_date(result.primary_completion),
+		completion=trial_date(result.completion),
 		sponsor=result.sponsor,
 		collaborators=result.collaborators,
 		enrollment=result.enrollment,
@@ -590,7 +590,7 @@ def trial_endpoint(
 	)
 
 
-def _date(value):
+def trial_date(value):
 	if value is None:
 		return None
 

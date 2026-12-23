@@ -634,28 +634,32 @@ summary {
 }
 
 /* Loading for the first time: the spinner stands where the chart will be. */
-.panel[data-state="idle"] .panel-body,
-.panel[data-state="loading"] .panel-body,
-.panel[data-state="failed"] .panel-body,
-.panel[data-state="missing"] .panel-body,
-.panel[data-state="empty"] .panel-body {
+[data-state="idle"] > .panel-stage > .panel-body,
+[data-state="loading"] > .panel-stage > .panel-body,
+[data-state="failed"] > .panel-stage > .panel-body,
+[data-state="missing"] > .panel-stage > .panel-body,
+[data-state="empty"] > .panel-stage > .panel-body {
 	display: none;
 }
 
-.panel[data-state="loading"] .panel-status {
+[data-state="loading"] > .panel-stage > .panel-status {
 	display: grid;
 	place-items: center;
 	min-height: 360px;
 }
 
+#grant-trials[data-state="loading"] > .panel-stage > .panel-status {
+	min-height: 120px;
+}
+
 /* Loading again: what was there stays, faded, under the spinner. */
-.panel[data-state="refreshing"] .panel-body {
+[data-state="refreshing"] > .panel-stage > .panel-body {
 	opacity: 0.3;
 	pointer-events: none;
 	transition: opacity 0.15s 0.2s;
 }
 
-.panel[data-state="refreshing"] .panel-status {
+[data-state="refreshing"] > .panel-stage > .panel-status {
 	position: absolute;
 	z-index: 5;
 	inset: 0;
@@ -665,7 +669,7 @@ summary {
 	padding-top: min(140px, 20%);
 }
 
-.panel[data-state="refreshing"] .loading {
+[data-state="refreshing"] > .panel-stage > .panel-status .loading {
 	padding: 10px 16px;
 	border: 1px solid var(--border);
 	border-radius: 999px;
@@ -1228,6 +1232,8 @@ tfoot td:first-child {
 	white-space: normal;
 }
 
+#grant-years ~ h3,
+#grant-trials,
 #trial-panel h3:not(:first-child) {
 	margin-top: 20px;
 }

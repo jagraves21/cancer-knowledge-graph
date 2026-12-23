@@ -44,7 +44,8 @@
  * projects list, newest first, a page at a time, each with its PubMed
  * link and the projects that list it. Clicking a project's number opens
  * its grant panel (reporter/projects): its title, people, organization,
- * dates, dollars per fiscal year, and papers, with a link to RePORTER.
+ * dates, dollars per fiscal year, trials (projects/trials), and papers,
+ * with a link to RePORTER. A trial's ID opens the trial panel under it.
  *
  * The sections are in five tabs: research types, drugs and techniques,
  * clinical trials, funding (with NIH's dollars), and papers and grants. A tab loads when it
@@ -282,6 +283,13 @@
 		grantDetails: document.getElementById("grant-details"),
 		grantLinks: document.getElementById("grant-links"),
 		grantYears: document.getElementById("grant-years"),
+		grantTrials: document.getElementById("grant-trials"),
+		grantTrialsTitle: document.getElementById("grant-trials-title"),
+		grantTrialsTable: document.getElementById("grant-trials-table"),
+		grantTrialsPrevious: document.getElementById("grant-trials-previous"),
+		grantTrialsNext: document.getElementById("grant-trials-next"),
+		grantTrialsPage: document.getElementById("grant-trials-page"),
+		grantTrialsNotes: document.getElementById("grant-trials-notes"),
 		grantPapersTitle: document.getElementById("grant-papers-title"),
 		grantPapers: document.getElementById("grant-papers"),
 		grantPrevious: document.getElementById("grant-previous"),
@@ -309,6 +317,7 @@
 		papersOffset: 0,
 		grant: null, // core project number of the open grant panel
 		grantBody: null, // the last projects response
+		grantTrials: null, // the last projects/trials response
 	};
 
 	var REPORTER_URL = "https://reporter.nih.gov/project-details/";
@@ -319,6 +328,9 @@
 	var PAPERS_PER_PAGE = 25;
 
 	var TRIALS_PER_PAGE = 25;
+
+	// Fewer in the grant panel, so that the grant's papers stay in reach.
+	var GRANT_TRIALS_PER_PAGE = 10;
 
 	var PUBMED_URL = "https://pubmed.ncbi.nlm.nih.gov/";
 
@@ -357,6 +369,7 @@
 	var investigators = section("investigators-panel", {label: "Investigators", data: NIH_DATA, group: nihGroup, render: renderInvestigators});
 	var papers = section("papers-panel", {label: "Papers and Grants", data: NIH_DATA, render: renderPapers});
 	var grant = section("grant-panel", {label: "the Grant", data: NIH_DATA, render: renderGrant});
+	var grantTrials = section("grant-trials", {label: "the Grant's Trials", data: NIH_DATA, render: renderGrantTrials});
 
 	// What each tab loads, what it shows, and the options in the address bar
 	// that belong to it: a link without a tab opens the one its options are for.
@@ -466,6 +479,12 @@
 		});
 		elements.grantNext.addEventListener("click", function () {
 			openGrant(state.grant, state.grantBody.offset + PAPERS_PER_PAGE);
+		});
+		elements.grantTrialsPrevious.addEventListener("click", function () {
+			refreshGrantTrials(Math.max(0, state.grantTrials.offset - GRANT_TRIALS_PER_PAGE));
+		});
+		elements.grantTrialsNext.addEventListener("click", function () {
+			refreshGrantTrials(state.grantTrials.offset + GRANT_TRIALS_PER_PAGE);
 		});
 
 		util.onRedraw(redrawTab);
@@ -892,7 +911,7 @@
 		number.type = "button";
 		number.className = "link";
 		number.textContent = grant.core_project_num;
-		number.title = "Show This Grant's Years, Dollars, and Papers";
+		number.title = "Show This Grant's Years, Dollars, Trials, and Papers";
 		number.addEventListener("click", function () { openGrant(grant.core_project_num, 0, elements.papersPanel); });
 		item.appendChild(number);
 
@@ -938,6 +957,11 @@
 		});
 
 		if (opened) {
+			state.grantTrials = null;
+			elements.grantTrialsTitle.textContent = "Clinical Trials";
+			elements.grantTrialsTable.innerHTML = "";
+			elements.grantTrialsPage.textContent = "";
+			refreshGrantTrials(0);
 			elements.grantPanel.scrollIntoView({behavior: "smooth", block: "start"});
 		}
 	}
@@ -945,6 +969,7 @@
 	function closeGrant() {
 		state.grant = null;
 		state.grantBody = null;
+		state.grantTrials = null;
 		elements.grantPanel.hidden = true;
 	}
 
@@ -1055,6 +1080,89 @@
 		elements.grantPage.textContent = util.formatNumber(body.offset + 1) + "–" + util.formatNumber(last) + " of " + util.formatNumber(body.papers_total);
 		elements.grantPrevious.hidden = body.offset === 0;
 		elements.grantNext.hidden = last >= body.papers_total;
+	}
+
+	function refreshGrantTrials(offset) {
+		var number = state.grant;
+
+		grantTrials.load(function () {
+			return api.projectTrials(number, {limit: GRANT_TRIALS_PER_PAGE, offset: offset});
+		}, function (body) {
+			state.grantTrials = state.grant === number ? body : null;
+		});
+	}
+
+	function renderGrantTrials() {
+		var body = state.grantTrials;
+
+		if (!body) {
+			return; // Closed while it was loading.
+		}
+
+		var last = body.offset + body.trials.length;
+
+		elements.grantTrialsTitle.textContent = "Clinical Trials (" + util.formatNumber(body.total) + ")";
+		elements.grantTrialsTable.innerHTML = "";
+		elements.grantTrialsTable.hidden = !body.trials.length;
+		elements.grantTrialsPage.textContent = body.trials.length
+			? util.formatNumber(body.offset + 1) + "–" + util.formatNumber(last) + " of " + util.formatNumber(body.total)
+			: "";
+		elements.grantTrialsPrevious.hidden = body.offset === 0;
+		elements.grantTrialsNext.hidden = last >= body.total;
+
+		if (body.trials.length) {
+			elements.grantTrialsTable.appendChild(grantTrialTable(body.trials));
+		}
+
+		var others = util.formatNumber(body.other_studies) + (body.other_studies === 1 ? " study that is" : " studies that are");
+
+		panel.notes(elements.grantTrialsNotes, body.trials.length ? [
+			"Listed By says who ties the trial to the grant: the trial's sponsor on ClinicalTrials.gov, NIH in RePORTER, or both.",
+			"A center or network grant can list every trial run with its help, so it can have hundreds, on many diseases.",
+		].concat(body.other_studies ? ["The grant also has " + others + " not a trial, such as an observational study, and not listed here."] : [])
+			: body.other_studies ? ["The grant has " + others + " not a trial, such as an observational study."] : []);
+	}
+
+	// A trial ClinicalTrials.gov's data has opens in the trial panel, under the grant.
+	function grantTrialTable(list) {
+		var table = document.createElement("table");
+		table.className = "papers trial-list";
+		var head = table.createTHead().insertRow();
+
+		["Trial", "Phase", "Status", "Start", "Listed By"].forEach(function (text) { addCell(head, "th", text); });
+
+		var rows = table.createTBody();
+
+		list.forEach(function (item) {
+			var row = rows.insertRow();
+			var cell = row.insertCell();
+			var link = document.createElement(item.in_clinicaltrials ? "button" : "a");
+
+			cell.className = "grants-cell";
+			link.textContent = item.nct_id;
+
+			if (item.in_clinicaltrials) {
+				link.type = "button";
+				link.className = "link";
+				link.title = "Show This Trial's Details, Papers, and Grants";
+				link.addEventListener("click", function () { openTrial(item.nct_id, 0, elements.grantPanel); });
+			} else {
+				link.href = TRIAL_URL + item.nct_id;
+				link.title = "Open the Trial on ClinicalTrials.gov";
+				link.target = "_blank";
+				link.rel = "noopener";
+			}
+
+			cell.appendChild(link);
+			cell.appendChild(document.createTextNode(" " + (item.title || "")));
+
+			addCell(row, "td", item.phase || "–").dataset.label = "Phase";
+			addCell(row, "td", item.status || "–").dataset.label = "Status";
+			addCell(row, "td", item.start ? trialDate(item.start) : "–").dataset.label = "Start";
+			addCell(row, "td", item.listed_by_sponsor && item.listed_by_reporter ? "Both" : item.listed_by_sponsor ? "Sponsor" : "NIH").dataset.label = "Listed By";
+		});
+
+		return table;
 	}
 
 	// Papers with their year and journal, and what extra says about each, if given: {label, text(paper)}.
@@ -1753,7 +1861,7 @@
 				button.type = "button";
 				button.className = "link";
 				button.textContent = item.grant_id;
-				button.title = "Show This Grant's Years, Dollars, and Papers";
+				button.title = "Show This Grant's Years, Dollars, Trials, and Papers";
 				button.addEventListener("click", function () { openGrant(item.core_project_num, 0, elements.trialPanel); });
 				cell.appendChild(button);
 			} else {

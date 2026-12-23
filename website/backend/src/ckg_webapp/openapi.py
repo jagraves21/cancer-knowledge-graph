@@ -31,7 +31,8 @@ go to a cancer term, traced through the papers projects list.
 cancer spending categories, and
 `GET /api/v1/reporter/term-papers?term=D008175` lists a term's papers
 with the NIH projects that list them, and
-`GET /api/v1/reporter/projects/R01CA288849` describes one project.
+`GET /api/v1/reporter/projects/R01CA288849` describes one project, with
+its clinical trials at `projects/R01CA288849/trials`.
 
 ## ClinicalTrials.gov
 

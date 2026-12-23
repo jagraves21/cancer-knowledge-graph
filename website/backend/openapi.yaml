@@ -35,7 +35,8 @@ info:
     cancer spending categories, and
     `GET /api/v1/reporter/term-papers?term=D008175` lists a term's papers
     with the NIH projects that list them, and
-    `GET /api/v1/reporter/projects/R01CA288849` describes one project.
+    `GET /api/v1/reporter/projects/R01CA288849` describes one project, with
+    its clinical trials at `projects/R01CA288849/trials`.
 
     ## ClinicalTrials.gov
 
@@ -1693,6 +1694,68 @@ paths:
             application/json:
               example:
                 detail: 'Store ''reporter'' is unavailable: No file at data/reporter/build/reporter.duckdb'
+  /api/v1/reporter/projects/{core_project_num}/trials:
+    get:
+      tags:
+      - RePORTER
+      summary: List the clinical trials tied to one NIH project
+      description: 'Returns the clinical trials tied to an NIH project, latest start first: those whose
+        sponsor lists the project''s number on ClinicalTrials.gov, and those RePORTER ties to it. Observational
+        studies and expanded access programs are only counted. Without the ClinicalTrials.gov store, the
+        list has only RePORTER''s studies, of every type, with no phase or start. A number with no trials
+        has an empty list, whether or not the RePORTER store has the project.'
+      operationId: get_reporter_project_trials
+      parameters:
+      - name: core_project_num
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The project's core number.
+          examples:
+          - R01CA288849
+          title: Core Project Num
+        description: The project's core number.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          description: Most trials to return.
+          default: 25
+          title: Limit
+        description: Most trials to return.
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          description: Trials to skip, for the next page.
+          default: 0
+          title: Offset
+        description: Trials to skip, for the next page.
+      responses:
+        '200':
+          description: One page of the project's trials.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectTrialsResponse'
+        '422':
+          description: A malformed project number, or a limit or offset out of range.
+          content:
+            application/json:
+              example:
+                detail: 'Not a core project number: ''lung'''
+        '503':
+          description: The reporter store is not configured or could not be opened.
+          content:
+            application/json:
+              example:
+                detail: 'Store ''reporter'' is unavailable: No file at data/reporter/build/reporter.duckdb'
   /api/v1/clinicaltrials/trials-per-year:
     get:
       tags:
@@ -3204,6 +3267,116 @@ components:
       - offset
       - papers
       title: ProjectResponse
+    ProjectTrialModel:
+      properties:
+        nct_id:
+          type: string
+          title: Nct Id
+          description: ClinicalTrials.gov's ID.
+          examples:
+          - NCT02220894
+        title:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Title
+          description: The trial's brief title.
+          examples:
+          - Immunotherapy Before Surgery in Lung Cancer
+        phase:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Phase
+          description: Phase, or No Phase; null when the ClinicalTrials.gov store does not have the trial.
+          examples:
+          - Phase 2
+        status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
+          description: Status on the day of the data.
+          examples:
+          - Completed
+        start:
+          anyOf:
+          - $ref: '#/components/schemas/TrialDateModel'
+          - type: 'null'
+          description: When the trial started, or is due to.
+        in_clinicaltrials:
+          type: boolean
+          title: In Clinicaltrials
+          description: Whether the ClinicalTrials.gov store has the trial, for a link to its record.
+          examples:
+          - true
+        listed_by_sponsor:
+          type: boolean
+          title: Listed By Sponsor
+          description: Whether the trial's sponsor lists the project's number on ClinicalTrials.gov.
+          examples:
+          - true
+        listed_by_reporter:
+          type: boolean
+          title: Listed By Reporter
+          description: Whether RePORTER ties the trial to the project.
+          examples:
+          - true
+      type: object
+      required:
+      - nct_id
+      - title
+      - phase
+      - status
+      - start
+      - in_clinicaltrials
+      - listed_by_sponsor
+      - listed_by_reporter
+      title: ProjectTrialModel
+    ProjectTrialsResponse:
+      properties:
+        core_project_num:
+          type: string
+          title: Core Project Num
+          description: The project's core number.
+          examples:
+          - R01CA288849
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          description: The project's trials.
+          examples:
+          - 3
+        other_studies:
+          type: integer
+          minimum: 0.0
+          title: Other Studies
+          description: Observational studies and expanded access programs tied to the project, which are
+            not in the list.
+          examples:
+          - 1
+        offset:
+          type: integer
+          minimum: 0.0
+          title: Offset
+          description: Trials skipped before these.
+          examples:
+          - 0
+        trials:
+          items:
+            $ref: '#/components/schemas/ProjectTrialModel'
+          type: array
+          title: Trials
+          description: Trials, latest start first, those with no known start last, up to limit.
+      type: object
+      required:
+      - core_project_num
+      - total
+      - other_studies
+      - offset
+      - trials
+      title: ProjectTrialsResponse
     ProjectYearModel:
       properties:
         fiscal_year:
