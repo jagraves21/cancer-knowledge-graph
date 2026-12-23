@@ -19,22 +19,19 @@
 			<p class="site-name"><a href="./" title="Home"><img src="icons/favicon.svg" alt=""> Cancer Knowledge Graph</a></p>
 			<nav id="site-nav" class="site-nav" aria-label="Pages"></nav>
 		</div>
+		<div class="search">
+			<label for="term-search">Find a Cancer Term</label>
+			<input id="term-search" type="search" autocomplete="off"
+				placeholder="e.g. lung, breast, leukemia" aria-controls="search-results">
+			<ul id="search-results" class="search-results" hidden></ul>
+		</div>
+		<ul id="selected-terms" class="selected-terms" aria-label="Chosen term"></ul>
+		<p class="page-name">Tree</p>
 		<h1>Where Terms Sit in the MeSH Tree</h1>
 		<p class="lead">Browse every cancer term, or find one to see each place it sits.</p>
 	</header>
 
 	<main>
-		<section class="controls" aria-label="Find a term">
-			<div class="search">
-				<label for="term-search">Find a Cancer Term</label>
-				<input id="term-search" type="search" autocomplete="off"
-					placeholder="e.g. lung, breast, leukemia" aria-controls="search-results">
-				<ul id="search-results" class="search-results" hidden></ul>
-			</div>
-
-			<ul id="selected-terms" class="selected-terms" aria-label="Chosen term"></ul>
-		</section>
-
 		<div id="message" class="page-message" aria-live="polite"></div>
 
 		<div class="tabs scroll-x" role="tablist" aria-label="Views of the tree">
