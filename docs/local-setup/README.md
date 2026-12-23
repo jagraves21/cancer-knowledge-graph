@@ -68,7 +68,8 @@ Do them in this order:
 | 1 | [Setting Up MeSH](mesh.md) | Downloads the 2026 MeSH descriptors, and builds the MeSH database and the cancer filter file. Takes a minute or two. | `data/mesh/build2026/`, with `mesh.duckdb` and `neoplasms.txt` |
 | 2 | [Setting Up PubMed](pubmed.md) | Builds the PubMed database, and the cancer papers as a graph in Jena and Fuseki. Has a quick build of a few minutes and a 10% sample that takes hours. | `data/pubmed/build2026-quick/` or `data/pubmed/build2026-10/`, each with `pubmed.duckdb` and a Jena database |
 | 3 | [Setting Up RePORTER](reporter.md) | Builds the database of NIH's funded projects, and the papers, clinical studies, and patents that go with them. Has a quick build of under a minute and a full build of about 10 minutes. | `data/reporter/build-quick/` or `data/reporter/build/`, each with `reporter.duckdb` |
-| 4 | [Running the Website](website.md) | Starts the API and the website, on one server or two. | Nothing; it reads the three DuckDB files |
+| 4 | [Setting Up ClinicalTrials.gov](clinicaltrials.md) | Builds the database of clinical trials, and the MeSH terms, treatments, papers, and grants that go with them. Optional: the website does not use it yet. Has a quick build and a full build, each of a few minutes plus the download. | `data/clinicaltrials/build-quick/` or `data/clinicaltrials/build/`, each with `clinicaltrials.duckdb` |
+| 5 | [Running the Website](website.md) | Starts the API and the website, on one server or two. | Nothing; it reads the three DuckDB files |
 
 The guides share one layout: what you need first, the choices, what you end up with, the steps with a check and a summary of the commands, other options, Windows, and troubleshooting. If you only want the commands, go to the `Summary` at the end of each build.
 
@@ -77,14 +78,16 @@ The guides share one layout: what you need first, the choices, what you end up w
 ```mermaid
 flowchart LR
     A["1. MeSH"] -->|neoplasms.txt| B["2. PubMed"]
-    A -->|mesh.duckdb| D["4. Website"]
+    A -->|mesh.duckdb| D["5. Website"]
     B -->|pubmed.duckdb| D
     C["3. RePORTER"] -->|reporter.duckdb| D
+    E["4. ClinicalTrials.gov"]
 ```
 
 - **PubMed needs MeSH.** The PubMed build reads `neoplasms.txt` to decide which papers go into the graph.
 - **RePORTER needs nothing.** You can do it at any point before the website.
-- **The website needs all three databases.** [`website/README.md`](../../website/README.md#files-the-website-uses) says which files it uses, which it ignores, and what happens when a database is missing.
+- **ClinicalTrials.gov needs nothing**, and nothing needs it yet. You can do it at any point, or skip it.
+- **The website needs the other three databases.** [`website/README.md`](../../website/README.md#files-the-website-uses) says which files it uses, which it ignores, and what happens when a database is missing.
 
 ## Which Builds Go Together
 

@@ -66,7 +66,8 @@ These files are built too, but no page or API route in the current version reads
 | `latest` in `pubmed.duckdb` | [Setting Up PubMed](../docs/local-setup/pubmed.md) | Which input file each paper's newest record came from. |
 | `clinical_studies` in `reporter.duckdb` | [Setting Up RePORTER](../docs/local-setup/reporter.md) | The clinical studies NIH ties to each project. |
 | `patents` in `reporter.duckdb` | [Setting Up RePORTER](../docs/local-setup/reporter.md) | The patents NIH ties to each project. |
-| `database_info` in all three databases | Every Guide | What each database was built from, for people to check. |
+| `clinicaltrials.duckdb` | [Setting Up ClinicalTrials.gov](../docs/local-setup/clinicaltrials.md) | Clinical trials, and their MeSH terms, treatments, papers, and grants. |
+| `database_info` in every database | Every Guide | What each database was built from, for people to check. |
 | The Parquet files and `build.json` | Every Guide | Making the DuckDB files. The website does not open them itself. |
 | `neoplasms.txt` | [Setting Up MeSH](../docs/local-setup/mesh.md) | Choosing which papers go into the RDF when PubMed is built. |
 

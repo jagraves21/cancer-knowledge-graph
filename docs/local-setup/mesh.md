@@ -162,6 +162,6 @@ In PowerShell, put each `uv run` command on one line: where a line ends with `\`
 | `fetch.py` downloads about 315 MB. | NLM lists next year's `.gz` before serving it, so `fetch.py` downloads the plain `.xml` and gzips it. The local file is the same. If you did not want next year's file, add `--year 2026`. |
 | `expand.py` says a root is not in the file. | Check the tree number or UI for a typo. Tree numbers change between MeSH years, so a deep one may not exist in the year you downloaded. |
 | `load.py` says the output exists. | Add `--overwrite` to replace it. |
-| `serve.py` says the address is in use. | Another program has port 8001. Stop it, or add `--port 8004`. |
+| `serve.py` says the address is in use. | Another program has port 8001. Stop it, or add `--port 8005`. |
 
 See [Troubleshooting](../../sources/mesh/README.md#troubleshooting) in the source's README for the rest.
