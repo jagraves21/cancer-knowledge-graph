@@ -341,6 +341,16 @@ var api = (function () {
 		return get("/reporter/projects/" + encodeURIComponent(number), params);
 	}
 
+	// GET /api/v1/reporter/projects/{core_project_num}/trials: a page of one NIH project's clinical trials.
+	function projectTrials(number, options) {
+		var params = new URLSearchParams();
+		options = options || {};
+		params.set("limit", String(options.limit || 25));
+		params.set("offset", String(options.offset || 0));
+
+		return get("/reporter/projects/" + encodeURIComponent(number) + "/trials", params);
+	}
+
 	// GET /api/v1/clinicaltrials/trials-per-year: trials started per year, one series per
 	// term UI, and all cancer trials over the same years.
 	function trialsPerYear(uis, options) {
@@ -482,6 +492,7 @@ var api = (function () {
 		termRecipients: termRecipients,
 		termInvestigators: termInvestigators,
 		project: project,
+		projectTrials: projectTrials,
 		termTrialsBy: termTrialsBy,
 		termTreatments: termTreatments,
 		termTrials: termTrials,

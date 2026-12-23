@@ -61,6 +61,49 @@ class TermTrialsListResponse(BaseModel):
 	trials: list[TrialSummaryModel] = Field(description="Trials, latest start first, up to limit.")
 
 
+class ProjectTrialModel(BaseModel):
+	nct_id: str = Field(description="ClinicalTrials.gov's ID.", examples=["NCT02220894"])
+
+	title: str | None = Field(description="The trial's brief title.", examples=["Immunotherapy Before Surgery in Lung Cancer"])
+
+	phase: str | None = Field(
+		description="Phase, or No Phase; null when the ClinicalTrials.gov store does not have the trial.",
+		examples=["Phase 2"],
+	)
+
+	status: str | None = Field(description="Status on the day of the data.", examples=["Completed"])
+
+	start: TrialDateModel | None = Field(description="When the trial started, or is due to.")
+
+	in_clinicaltrials: bool = Field(
+		description="Whether the ClinicalTrials.gov store has the trial, for a link to its record.",
+		examples=[True],
+	)
+
+	listed_by_sponsor: bool = Field(
+		description="Whether the trial's sponsor lists the project's number on ClinicalTrials.gov.",
+		examples=[True],
+	)
+
+	listed_by_reporter: bool = Field(description="Whether RePORTER ties the trial to the project.", examples=[True])
+
+
+class ProjectTrialsResponse(BaseModel):
+	core_project_num: str = Field(description="The project's core number.", examples=["R01CA288849"])
+
+	total: int = Field(ge=0, description="The project's trials.", examples=[3])
+
+	other_studies: int = Field(
+		ge=0,
+		description="Observational studies and expanded access programs tied to the project, which are not in the list.",
+		examples=[1],
+	)
+
+	offset: int = Field(ge=0, description="Trials skipped before these.", examples=[0])
+
+	trials: list[ProjectTrialModel] = Field(description="Trials, latest start first, those with no known start last, up to limit.")
+
+
 class TrialTreatmentModel(BaseModel):
 	type: str | None = Field(description="Kind of treatment.", examples=["Drug"])
 

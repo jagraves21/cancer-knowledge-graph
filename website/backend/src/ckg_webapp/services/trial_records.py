@@ -7,6 +7,10 @@ since they are not about the trial.
 
 Papers get their year and journal from the PubMed store, and grants their
 title from the RePORTER store, when those are open.
+
+An NIH project's trials are those whose sponsor lists the project's number
+(``clinicaltrials.trial_grants``) and those RePORTER ties to it
+(``reporter.clinical_studies``). Each source has links the other lacks.
 """
 
 from dataclasses import dataclass
@@ -22,6 +26,9 @@ MAX_TRIALS = 100
 
 DEFAULT_TRIAL_PAPERS = 25
 MAX_TRIAL_PAPERS = 100
+
+DEFAULT_PROJECT_TRIALS = 25
+MAX_PROJECT_TRIALS = 100
 
 # The site's codes whose names are not just the code in title case.
 CODE_NAMES = {
@@ -119,6 +126,27 @@ class Trial:
 	papers_total: int
 	offset: int
 	papers: list[TrialPaper]  # newest first
+
+
+@dataclass(frozen=True)
+class ProjectTrial:
+	nct_id: str
+	title: str | None
+	phase: str | None  # None when the ClinicalTrials.gov store does not have the trial
+	status: str | None
+	start: TrialDate | None
+	in_clinicaltrials: bool
+	listed_by_sponsor: bool  # ClinicalTrials.gov has the project's number on the trial
+	listed_by_reporter: bool
+
+
+@dataclass(frozen=True)
+class ProjectTrials:
+	core_project_num: str
+	total: int
+	other_studies: int  # observational studies and expanded access programs, not in the total
+	offset: int
+	trials: list[ProjectTrial]  # latest start first, trials with no known start last
 
 
 def term_trials(
@@ -286,6 +314,94 @@ def trial(cursor, nct_id, *, pubmed=True, reporter=True, limit=DEFAULT_TRIAL_PAP
 		papers_total=papers_total,
 		offset=offset,
 		papers=_papers(cursor, found, pubmed, limit, offset),
+	)
+
+
+def project_trials(cursor, core_project_num, *, clinicaltrials=True, limit=DEFAULT_PROJECT_TRIALS, offset=0):
+	"""The trials tied to the NIH project ``core_project_num``, ``limit`` from ``offset``.
+
+	Without the ClinicalTrials.gov store (``clinicaltrials`` false), the
+	trials are only RePORTER's, with the title and status it gives them, and
+	studies of other types cannot be told apart. A project with no trials,
+	or that does not exist, has an empty list.
+	"""
+	listed = """
+		SELECT nct_id, study_title, study_status, false AS by_sponsor, true AS by_reporter
+		FROM reporter.clinical_studies
+		WHERE core_project_num = $number
+	"""
+
+	if clinicaltrials:
+		listed += """
+			UNION ALL
+			SELECT nct_id, NULL, NULL, true, false
+			FROM clinicaltrials.trial_grants
+			WHERE core_project_num = $number
+		"""
+		# RePORTER can still have a trial under an older ID.
+		found = f"""
+			SELECT nct_id AS listed_id, nct_id, study_type, brief_title, {_PHASE_SQL} AS phase, status,
+				start_date, start_date_month_only, start_date_type
+			FROM clinicaltrials.trials
+			WHERE nct_id IN (SELECT nct_id FROM listed)
+			UNION ALL
+			SELECT unnest(nct_id_aliases), nct_id, study_type, brief_title, {_PHASE_SQL}, status,
+				start_date, start_date_month_only, start_date_type
+			FROM clinicaltrials.trials
+			WHERE list_has_any(nct_id_aliases, (SELECT list(nct_id) FROM listed))
+		"""
+	else:
+		found = """
+			SELECT NULL::VARCHAR AS listed_id, NULL::VARCHAR AS nct_id, NULL AS study_type, NULL AS brief_title, NULL AS phase, NULL AS status,
+				NULL::DATE AS start_date, NULL AS start_date_month_only, NULL AS start_date_type
+			WHERE false
+		"""
+
+	rows = cursor.execute(
+		f"""
+		WITH listed AS MATERIALIZED ({listed}),
+		found AS ({found})
+		SELECT
+			coalesce(f.nct_id, l.nct_id) AS id,
+			coalesce(any_value(f.brief_title), any_value(l.study_title)),
+			any_value(f.phase),
+			coalesce(any_value(f.status), replace(replace(any_value(l.study_status), ',', ''), ' ', '_')),
+			any_value(f.start_date) AS start_date,
+			any_value(f.start_date_month_only),
+			any_value(f.start_date_type),
+			any_value(f.study_type),
+			count(f.nct_id) > 0,
+			bool_or(l.by_sponsor),
+			bool_or(l.by_reporter)
+		FROM listed AS l
+		LEFT JOIN found AS f ON f.listed_id = l.nct_id
+		GROUP BY id
+		ORDER BY start_date DESC NULLS LAST, id DESC
+		""",
+		{"number": core_project_num},
+	).fetchall()
+
+	trials = [
+		ProjectTrial(
+			nct_id=nct_id,
+			title=title,
+			phase=_PHASE_NAMES.get(phase),
+			status=_code_name(status),
+			start=_trial_date(day, month_only, kind),
+			in_clinicaltrials=in_store,
+			listed_by_sponsor=by_sponsor,
+			listed_by_reporter=by_reporter,
+		)
+		for nct_id, title, phase, status, day, month_only, kind, study_type, in_store, by_sponsor, by_reporter in rows
+		if study_type is None or study_type == "INTERVENTIONAL"
+	]
+
+	return ProjectTrials(
+		core_project_num=core_project_num,
+		total=len(trials),
+		other_studies=len(rows) - len(trials),
+		offset=offset,
+		trials=trials[offset : offset + limit],
 	)
 
 

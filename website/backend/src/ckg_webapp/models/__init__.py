@@ -74,6 +74,8 @@ from .tree import (
 	TreeNodeModel,
 )
 from .trial_records import (
+	ProjectTrialModel,
+	ProjectTrialsResponse,
 	TermTrialsListResponse,
 	TrialDateModel,
 	TrialGrantModel,
@@ -100,6 +102,8 @@ from .status import (
 __all__ = [
 	"ProjectPaperModel",
 	"ProjectResponse",
+	"ProjectTrialModel",
+	"ProjectTrialsResponse",
 	"ProjectYearModel",
 	"PaperGrantModel",
 	"RecipientModel",
