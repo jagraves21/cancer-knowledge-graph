@@ -46,6 +46,8 @@ info:
     term's trials by phase, status, or sponsor. `term-treatments` lists the
     drugs or techniques its trials test most, `term-trials` the trials
     themselves, and `trials/{nct_id}` everything about one of them.
+    `cancer-term-trials` counts the trials and papers of every cancer term
+    at once.
   version: 0.1.0
 paths:
   /api/v1/status:
@@ -2241,6 +2243,72 @@ paths:
             application/json:
               example:
                 detail: 'Store ''clinicaltrials'' is unavailable: No file at data/clinicaltrials/build/clinicaltrials.duckdb'
+  /api/v1/clinicaltrials/cancer-term-trials:
+    get:
+      tags:
+      - ClinicalTrials.gov
+      summary: Count every cancer term's papers and trials over a span of years
+      description: Returns every cancer term under C04 with its papers and the interventional trials started
+        on it over the years, narrower terms included, with all cancer papers and trials to compare with.
+        Papers count as in term-growth, and trials as in trials-per-year. Terms with enough papers are
+        listed even when they have no trials. Without start_year and end_year, the years are term-growth's
+        default recent period.
+      operationId: get_clinicaltrials_cancer_term_trials
+      parameters:
+      - name: start_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: First year of papers and of trial starts.
+          title: Start Year
+        description: First year of papers and of trial starts.
+      - name: end_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: Last year of papers and of trial starts.
+          title: End Year
+        description: Last year of papers and of trial starts.
+      - name: min_papers
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 1000000
+          minimum: 1
+          description: The fewest papers a term needs to be listed.
+          default: 100
+          title: Min Papers
+        description: The fewest papers a term needs to be listed.
+      responses:
+        '200':
+          description: Every cancer term's papers and trials.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CancerTermTrialsResponse'
+        '422':
+          description: start_year after end_year, only one of them, or min_papers out of range.
+          content:
+            application/json:
+              example:
+                detail: start_year (2020) is after end_year (2010)
+        '503':
+          description: The pubmed, mesh, or clinicaltrials store is not configured or could not be opened.
+          content:
+            application/json:
+              example:
+                detail: 'Store ''clinicaltrials'' is unavailable: No file at data/clinicaltrials/build/clinicaltrials.duckdb'
 components:
   schemas:
     BreakdownYearModel:
@@ -2418,6 +2486,119 @@ components:
       - terms
       - excluded
       title: CancerTermDollarsResponse
+    CancerTermTrialsModel:
+      properties:
+        ui:
+          type: string
+          title: Ui
+          description: MeSH descriptor UI of the term.
+          examples:
+          - D008175
+        name:
+          type: string
+          title: Name
+          description: The term's name.
+          examples:
+          - Lung Neoplasms
+        tree_numbers:
+          items:
+            type: string
+          type: array
+          title: Tree Numbers
+          description: The term's places in the cancer tree.
+          examples:
+          - - C04.588.894.797.520
+        papers:
+          type: integer
+          minimum: 0.0
+          title: Papers
+          description: The term's papers over the years, narrower terms included.
+          examples:
+          - 98000
+        trials:
+          type: integer
+          minimum: 0.0
+          title: Trials
+          description: The term's trials started in them, narrower terms included.
+          examples:
+          - 2900
+      type: object
+      required:
+      - ui
+      - name
+      - tree_numbers
+      - papers
+      - trials
+      title: CancerTermTrialsModel
+    CancerTermTrialsResponse:
+      properties:
+        start_year:
+          type: integer
+          title: Start Year
+          description: First year of papers and of trial starts.
+          examples:
+          - 2020
+        end_year:
+          type: integer
+          title: End Year
+          description: Last year of papers and of trial starts.
+          examples:
+          - 2024
+        min_papers:
+          type: integer
+          minimum: 1.0
+          title: Min Papers
+          description: The fewest papers a listed term has.
+          examples:
+          - 100
+        provisional_from:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Provisional From
+          description: First of the newest years in the trials data. Many trials are registered after
+            they start, so these years' counts will still rise. Null when the store has no trials.
+          examples:
+          - 2025
+        papers:
+          type: integer
+          minimum: 0.0
+          title: Papers
+          description: All cancer papers over the years.
+          examples:
+          - 820000
+        trials:
+          type: integer
+          minimum: 0.0
+          title: Trials
+          description: All cancer trials started in them.
+          examples:
+          - 22373
+        terms:
+          items:
+            $ref: '#/components/schemas/CancerTermTrialsModel'
+          type: array
+          title: Terms
+          description: Every cancer term under C04 with at least min_papers papers, most papers first,
+            even with no trials.
+        excluded:
+          type: integer
+          minimum: 0.0
+          title: Excluded
+          description: Terms with papers or trials, but fewer than min_papers papers.
+          examples:
+          - 210
+      type: object
+      required:
+      - start_year
+      - end_year
+      - min_papers
+      - provisional_from
+      - papers
+      - trials
+      - terms
+      - excluded
+      title: CancerTermTrialsResponse
     CoTopicsResponse:
       properties:
         term:

@@ -12,6 +12,8 @@ from fastapi import (
 
 from ..exceptions import InvalidRequestError, NotFoundError
 from ..models import (
+	CancerTermTrialsModel,
+	CancerTermTrialsResponse,
 	NamedTermModel,
 	TermTreatmentsResponse,
 	TermTrialsByResponse,
@@ -28,11 +30,23 @@ from ..models import (
 	TrialTreatmentModel,
 	YearTrialsModel,
 )
-from ..services import term_treatments, term_trials, term_trials_by, trial, trial_totals, trials_per_year
+from ..services import (
+	cancer_term_trials,
+	term_treatments,
+	term_trial_years,
+	term_trials,
+	term_trials_by,
+	term_year_counts,
+	trial,
+	trial_totals,
+	trials_per_year,
+	yearly_totals,
+)
+from ..services.landscape import default_periods
 from ..services.pubmed import MAX_TERMS
 from ..services.reporter import cancer_descriptors
 from ..services.trial_records import DEFAULT_TRIAL_PAPERS, DEFAULT_TRIALS, MAX_TRIAL_PAPERS, MAX_TRIALS
-from ..services.trials import DEFAULT_TREATMENTS, MAX_TREATMENTS, SPLITS, STORES, TREATMENT_BRANCHES
+from ..services.trials import DEFAULT_MIN_PAPERS, DEFAULT_TREATMENTS, MAX_TREATMENTS, SPLITS, STORES, TREATMENT_BRANCHES
 from ..stores import Database
 from .dependencies import get_database
 
@@ -587,6 +601,92 @@ def trial_endpoint(
 			TrialPaperModel(pmid=item.pmid, reports_results=item.reports_results, year=item.year, journal=item.journal)
 			for item in result.papers
 		],
+	)
+
+
+@router.get(
+	"/cancer-term-trials",
+	response_model=CancerTermTrialsResponse,
+	summary="Count every cancer term's papers and trials over a span of years",
+	description=(
+		"Returns every cancer term under C04 with its papers and the interventional trials started on it "
+		"over the years, narrower terms included, with all cancer papers and trials to compare with. "
+		"Papers count as in term-growth, and trials as in trials-per-year. Terms with enough papers are "
+		"listed even when they have no trials. Without start_year and end_year, the years are "
+		"term-growth's default recent period."
+	),
+	operation_id="get_clinicaltrials_cancer_term_trials",
+	response_description="Every cancer term's papers and trials.",
+	responses={
+		422: {
+			"description": "start_year after end_year, only one of them, or min_papers out of range.",
+			"content": {"application/json": {"example": {"detail": "start_year (2020) is after end_year (2010)"}}},
+		},
+		503: {
+			"description": "The pubmed, mesh, or clinicaltrials store is not configured or could not be opened.",
+			"content": {
+				"application/json": {
+					"example": {
+						"detail": "Store 'clinicaltrials' is unavailable: No file at data/clinicaltrials/build/clinicaltrials.duckdb"
+					},
+				},
+			},
+		},
+	},
+)
+def cancer_term_trials_endpoint(
+	database: Annotated[Database, Depends(get_database)],
+	start_year: Annotated[
+		int | None,
+		Query(ge=1000, le=9999, description="First year of papers and of trial starts."),
+	] = None,
+	end_year: Annotated[
+		int | None,
+		Query(ge=1000, le=9999, description="Last year of papers and of trial starts."),
+	] = None,
+	min_papers: Annotated[
+		int,
+		Query(ge=1, le=1_000_000, description="The fewest papers a term needs to be listed."),
+	] = DEFAULT_MIN_PAPERS,
+) -> CancerTermTrialsResponse:
+	if (start_year is None) != (end_year is None):
+		raise HTTPException(status_code=422, detail="Give both start_year and end_year, or neither")
+
+	database.require("pubmed", *STORES)
+	paper_totals = database.memo(("pubmed.yearly_totals", False), lambda: yearly_totals(database.cursor(), major_only=False))
+
+	if start_year is None:
+		if not paper_totals:
+			raise HTTPException(status_code=422, detail="There are no papers to take the default years from")
+
+		start_year, end_year = default_periods(paper_totals[-1].year)[1]
+
+	try:
+		result = cancer_term_trials(
+			database.memo(("landscape.term_year_counts", False), lambda: term_year_counts(database.cursor(), major_only=False)),
+			database.memo(("term_trial_years",), lambda: term_trial_years(database.cursor())),
+			paper_totals,
+			_totals(database),
+			start_year=start_year,
+			end_year=end_year,
+			min_papers=min_papers,
+		)
+	except InvalidRequestError as exc:
+		logger.warning("Invalid request: start_year=%s, end_year=%s, error=%s", start_year, end_year, exc)
+		raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+	return CancerTermTrialsResponse(
+		start_year=result.start_year,
+		end_year=result.end_year,
+		min_papers=result.min_papers,
+		provisional_from=result.provisional_from,
+		papers=result.papers,
+		trials=result.trials,
+		terms=[
+			CancerTermTrialsModel(ui=term.ui, name=term.name, tree_numbers=term.tree_numbers, papers=term.papers, trials=term.trials)
+			for term in result.terms
+		],
+		excluded=result.excluded,
 	)
 
 

@@ -42,6 +42,8 @@ trials of any cancer term beside them, and `term-trials-by` to split a
 term's trials by phase, status, or sponsor. `term-treatments` lists the
 drugs or techniques its trials test most, `term-trials` the trials
 themselves, and `trials/{nct_id}` everything about one of them.
+`cancer-term-trials` counts the trials and papers of every cancer term
+at once.
 """
 
 OPENAPI_TAGS = [

@@ -29,6 +29,7 @@
 		<div class="tabs scroll-x" role="tablist" aria-label="Views of cancer research">
 			<button type="button" role="tab" id="growth-tab" data-tab="growth" aria-controls="growth-tab-panel">Rising and Falling</button>
 			<button type="button" role="tab" id="dollars-tab" data-tab="dollars" aria-controls="dollars-tab-panel">Dollars and Papers</button>
+			<button type="button" role="tab" id="trials-tab" data-tab="trials" aria-controls="trials-tab-panel">Trials and Papers</button>
 			<button type="button" role="tab" id="map-tab" data-tab="map" aria-controls="map-tab-panel">Cancer Map</button>
 			<button type="button" role="tab" id="ranks-tab" data-tab="ranks" aria-controls="ranks-tab-panel">Ranks</button>
 			<button type="button" role="tab" id="categories-tab" data-tab="categories" aria-controls="categories-tab-panel">NIH Categories</button>
@@ -141,6 +142,42 @@
 			</section>
 		</div>
 
+		<div id="trials-tab-panel" class="tab-panel" role="tabpanel" aria-labelledby="trials-tab" hidden>
+			<section id="trials-panel" class="panel" aria-labelledby="trials-title">
+				<div class="panel-head">
+					<h2 id="trials-title">Trials and Papers</h2>
+				</div>
+				<div class="options">
+					<div class="filters">
+						<div class="field" role="group" aria-label="Years">
+							<span>Years</span>
+							<input id="trials-start" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Auto" aria-label="First year of papers and trial starts">
+							<span>to</span>
+							<input id="trials-end" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Auto" aria-label="Last year of papers and trial starts">
+						</div>
+						<label class="field" title="Terms with fewer papers are left out: one trial would swing their rate.">
+							<span>At Least</span>
+							<input id="trials-min-papers" type="number" inputmode="numeric" min="1" step="1" placeholder="100" aria-label="Fewest papers for a term to be shown">
+							<span>Papers</span>
+						</label>
+					</div>
+				</div>
+				<p id="trials-year-error" class="field-error" role="alert"></p>
+				<div class="panel-body">
+					<p id="trials-summary" class="summary"></p>
+					<div class="view-chart">
+						<div id="trials-chart" class="chart scatter"></div>
+						<p id="trials-picked" class="picked" hidden></p>
+					</div>
+					<div class="view-table">
+						<h3 id="trials-table-title">Cancer Terms by Trials per 100 Papers</h3>
+						<div id="trials-table" class="table-wrap"></div>
+					</div>
+					<div id="trials-notes" class="notes"></div>
+				</div>
+			</section>
+		</div>
+
 		<div id="map-tab-panel" class="tab-panel" role="tabpanel" aria-labelledby="map-tab" hidden>
 			<section id="map-panel" class="panel" aria-labelledby="map-title">
 				<div class="panel-head">
@@ -205,7 +242,7 @@
 	</main>
 
 	<footer class="page-footer">
-		Counts are papers indexed in PubMed with each MeSH term, narrower terms included.
+		Counts are papers indexed in PubMed with each MeSH term, narrower terms included. Trials are from ClinicalTrials.gov.
 		<a id="api-docs" href="/docs">API Documentation</a>
 	</footer>
 

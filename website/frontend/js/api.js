@@ -166,6 +166,22 @@ var api = (function () {
 		return get("/reporter/cancer-term-dollars", params);
 	}
 
+	// GET /api/v1/clinicaltrials/cancer-term-trials: every cancer term's papers and trials over a span of years.
+	function cancerTermTrials(options) {
+		var params = new URLSearchParams();
+
+		if (options.years) {
+			params.set("start_year", String(options.years[0]));
+			params.set("end_year", String(options.years[1]));
+		}
+
+		if (options.minPapers) {
+			params.set("min_papers", String(options.minPapers));
+		}
+
+		return get("/clinicaltrials/cancer-term-trials", params);
+	}
+
 	// GET /api/v1/pubmed/co-topics: the drugs (branch D) or techniques (E) studied with a term.
 	function coTopics(ui, options) {
 		var params = new URLSearchParams();
@@ -501,6 +517,7 @@ var api = (function () {
 		coTopics: coTopics,
 		termGrowth: termGrowth,
 		cancerTermDollars: cancerTermDollars,
+		cancerTermTrials: cancerTermTrials,
 		publicationTypesPerYear: publicationTypesPerYear,
 		subtermCounts: subtermCounts,
 		papersPerYear: papersPerYear,
