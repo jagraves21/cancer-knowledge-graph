@@ -16,7 +16,8 @@
  *   nav.treeLink(where, text)            a "View in Tree" link to treeHref
  *   nav.termLinks(term, {at, pages})     links to a term on Trends, Breakdown,
  *                                        Profile, and Tree, or only the page
- *                                        ids listed in pages
+ *                                        ids listed in pages, which can also be
+ *                                        "map" and "ranks", two tabs of Landscape
  *   nav.termMenu(term, {at, pages, text})  the same links in a menu, for a row of a table
  *                                        or a chosen term; its button reads text, or "Open In"
  */
@@ -28,6 +29,12 @@ var nav = (function () {
 		{id: "profile", title: "Profile", href: "profile.html", description: "What Kind of Research a Term Has"},
 		{id: "landscape", title: "Landscape", href: "landscape.html", description: "Where Cancer Research Is Moving"},
 		{id: "tree", title: "Tree", href: "tree.html", description: "Where Terms Sit in the MeSH Tree"},
+	];
+
+	// Tabs of Landscape that show the place of one term, for the links beside a term.
+	var VIEWS = [
+		{id: "map", title: "Cancer Map", tab: "map", description: "Where a Term Sits on the Cancer Map"},
+		{id: "ranks", title: "Ranks", tab: "ranks", description: "How a Term's Subterms Rank by Decade"},
 	];
 
 	function render(container, currentId) {
@@ -90,19 +97,35 @@ var nav = (function () {
 		return link;
 	}
 
+	// A tab of Landscape with a term chosen, and on the map one of its places (at).
+	function viewHref(view, ui, at) {
+		var params = new URLSearchParams();
+		params.set("tab", view.tab);
+		params.set("term", ui);
+
+		if (at && view.id === "map") {
+			params.set("map", at);
+		}
+
+		return "landscape.html?" + params.toString();
+	}
+
 	// Links to a term on the pages that show one term. The Tree link opens
-	// at options.at when given, else at every place the term sits.
+	// at options.at when given, else at every place the term sits, and the
+	// Cancer Map link at options.at or the term's first place.
 	function termLinks(term, options) {
 		options = options || {};
 		var ids = options.pages || ["trends", "breakdown", "profile", "tree"];
 
-		return PAGES
+		return PAGES.slice(0, -1).concat(VIEWS, PAGES.slice(-1))
 			.filter(function (page) { return ids.indexOf(page.id) !== -1; })
 			.map(function (page) {
 				var link = document.createElement("a");
 
 				if (page.id === "tree") {
 					link.href = treeHref({ui: term.ui, at: options.at});
+				} else if (page.tab) {
+					link.href = viewHref(page, term.ui, options.at);
 				} else {
 					link.href = page.href + "?term=" + encodeURIComponent(term.ui);
 				}

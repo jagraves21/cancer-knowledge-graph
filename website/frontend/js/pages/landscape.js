@@ -35,15 +35,23 @@
  * table, with links to the MeSH term each matches. Without typed years
  * the span is the recent period of Rising and Falling.
  *
+ * The map and the ranks share one chosen term: zooming into a term on the
+ * map ranks its subterms, and ranking a term zooms the map to it. A term
+ * with no subterms is marked among those of the term above it. The term is
+ * also carried to and from the other pages.
+ *
  * Each is a tab, loaded when it is first opened, and again only after an
  * option it depends on changes. Rising and falling and the map share one
  * request, and the categories use its recent period.
  *
  * The view is kept in the address bar
- * (landscape.html?tab=growth&earlier=2010-2014&recent=2018-2022&measure=papers&min=50&major=1&dyears=2015-2019&centers=1&tyears=2015-2019&tmin=50&map=C04.588&shape=boxes&ranks=D009371&cyears=2015-2019).
+ * (landscape.html?tab=growth&earlier=2010-2014&recent=2018-2022&measure=papers&min=50&major=1&dyears=2015-2019&centers=1&tyears=2015-2019&tmin=50&term=D009371&map=C04.588&shape=boxes&cyears=2015-2019).
+ * map is the one place of the term that the map shows, when it was chosen there.
+ * An older link can have ranks in place of term.
  */
 
 (function () {
+	// What Ranks shows until a term is chosen.
 	var RANKS_TERM = {ui: "D009371", name: "Neoplasms by Site"};
 
 	// The most subterms subterm-counts lists one by one.
@@ -61,6 +69,7 @@
 
 	// The top of the cancer tree, where the map starts.
 	var MAP_ROOT = "C04";
+	var ROOT_TERM = {ui: "D009369", name: "Neoplasms"};
 
 	var MEASURES = {
 		share: {
@@ -163,10 +172,14 @@
 		fundingPicked: null, // ui of the dollars dot clicked
 		trials: null, // the last cancer-term-trials response
 		trialsPicked: null, // ui of the trials dot clicked
+		term: null, // the term chosen on the map or in the ranks, {ui, name}
+		mapPlace: null, // the tree number chosen on the map, or null to use the term's first
+		mapNumbers: [], // the tree numbers of a chosen term that is not on the map
 		mapPath: MAP_ROOT, // the tree number the map shows the children of
-		mapPicked: null, // the tree number of the term clicked that has no subterms
-		ranksTerm: RANKS_TERM, // {ui, name}
+		mapPicked: null, // the tree number of the chosen term, when it has no subterms on the map
+		mapMissing: false, // whether the chosen term is not on the map
 		ranks: null, // the last subterm-counts response
+		ranksMarked: null, // the chosen term, when it has no subterms and is marked among others
 		provisionalFrom: null,
 		categories: null, // the last cancer-categories response
 	};
@@ -476,8 +489,7 @@
 		rank.className = "link";
 		rank.textContent = "Rank Its Subterms";
 		rank.addEventListener("click", function () {
-			state.ranksTerm = {ui: term.ui, name: term.name};
-			stale.add("ranks");
+			chooseTerm(term);
 			tabs.show("ranks");
 		});
 		elements.picked.appendChild(rank);
@@ -910,6 +922,18 @@
 		elements.trialsTable.appendChild(table);
 	}
 
+	// ---- The term the map and the ranks share ----
+
+	// Chooses a term, at one of its places when it was chosen on the map. Both tabs
+	// load again when next opened; the caller updates the open one.
+	function chooseTerm(term, place) {
+		state.term = {ui: term.ui, name: term.name};
+		state.mapPlace = place || null;
+		stale.add("map");
+		stale.add("ranks");
+		writeAddress();
+	}
+
 	// ---- Cancer map ----
 
 	function parentOf(treeNumber) {
@@ -944,7 +968,81 @@
 	}
 
 	function refreshMap() {
-		map.load(fetchGrowth, keepGrowth);
+		map.load(async function () {
+			var body = await fetchGrowth();
+			var term = state.term;
+			var numbers = [];
+
+			// A term left out of the answer still has places, to show what is around it.
+			if (term && term.ui !== ROOT_TERM.ui && !body.terms.some(function (item) { return item.ui === term.ui; })) {
+				try {
+					var found = await api.treeLocations(term.ui);
+					term.name = found.name;
+					numbers = found.locations.map(function (location) { return location.tree_number; });
+				} catch (error) {
+					// The map can be drawn from its top without them.
+				}
+			}
+
+			return {growth: body, numbers: numbers};
+		}, function (answer) {
+			keepGrowth(answer.growth);
+			state.mapNumbers = answer.numbers;
+			placeMap(mapIndex(answer.growth));
+			writeAddress();
+		});
+	}
+
+	// Works out what the map shows from the chosen term and place: the level
+	// of a term with subterms, or the level above with the term picked.
+	function placeMap(index) {
+		// An older link has a place and no term.
+		if (!state.term && state.mapPlace) {
+			state.term = state.mapPlace === MAP_ROOT ? ROOT_TERM : index.byNumber[state.mapPlace] || null;
+			state.term = state.term && {ui: state.term.ui, name: state.term.name};
+			stale.add("ranks");
+		}
+
+		var term = state.term;
+		var number = null;
+
+		state.mapPicked = null;
+		state.mapMissing = false;
+
+		if (!term) {
+			state.mapPath = state.mapPlace ? levelAbove(index, state.mapPlace) : MAP_ROOT;
+			return;
+		}
+
+		if (term.ui === ROOT_TERM.ui) {
+			number = MAP_ROOT;
+		} else {
+			var numbers = Object.keys(index.byNumber).filter(function (item) {
+				return index.byNumber[item].ui === term.ui;
+			}).sort();
+
+			number = numbers.indexOf(state.mapPlace) !== -1 ? state.mapPlace : numbers[0] || null;
+		}
+
+		if (!number) {
+			var places = state.mapNumbers.filter(function (item) { return item.indexOf(MAP_ROOT + ".") === 0; }).sort();
+			var place = places.indexOf(state.mapPlace) !== -1 ? state.mapPlace : places[0];
+
+			state.mapMissing = true;
+			state.mapPath = place ? levelAbove(index, place) : MAP_ROOT;
+			return;
+		}
+
+		if (number !== MAP_ROOT) {
+			term.name = index.byNumber[number].name;
+		}
+
+		if (number === MAP_ROOT || (index.children[number] || []).length) {
+			state.mapPath = number;
+		} else {
+			state.mapPath = levelAbove(index, number);
+			state.mapPicked = number;
+		}
 	}
 
 	function renderMap() {
@@ -959,11 +1057,6 @@
 
 		var index = mapIndex(body);
 
-		// The level shown can vanish when the options change: go up to one that is still there.
-		if (state.mapPath !== MAP_ROOT && !index.byNumber[state.mapPath]) {
-			state.mapPath = levelAbove(index, state.mapPath);
-		}
-
 		var shape = MAP_SHAPES[options().mapShape];
 		var items = mapItems(body, index, state.mapPath, shape.levels);
 
@@ -972,6 +1065,10 @@
 		renderMapLegend();
 		renderMapPicked(index);
 		renderMapNotes(body, items, shape);
+
+		if (state.mapMissing) {
+			map.warn((state.term.name || state.term.ui) + " is not on the map: it has fewer than " + util.formatNumber(body.min_papers) + " papers in the two periods, or none in one of them. Lower At Least to see more terms.");
+		}
 
 		if (!items.length) {
 			elements.mapChart.innerHTML = "";
@@ -1035,7 +1132,7 @@
 			lines: [papersAYear(period)],
 			children: items,
 		}, {
-			onSelect: chooseOnMap,
+			onSelect: function (item) { showOnMap(item.id); },
 			onUp: path === MAP_ROOT ? null : function () { showOnMap(levelAbove(index, path)); },
 			selected: state.mapPicked,
 			label: label,
@@ -1043,23 +1140,16 @@
 	}
 
 	function drawMapBoxes(items, body, index, label) {
-		treemapChart.draw(elements.mapChart, items, {onSelect: chooseOnMap, label: label});
+		treemapChart.draw(elements.mapChart, items, {onSelect: function (item) { showOnMap(item.id); }, label: label});
 	}
 
-	// A term with subterms zooms in; one without is picked, for its links.
-	function chooseOnMap(item) {
-		if (item.zoomable) {
-			showOnMap(item.id);
-		} else {
-			state.mapPicked = item.id;
-			map.redraw();
-		}
-	}
-
+	// Chooses a place on the map: a term with subterms zooms in, and one without is picked, for its links.
 	function showOnMap(number) {
-		state.mapPath = number;
-		state.mapPicked = null;
-		writeAddress();
+		var index = mapIndex(state.growth);
+
+		chooseTerm(number === MAP_ROOT ? ROOT_TERM : index.byNumber[number], number);
+		stale.delete("map"); // It has the data it needs.
+		placeMap(index);
 		map.redraw();
 	}
 
@@ -1171,7 +1261,8 @@
 	// ---- Ranks by decade ----
 
 	function setRanksTerm(term) {
-		state.ranksTerm = {ui: term.ui, name: term.name};
+		chooseTerm(term);
+		stale.delete("ranks");
 		refreshRanks();
 	}
 
@@ -1179,14 +1270,31 @@
 		writeAddress();
 		renderRanksBreadcrumb();
 
-		var ui = state.ranksTerm.ui;
+		var ui = ranksTerm().ui;
 		var majorOnly = options().majorOnly;
 
-		ranks.load(function () {
-			return api.subtermCounts(ui, {majorOnly: majorOnly, limit: MAX_SUBTERMS});
-		}, function (body) {
-			state.ranks = body;
-			state.ranksTerm = body.term;
+		ranks.load(async function () {
+			var body = await api.subtermCounts(ui, {majorOnly: majorOnly, limit: MAX_SUBTERMS});
+
+			// A term with no subterms is ranked among those of the term above it.
+			if (!body.subterm_count && body.ancestors.length) {
+				var above = body.ancestors[body.ancestors.length - 1];
+
+				return {
+					result: await api.subtermCounts(above.ui, {majorOnly: majorOnly, limit: MAX_SUBTERMS}),
+					marked: body.term,
+				};
+			}
+
+			return {result: body, marked: null};
+		}, function (answer) {
+			state.ranks = answer.result;
+			state.ranksMarked = answer.marked;
+
+			if (state.term && state.term.ui === ui) {
+				state.term.name = (answer.marked || answer.result.term).name;
+			}
+
 			renderRanksBreadcrumb();
 		});
 
@@ -1196,9 +1304,20 @@
 		}
 	}
 
+	function ranksTerm() {
+		return state.term || RANKS_TERM;
+	}
+
 	function renderRanksBreadcrumb() {
 		var list = document.createElement("ol");
-		var ancestors = state.ranks && state.ranks.term.ui === state.ranksTerm.ui ? state.ranks.ancestors : [];
+		var term = ranksTerm();
+		var ancestors = [];
+
+		if (state.ranksMarked && state.ranksMarked.ui === term.ui) {
+			ancestors = state.ranks.ancestors.concat(state.ranks.term);
+		} else if (state.ranks && state.ranks.term.ui === term.ui) {
+			ancestors = state.ranks.ancestors;
+		}
 
 		ancestors.forEach(function (term) {
 			var item = document.createElement("li");
@@ -1214,12 +1333,12 @@
 
 		var current = document.createElement("li");
 		current.setAttribute("aria-current", "page");
-		current.textContent = state.ranksTerm.name || state.ranksTerm.ui;
+		current.textContent = term.name || term.ui;
 		list.appendChild(current);
 
 		elements.ranksBreadcrumb.innerHTML = "";
 		elements.ranksBreadcrumb.appendChild(list);
-		elements.ranksBreadcrumb.appendChild(nav.treeLink({ui: state.ranksTerm.ui}));
+		elements.ranksBreadcrumb.appendChild(nav.treeLink({ui: term.ui}));
 	}
 
 	// Decades as {start, end, label}, oldest first, the newest MAX_DECADES with papers.
@@ -1300,6 +1419,7 @@
 
 		bumpChart.draw(elements.ranksChart, columns.map(function (c) { return c.label; }), series, {
 			shortColumns: columns.map(function (c) { return "’" + String(c.start).slice(2) + "s"; }),
+			selected: state.ranksMarked && state.ranksMarked.ui,
 			onSelect: function (s) { setRanksTerm(s); },
 			label: "Ranks of the subterms of " + name + " by papers in each decade",
 		});
@@ -1325,6 +1445,12 @@
 
 		if (options().majorOnly) {
 			notes.push("Major Topic Only: a paper counts only when the subterm, or a narrower one, is one of its main subjects.");
+		}
+
+		if (state.ranksMarked) {
+			var shown = series.some(function (s) { return s.ui === state.ranksMarked.ui; });
+
+			notes.unshift(state.ranksMarked.name + " has no subterms, so these are the subterms of " + name + (shown ? ", with " + state.ranksMarked.name + " in bold." : ". It has too few papers to be listed among them."));
 		}
 
 		panel.notes(elements.ranksNotes, notes);
@@ -1499,15 +1625,19 @@
 		var mapPath = params.get("map");
 
 		if (/^C04(\.\d+)*$/.test(mapPath || "")) {
-			state.mapPath = mapPath;
+			state.mapPlace = mapPath;
 		}
 
 		elements.mapShape.value = params.get("shape") === "boxes" ? "boxes" : "sunburst";
 
-		var ranksUi = params.get("ranks");
+		// An older link has a term for the ranks (ranks), and a place of its own for the map.
+		var older = params.get("tab") === "map" && state.mapPlace ? [] : params.getAll("ranks");
+		var ui = params.getAll("term").concat(older).filter(function (value) { return /^D\d+$/.test(value); })[0];
 
-		if (/^D\d+$/.test(ranksUi || "")) {
-			state.ranksTerm = {ui: ranksUi, name: null}; // The name arrives with the first answer.
+		// Breakdown and Profile show Neoplasms until a term is chosen, so from their
+		// navigation links, which have no tab, it is not a choice.
+		if (ui && (ui !== ROOT_TERM.ui || params.has("tab"))) {
+			state.term = {ui: ui, name: null}; // The name arrives with the first answer.
 		}
 
 		var cyears = /^(\d{4})-(\d{4})$/.exec(params.get("cyears") || "");
@@ -1560,16 +1690,16 @@
 			params.set("tmin", String(chosen.trialMinPapers));
 		}
 
-		if (state.mapPath !== MAP_ROOT) {
-			params.set("map", state.mapPath);
+		if (state.term) {
+			params.set("term", state.term.ui);
+		}
+
+		if (state.mapPlace && state.mapPlace !== MAP_ROOT) {
+			params.set("map", state.mapPlace);
 		}
 
 		if (chosen.mapShape !== "sunburst") {
 			params.set("shape", chosen.mapShape);
-		}
-
-		if (state.ranksTerm.ui !== RANKS_TERM.ui) {
-			params.set("ranks", state.ranksTerm.ui);
 		}
 
 		var query = params.toString();

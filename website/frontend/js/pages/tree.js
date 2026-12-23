@@ -325,7 +325,7 @@
 			row.appendChild(also);
 		}
 
-		row.appendChild(nav.termMenu(node, {pages: ["trends", "breakdown", "profile"]}));
+		row.appendChild(nav.termMenu(node, linkOptions(node)));
 		li.appendChild(row);
 
 		if (open) {
@@ -346,6 +346,16 @@
 		}
 
 		return li;
+	}
+
+	// The pages a place links to: the Cancer Map and Ranks only have terms with a place under Neoplasms.
+	function linkOptions(node) {
+		var onMap = [node.tree_number].concat(node.tree_numbers || []).filter(function (number) { return topOf(number) === ROOT; })[0];
+
+		return {
+			at: onMap,
+			pages: ["trends", "breakdown", "profile"].concat(onMap ? ["map", "ranks"] : []),
+		};
 	}
 
 	// The other places of a term, or null when it has only one.
@@ -548,7 +558,7 @@
 		elements.radialPicked.appendChild(name);
 		elements.radialPicked.appendChild(document.createTextNode(papersText(place.papers)));
 
-		nav.termLinks(place, {pages: ["trends", "breakdown", "profile"]}).forEach(function (link) {
+		nav.termLinks(place, linkOptions(place)).forEach(function (link) {
 			elements.radialPicked.appendChild(link);
 		});
 
