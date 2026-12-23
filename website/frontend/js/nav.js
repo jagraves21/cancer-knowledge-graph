@@ -19,19 +19,14 @@
  * A page is listed here only once it exists, so no link leads to an
  * empty page.
  *
- *   nav.treeHref({ui: "D008175", at})    the Tree page at every place of a term, or at
- *                                        one of them (at)
- *   nav.termLinks(term, {at, except})    links to a term on every page about one term, and
- *                                        on two tabs of Landscape, Cancer Map ("map") and
- *                                        Ranks ("ranks"), but for the ids listed in except
- *   nav.termMenu(term, {at, except})     the same links in an Open In menu, for a row of a
- *                                        table or a page's heading
+ *   nav.treeHref(ui)                     the Tree page at every place of a term
+ *   nav.termMenu(term, at)               an Open In menu for a place (at) in the tree: links to
+ *                                        the term on every page about one term, and on two
+ *                                        tabs of Landscape, Cancer Map and Ranks
  *
- * A link to a term keeps the others: it marks the term if it is a chosen
- * one, and otherwise puts it in place of the marked one.
- *
- * Every list of links has the same pages, so leave out only the page that
- * already shows the term, and those that cannot show it.
+ * A link to a term keeps the others: it adds the term, as a search does,
+ * and marks it. Only the Tree page has such links, since it lists every
+ * term. Elsewhere the navigation bar takes the marked term along.
  */
 
 var nav = (function () {
@@ -43,10 +38,10 @@ var nav = (function () {
 		{id: "tree", title: "Tree", href: "tree.html", description: "Where Terms Sit in the MeSH Tree"},
 	];
 
-	// Tabs of Landscape that show the place of one term, for the links beside a term.
+	// Tabs of Landscape that show the place of one term, for the Open In menus.
 	var VIEWS = [
-		{id: "map", title: "Cancer Map", tab: "map", description: "Where a Term Sits on the Cancer Map"},
-		{id: "ranks", title: "Ranks", tab: "ranks", description: "How a Term's Subterms Rank by Decade"},
+		{id: "map", title: "Cancer Map", href: "landscape.html", tab: "map", description: "Where a Term Sits on the Cancer Map"},
+		{id: "ranks", title: "Ranks", href: "landscape.html", tab: "ranks", description: "How a Term's Subterms Rank by Decade"},
 	];
 
 	// The top of the cancer tree, which a page starts with when no term is chosen.
@@ -83,14 +78,22 @@ var nav = (function () {
 		}
 	}
 
-	// The chosen terms for a link to one term.
-	function setTerm(params, ui) {
+	// The chosen terms with one more, for a link to it. Neoplasms on its own is only
+	// what a page starts with, so the term takes its place.
+	function addTerm(params, ui) {
 		var now = chosen();
-		var terms = now.terms.indexOf(ui) !== -1 ? now.terms : now.terms.map(function (item) {
-			return item === now.shown ? ui : item;
-		});
+		var terms = now.terms.filter(function (item) { return now.terms.length > 1 || item !== TOP_TERM.ui; });
 
-		setChosen(params, terms.length ? terms : [ui], ui);
+		if (terms.indexOf(ui) === -1) {
+			terms.push(ui);
+		}
+
+		setChosen(params, terms.slice(-MAX_TERMS), ui);
+	}
+
+	function isFull(ui) {
+		var terms = chosen().terms;
+		return terms.length === MAX_TERMS && terms.indexOf(ui) === -1;
 	}
 
 	// ---- Links ----
@@ -132,66 +135,50 @@ var nav = (function () {
 		listeners.forEach(function (fn) { fn(); });
 	}
 
-	// The Tree page, opened at every place of a term (ui), or at one of them (at).
-	function treeHref(where) {
+	function treeHref(ui) {
 		var params = new URLSearchParams();
-		setTerm(params, where.ui);
-
-		if (where.at) {
-			params.set("at", where.at);
-		}
+		addTerm(params, ui);
 
 		return "tree.html?" + params.toString();
 	}
 
-	// A tab of Landscape with a term chosen, and on the map one of its places (at).
-	// From Landscape itself, the options already set there are kept.
-	function viewHref(view, ui, at) {
-		var here = /(^|\/)landscape\.html$/.test(window.location.pathname);
-		var params = new URLSearchParams(here ? window.location.search : "");
-		params.set("tab", view.tab);
-		setTerm(params, ui);
-		params.delete("map");
+	// Links to a term on every page and view that shows one term. The Cancer Map
+	// opens at one of the term's places (at).
+	function termLinks(term, at) {
+		// Landscape has a link for each view instead, and the menu is on the Tree page.
+		return PAGES.filter(function (page) {
+			return page.id !== "landscape" && page.id !== "tree";
+		}).concat(VIEWS).map(function (page) {
+			var link = document.createElement("a");
+			var params = new URLSearchParams();
 
-		if (at && view.id === "map") {
-			params.set("map", at);
-		}
+			if (page.tab) {
+				params.set("tab", page.tab);
+			}
 
-		return "landscape.html?" + params.toString();
+			addTerm(params, term.ui);
+
+			if (page.id === "map") {
+				params.set("map", at);
+			}
+
+			link.href = page.href + "?" + params.toString();
+			link.textContent = page.title;
+			link.title = page.description + ": " + term.name;
+			return link;
+		});
 	}
 
-	// Links to a term on every page and view that shows one term. The Tree link opens
-	// at options.at when given, else at every place the term sits, and the
-	// Cancer Map link at options.at or the term's first place.
-	function termLinks(term, options) {
-		options = options || {};
-		// Landscape as a whole needs no term.
-		var except = ["landscape"].concat(options.except || []);
-
-		return PAGES.slice(0, -1).concat(VIEWS, PAGES.slice(-1))
-			.filter(function (page) { return except.indexOf(page.id) === -1; })
-			.map(function (page) {
-				var link = document.createElement("a");
-
-				if (page.id === "tree") {
-					link.href = treeHref({ui: term.ui, at: options.at});
-				} else if (page.tab) {
-					link.href = viewHref(page, term.ui, options.at);
-				} else {
-					var params = new URLSearchParams();
-					setTerm(params, term.ui);
-					link.href = page.href + "?" + params.toString();
-				}
-
-				link.textContent = page.title;
-				link.title = page.description + ": " + term.name;
-				return link;
-			});
-	}
-
-	function termMenu(term, options) {
+	function termMenu(term, at) {
 		return layout.menuButton("Open In", "Open " + term.name + " on another page", function () {
-			return termLinks(term, options);
+			if (!isFull(term.ui)) {
+				return termLinks(term, at);
+			}
+
+			var note = document.createElement("p");
+			note.tabIndex = -1;
+			note.textContent = "You have chosen " + MAX_TERMS + " terms. Remove one to add " + term.name + ".";
+			return [note];
 		});
 	}
 
@@ -204,7 +191,6 @@ var nav = (function () {
 		render: render,
 		onRender: onRender,
 		treeHref: treeHref,
-		termLinks: termLinks,
 		termMenu: termMenu,
 	};
 })();

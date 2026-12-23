@@ -65,7 +65,7 @@ var addressTerms = (function () {
 			kind: "warning",
 			title: body.name + " Is Not a Cancer Term",
 			text: "This page only covers terms under Neoplasms in MeSH.",
-			action: {label: "Show It in the Tree", run: function () { window.location.href = nav.treeHref({ui: ui}); }},
+			action: {label: "Show It in the Tree", run: function () { window.location.href = nav.treeHref(ui); }},
 		};
 	}
 

@@ -383,11 +383,12 @@ var termPicker = (function () {
 			if (!isChosen(term.ui)) {
 				var place = find(marked);
 				place.ui = term.ui;
-				place.name = term.name;
+				place.name = term.name || null;
 			}
 
 			marked = term.ui;
 			renderChips();
+			findNames();
 		}
 
 		function setNames(list) {

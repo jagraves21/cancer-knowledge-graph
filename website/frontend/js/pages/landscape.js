@@ -7,7 +7,7 @@
  * a recent one (up). By default growth is the change in the term's share
  * of cancer papers, so a term that only keeps pace with cancer research
  * sits on the "keeps pace" line; Show switches to the change in papers.
- * Clicking a dot chooses its term.
+ * Clicking a dot, or a name in a table, chooses its term.
  *
  * Dollars and papers (cancer-term-dollars): every cancer term as a dot,
  * by its NIH dollars over a span of fiscal years (across) and its papers
@@ -32,10 +32,10 @@
  *
  * NIH's cancer categories (reporter/cancer-categories): the dollars in
  * NIH's own cancer spending categories over a span of fiscal years, as a
- * table, with links to the MeSH term each matches. Without typed years
+ * table; clicking one chooses the MeSH term it matches. Without typed years
  * the span is the recent period of Rising and Falling.
  *
- * All but the categories show the marked term (term-picker.js), from the
+ * Every tab but the categories shows the marked term (term-picker.js), from the
  * search box, a dot, a place on the map, or a name in the ranks. Until one
  * is chosen, that is Neoplasms. The scatters ring its dot, or
  * say why it has none, the map zooms to it, and the ranks are of its
@@ -489,7 +489,7 @@
 		return points;
 	}
 
-	// The chosen term under a scatter, with links to look at it more closely:
+	// The chosen term under a scatter:
 	// describe(term) has its numbers. Without the term among those listed, a
 	// warning has missing, the reason.
 	function renderChosen(section, element, terms, describe, missing) {
@@ -507,7 +507,6 @@
 		var name = document.createElement("strong");
 		name.textContent = isRoot ? nav.topTerm.name : term.name;
 		element.appendChild(name);
-		element.appendChild(nav.termMenu(isRoot ? nav.topTerm : term));
 		element.appendChild(document.createTextNode(
 			isRoot ? "This is all cancer research, which the dots are compared with, so it has no dot of its own." : describe(term)
 		));
@@ -560,7 +559,7 @@
 		var table = document.createElement("table");
 		var head = table.createTHead().insertRow();
 
-		["Term", earlier, recent, "Change in Papers", "Change in Share", ""].forEach(function (text) {
+		["Term", earlier, recent, "Change in Papers", "Change in Share"].forEach(function (text) {
 			addCell(head, "th", text);
 		});
 
@@ -568,16 +567,11 @@
 
 		terms.forEach(function (term) {
 			var row = rows.insertRow();
-			addCell(row, "td", term.name);
+			termCell(row, term, growth, elements.growthTable);
 			addCell(row, "td", d3.format(",.1~f")(term.earlier.per_year));
 			addCell(row, "td", d3.format(",.1~f")(term.recent.per_year));
 			addCell(row, "td", scatterChart.formatRatio(1 + term.growth));
 			addCell(row, "td", scatterChart.formatRatio(1 + term.share_growth));
-
-			var actions = document.createElement("td");
-			actions.className = "actions";
-			actions.appendChild(nav.termMenu(term));
-			row.appendChild(actions);
 		});
 
 		var total = table.createTFoot().insertRow();
@@ -586,7 +580,6 @@
 		addCell(total, "td", d3.format(",.1~f")(body.recent.per_year));
 		addCell(total, "td", scatterChart.formatRatio(1 + body.growth));
 		addCell(total, "td", "0%");
-		addCell(total, "td", "");
 
 		elements.growthTable.appendChild(table);
 	}
@@ -716,7 +709,7 @@
 		var table = document.createElement("table");
 		var head = table.createTHead().insertRow();
 
-		["Term", "NIH Dollars", "Papers", "Papers per $1M", "Against All Cancer", ""].forEach(function (text) {
+		["Term", "NIH Dollars", "Papers", "Papers per $1M", "Against All Cancer"].forEach(function (text) {
 			addCell(head, "th", text);
 		});
 
@@ -724,16 +717,11 @@
 
 		body.terms.forEach(function (term) {
 			var row = rows.insertRow();
-			addCell(row, "td", term.name);
+			termCell(row, term, funding, elements.dollarsTable);
 			addCell(row, "td", util.formatDollars(term.dollars));
 			addCell(row, "td", util.formatNumber(term.papers));
 			addCell(row, "td", d3.format(",.2~f")(perMillion(term)));
 			addCell(row, "td", scatterChart.formatRatio(perMillion(term) / rate));
-
-			var actions = document.createElement("td");
-			actions.className = "actions";
-			actions.appendChild(nav.termMenu(term));
-			row.appendChild(actions);
 		});
 
 		var total = table.createTFoot().insertRow();
@@ -742,7 +730,6 @@
 		addCell(total, "td", util.formatNumber(body.all_cancer.papers));
 		addCell(total, "td", d3.format(",.2~f")(rate));
 		addCell(total, "td", "0%");
-		addCell(total, "td", "");
 
 		elements.dollarsTable.appendChild(table);
 	}
@@ -888,7 +875,7 @@
 		var table = document.createElement("table");
 		var head = table.createTHead().insertRow();
 
-		["Term", "Papers", "Trials", "Trials per 100 Papers", "Against All Cancer", ""].forEach(function (text) {
+		["Term", "Papers", "Trials", "Trials per 100 Papers", "Against All Cancer"].forEach(function (text) {
 			addCell(head, "th", text);
 		});
 
@@ -898,16 +885,11 @@
 			return perHundred(b) - perHundred(a) || b.papers - a.papers;
 		}).forEach(function (term) {
 			var row = rows.insertRow();
-			addCell(row, "td", term.name);
+			termCell(row, term, trials, elements.trialsTable);
 			addCell(row, "td", util.formatNumber(term.papers));
 			addCell(row, "td", util.formatNumber(term.trials));
 			addCell(row, "td", formatRate(perHundred(term)));
 			addCell(row, "td", scatterChart.formatRatio(perHundred(term) / rate));
-
-			var actions = document.createElement("td");
-			actions.className = "actions";
-			actions.appendChild(nav.termMenu(term));
-			row.appendChild(actions);
 		});
 
 		var total = table.createTFoot().insertRow();
@@ -916,7 +898,6 @@
 		addCell(total, "td", util.formatNumber(body.trials));
 		addCell(total, "td", formatRate(rate));
 		addCell(total, "td", "0%");
-		addCell(total, "td", "");
 
 		elements.trialsTable.appendChild(table);
 	}
@@ -1220,7 +1201,7 @@
 		elements.mapLegend.appendChild(gained);
 	}
 
-	// Links for the term picked, or else for the level shown.
+	// The numbers of the term picked, or else of the level shown.
 	function renderMapPicked(index) {
 		var number = index.byNumber[state.mapPicked] ? state.mapPicked : state.mapPath;
 		var term = index.byNumber[number];
@@ -1235,7 +1216,6 @@
 		var name = document.createElement("strong");
 		name.textContent = term.name;
 		elements.mapPicked.appendChild(name);
-		elements.mapPicked.appendChild(nav.termMenu(term, {at: number, except: ["map"]}));
 		elements.mapPicked.appendChild(document.createTextNode(
 			scatterChart.formatRatio(1 + term.share_growth) + " in share, " + scatterChart.formatRatio(1 + term.growth) + " in papers."
 		));
@@ -1460,7 +1440,6 @@
 
 		addCell(head, "th", "Subterm");
 		columns.forEach(function (column) { addCell(head, "th", column.label); });
-		addCell(head, "th", "");
 
 		var body = table.createTBody();
 		var last = columns.length - 1;
@@ -1476,17 +1455,14 @@
 			swatch.className = s.color ? "swatch" : "swatch reference";
 			swatch.style.background = s.color || null;
 			cell.appendChild(swatch);
-			cell.appendChild(document.createTextNode(" " + s.name));
+			cell.appendChild(document.createTextNode(" "));
+			cell.appendChild(termButton(s, function () { setRanksTerm(s); }));
+			row.className = s.ui === state.term.ui ? "marked" : "";
 			row.appendChild(cell);
 
 			s.ranks.forEach(function (r) {
 				addCell(row, "td", r.rank === null ? "–" : "#" + r.rank + " (" + util.formatNumber(r.value) + ")");
 			});
-
-			var actions = document.createElement("td");
-			actions.className = "actions";
-			actions.appendChild(nav.termMenu(s));
-			row.appendChild(actions);
 		});
 
 		elements.ranksTable.appendChild(table);
@@ -1546,7 +1522,7 @@
 			"The categories overlap: a lung cancer award is in Cancer and Lung Cancer alike, and an award on several cancers is in each. They add up to more than Cancer.",
 			"These are NIH's own numbers, not traced through papers. NIH's RCDC system tags each award with its spending categories from the award's text, from FY2008 on, and an award counts in full in every category it has.",
 			"Some categories began later than others, and NIH renames them now and then: Colo-Rectal Cancer became Colorectal Cancer in FY2024, and both count here. Since gives the first fiscal year a category has awards.",
-			"A category with no Open In menu, such as Cancer Genomics, matches no cancer term in MeSH.",
+			"Click a category to choose its cancer term, for the other tabs and pages. One that cannot be clicked, such as Cancer Genomics, matches no cancer term in MeSH.",
 			"Dollars are what each award got in each fiscal year, October to September, not adjusted for inflation. The parts of center grants are not counted on their own, since their parent's dollars include them.",
 		]);
 
@@ -1555,7 +1531,7 @@
 		var table = document.createElement("table");
 		var head = table.createTHead().insertRow();
 
-		["Category", "NIH Dollars", "Projects", "Share of Cancer", "Since", ""].forEach(function (text) {
+		["Category", "NIH Dollars", "Projects", "Share of Cancer", "Since"].forEach(function (text) {
 			addCell(head, "th", text);
 		});
 
@@ -1565,26 +1541,52 @@
 			var row = rows.insertRow();
 			var name = item.names.length > 1 ? item.name + " (Also " + item.names.slice(1).join(", ") + ")" : item.name;
 
-			addCell(row, "td", name);
+			// The category's name is NIH's, so the term's own is looked up.
+			if (item.ui) {
+				termCell(row, {ui: item.ui, name: null}, categories, elements.categoriesTable, name);
+			} else {
+				addCell(row, "td", name);
+			}
+
 			addCell(row, "td", util.formatDollars(item.dollars));
 			addCell(row, "td", util.formatNumber(item.awards));
 			addCell(row, "td", cancer ? util.formatPercent(100 * item.dollars / cancer.dollars) : "–");
 			addCell(row, "td", item.first_year === null ? "–" : "FY" + item.first_year);
-
-			var actions = document.createElement("td");
-			actions.className = "actions";
-
-			if (item.ui) {
-				actions.appendChild(nav.termMenu({ui: item.ui, name: item.name}));
-			}
-
-			row.appendChild(actions);
 		});
 
 		elements.categoriesTable.appendChild(table);
 	}
 
 	// ---- Shared bits ----
+
+	function termButton(term, choose, text) {
+		var button = document.createElement("button");
+
+		button.type = "button";
+		button.className = "link";
+		button.dataset.term = term.ui;
+		button.textContent = text || term.name;
+		button.title = "Choose This Term";
+		button.addEventListener("click", choose);
+		return button;
+	}
+
+	// The name of a table's row, which chooses its term as its dot does. The table is
+	// drawn again, so it goes back to where it was scrolled.
+	function termCell(row, term, section, table, text) {
+		var cell = document.createElement("td");
+
+		cell.appendChild(termButton(term, function () {
+			var top = table.scrollTop;
+
+			chooseTerm(term);
+			section.redraw();
+			table.scrollTop = top;
+			table.querySelector('[data-term="' + term.ui + '"]').focus({preventScroll: true});
+		}, text));
+		row.className = term.ui === state.term.ui ? "marked" : "";
+		row.appendChild(cell);
+	}
 
 	function addCell(row, tag, text) {
 		var cell = document.createElement(tag);

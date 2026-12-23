@@ -6,7 +6,7 @@
  * narrower terms), the descriptor's other places, and, for a cancer term,
  * links to the pages that show one term. A row with places under it can be
  * expanded; its children are loaded when first opened (tree/children) and
- * kept.
+ * kept. Opening a term on another page adds it to the chosen ones.
  *
  * Finding a term, arriving with one, or clicking another chosen one opens
  * the tree at every place it sits (tree/locations) and highlights them.
@@ -374,7 +374,7 @@
 	function openIn(node) {
 		var onMap = [node.tree_number].concat(node.tree_numbers || []).filter(function (number) { return topOf(number) === ROOT; })[0];
 
-		return onMap ? nav.termMenu(node, {at: onMap, except: ["tree"]}) : null;
+		return onMap ? nav.termMenu(node, onMap) : null;
 	}
 
 	// The other places of a term, or null when it has only one.

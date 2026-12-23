@@ -38,7 +38,6 @@
 		startYear: document.getElementById("start-year"),
 		endYear: document.getElementById("end-year"),
 		title: document.getElementById("page-title"),
-		titleMenu: document.getElementById("title-menu"),
 		message: document.getElementById("message"),
 		yearError: document.getElementById("year-error"),
 		driversYearError: document.getElementById("drivers-year-error"),
@@ -209,11 +208,9 @@
 		drivers.redraw();
 	}
 
-	// The page title, with a menu of the term's other pages beside it.
+	// The page title.
 	function showTerm() {
 		util.showTerm(elements.title, state.term, "Breakdown");
-		// The name arrives with the first answer.
-		elements.titleMenu.replaceChildren(state.term.name ? nav.termMenu(state.term, {except: ["breakdown"]}) : "");
 	}
 
 	// ---- Breadcrumb: the term's place in the tree ----
@@ -572,7 +569,7 @@
 		panel.notes(elements.notes, notes);
 	}
 
-	// One row per part, over the whole range, with links to go further.
+	// One row per part, over the whole range, with a button to go further.
 	function renderTable(result) {
 		elements.tableTitle.textContent = "Subterms of " + result.term.name +
 			(result.start_year !== null ? ", " + result.start_year + " to " + result.end_year : "");
@@ -606,12 +603,8 @@
 			var actions = document.createElement("td");
 			actions.className = "actions";
 
-			if (series.ui) {
-				if (series.has_subterms) {
-					actions.appendChild(termButton(series, "Break Down"));
-				}
-
-				actions.appendChild(nav.termMenu(series));
+			if (series.ui && series.has_subterms) {
+				actions.appendChild(termButton(series, "Break Down"));
 			}
 
 			row.appendChild(actions);

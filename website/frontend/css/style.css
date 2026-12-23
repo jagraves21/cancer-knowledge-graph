@@ -1007,13 +1007,6 @@ button.link {
 
 /* A page title with a menu beside it. */
 
-.title-line {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: baseline;
-	gap: 0 16px;
-}
-
 .breadcrumb ol {
 	display: flex;
 	flex-wrap: wrap;
@@ -1085,8 +1078,9 @@ td.actions {
 	white-space: nowrap;
 }
 
-td.actions > * + * {
-	margin-left: 12px;
+/* The row of the chosen term. */
+tr.marked {
+	font-weight: 600;
 }
 
 /* Horizontal bars of signed changes. */
@@ -1320,7 +1314,7 @@ tfoot td:first-child {
 	-webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
 }
 
-/* A menu of links for one row, instead of the links themselves. */
+/* A button that opens a menu of links. */
 
 .menu-button {
 	padding: 2px 10px;
@@ -1364,6 +1358,10 @@ tfoot td:first-child {
 	font-size: 14px;
 	text-align: left;
 	text-decoration: none;
+}
+
+.menu > p {
+	margin: 0;
 }
 
 .menu > button.link {
