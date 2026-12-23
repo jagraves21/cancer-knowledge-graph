@@ -8,8 +8,9 @@
  * expanded; its children are loaded when first opened (tree/children) and
  * kept.
  *
- * Finding a term, or arriving with one, opens the tree at every place it
- * sits (tree/locations) and highlights them. "Also at" jumps to another
+ * Finding a term, arriving with one, or clicking another chosen one opens
+ * the tree at every place it sits (tree/locations) and highlights them.
+ * Without a term that is Neoplasms. "Also at" jumps to another
  * place, opening that branch of the tree if it is not shown yet.
  *
  * The Radial Tree tab draws one branch (tree/branch) as a radial tidy
@@ -19,7 +20,7 @@
  * goes back to Neoplasms from anywhere, since going up from another branch
  * never leads there.
  *
- * The address bar holds the term, the place in view, and on the Radial
+ * The address bar holds the terms, the place in view, and on the Radial
  * Tree tab the place in the middle
  * (tree.html?term=D008175&at=C08.381.540&tab=radial&branch=C04.588.894),
  * so other pages can link to a term, or to one exact place.
@@ -52,7 +53,6 @@
 		loading: {}, // tree number -> promise of its children
 		expanded: new Set([ROOT]),
 		highlight: new Set(), // tree numbers to mark
-		term: null, // {ui, name} found or given
 		at: null, // the tree number in view
 		branch: ROOT, // the tree number in the middle of the radial tree
 		branchBody: null, // the last tree/branch response
@@ -63,17 +63,12 @@
 		search: document.getElementById("term-search"),
 		results: document.getElementById("search-results"),
 		chips: document.getElementById("selected-terms"),
-		max: 1,
-		onChange: function (terms) {
-			if (terms.length) {
-				showTerm({ui: terms[0].ui, name: terms[0].name});
+		marks: true,
+		onChange: function (moved) {
+			if (moved) {
+				showTerm(picker.current());
 			} else {
-				state.term = null;
-				panel.show(elements.message, null);
-				state.highlight = new Set();
 				writeAddress();
-				render();
-				radial.redraw();
 			}
 		},
 	});
@@ -106,13 +101,10 @@
 	// The term and the place in the address bar, once there is a tree to show them in.
 	async function openAddress() {
 		var params = new URLSearchParams(window.location.search);
-		var ui = params.getAll("term").filter(function (value) { return /^D\d+$/.test(value); })[0];
 		var at = params.get("at");
 
-		if (ui) {
-			picker.setTerms([{ui: ui, name: null}]);
-			await showTerm({ui: ui, name: null});
-		}
+		picker.read();
+		await showTerm(picker.current(), {quiet: picker.terms().length === 1 && picker.current().ui === nav.topTerm.ui});
 
 		if (at && TREE_NUMBER.test(at)) {
 			await reveal(at);
@@ -209,7 +201,10 @@
 
 		state.at = number;
 		render();
-		scrollTo(number);
+
+		if (!options.quiet) {
+			scrollTo(number);
+		}
 
 		if (!options.keepHighlight) {
 			showBranchOf(number);
@@ -218,38 +213,53 @@
 		writeAddress();
 	}
 
-	// Opens the tree at every place a term sits.
-	async function showTerm(term) {
-		showMessage("loading", "Finding " + (term.name || "the Term") + "…");
+	// Opens the tree at every place a term sits. With options.quiet, for the term a
+	// page starts with, the page neither says so nor scrolls to it.
+	async function showTerm(term, options) {
+		var quiet = Boolean(options && options.quiet);
+
+		if (!quiet) {
+			showMessage("loading", "Finding " + (term.name || "the Term") + "…");
+		}
 
 		try {
 			var body = await api.treeLocations(term.ui);
 		} catch (error) {
-			picker.setNames([{ui: term.ui, name: term.name || term.ui}]);
-			showFailure(error, "the Term's Places in the Tree", function () { showTerm(term); });
+			if (picker.current().ui === term.ui) {
+				showFailure(error, "the Term's Places in the Tree", function () { showTerm(term); });
+			}
+
 			return;
 		}
 
-		state.term = {ui: body.ui, name: body.name};
-		picker.setNames([state.term]);
+		// Another term was chosen in the meantime.
+		if (picker.current().ui !== term.ui) {
+			return;
+		}
+
 		state.highlight = new Set();
 
 		for (var i = 0; i < body.locations.length; i++) {
-			await reveal(body.locations[i].tree_number, {keepHighlight: true});
+			await reveal(body.locations[i].tree_number, {keepHighlight: true, quiet: quiet});
 		}
 
 		state.at = null;
 		var count = body.locations.length;
 
-		showMessage(
-			"info",
-			count === 0
-				? body.name + " has no place in the MeSH tree."
-				: body.name + " sits in " + (count === 1 ? "one place" : count + " places") + " in the tree, highlighted below."
-		);
+		if (!quiet) {
+			showMessage(
+				"info",
+				count === 0
+					? body.name + " has no place in the MeSH tree."
+					: body.name + " sits in " + (count === 1 ? "one place" : count + " places") + " in the tree, highlighted below."
+			);
+		}
 
 		if (count) {
-			scrollTo(body.locations[0].tree_number);
+			if (!quiet) {
+				scrollTo(body.locations[0].tree_number);
+			}
+
 			showBranchOf(body.locations[0].tree_number);
 		}
 
@@ -588,9 +598,7 @@
 	function writeAddress() {
 		var params = new URLSearchParams();
 
-		if (state.term) {
-			params.set("term", state.term.ui);
-		}
+		picker.write(params);
 
 		if (state.at) {
 			params.set("at", state.at);
@@ -598,15 +606,10 @@
 
 		if (tabs.current() === "radial") {
 			params.set("tab", "radial");
-
-			// A term or a place has a branch of its own, which would be shown without this.
-			if (state.branch !== ROOT || state.term || state.at) {
-				params.set("branch", state.branch);
-			}
+			params.set("branch", state.branch); // Without this it would be the term's own.
 		}
 
-		var query = params.toString();
-		history.replaceState(null, "", window.location.pathname + (query ? "?" + query : ""));
+		history.replaceState(null, "", window.location.pathname + "?" + params.toString());
 		nav.render(elements.nav, "tree");
 	}
 

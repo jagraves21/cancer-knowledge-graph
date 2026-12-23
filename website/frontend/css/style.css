@@ -458,6 +458,32 @@ select {
 	cursor: pointer;
 }
 
+/* The term shown, among several. */
+.chip.marked {
+	border-color: var(--accent);
+	box-shadow: inset 0 0 0 1px var(--accent);
+	font-weight: 600;
+}
+
+/* A chip that cannot be removed. */
+.chip.fixed {
+	padding-right: 10px;
+}
+
+.chip .show {
+	padding: 2px 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.chip .show:hover {
+	text-decoration: underline;
+}
+
 .chip .remove:hover {
 	background: var(--surface-2);
 	color: var(--text-primary);
@@ -760,10 +786,6 @@ summary {
 }
 
 /* The Trends page before a term is chosen. */
-
-.start {
-	color: var(--text-secondary);
-}
 
 /* The home page */
 
@@ -1963,6 +1985,10 @@ tfoot td:first-child {
 	.chip .remove {
 		width: 44px;
 		height: 36px;
+	}
+
+	.chip .show {
+		min-height: 36px;
 	}
 
 	.menu-button {

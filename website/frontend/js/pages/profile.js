@@ -161,7 +161,6 @@
 
 	var PLACE_LIMIT = 20;
 
-	var TOP_TERM = {ui: "D009369", name: "Neoplasms"};
 
 	// Group colors, by group id. The four trial phases share one hue, darkest
 	// for phase IV, so they read as one family; the others take series slots.
@@ -328,7 +327,7 @@
 	};
 
 	var state = {
-		term: TOP_TERM, // {ui, name}
+		term: nav.topTerm, // {ui, name}
 		result: null, // the last publication-types-per-year response
 		provisionalFrom: null,
 		topics: null, // the last co-topics response
@@ -370,10 +369,14 @@
 		search: document.getElementById("term-search"),
 		results: document.getElementById("search-results"),
 		chips: document.getElementById("selected-terms"),
-		max: 1,
-		onChange: function (terms) {
-			state.term = {ui: terms[0].ui, name: terms[0].name};
-			refresh();
+		marks: true,
+		onChange: function (moved) {
+			if (moved) {
+				state.term = picker.current();
+				refresh();
+			} else {
+				writeAddress();
+			}
 		},
 	});
 
@@ -2789,11 +2792,10 @@
 
 	function readAddress() {
 		var params = new URLSearchParams(window.location.search);
-		var ui = params.getAll("term").filter(function (value) { return /^D\d+$/.test(value); })[0];
 
 		// The name arrives with the first answer.
-		state.term = ui ? {ui: ui, name: null} : TOP_TERM;
-		picker.setTerms([state.term]);
+		picker.read();
+		state.term = picker.current();
 		showTerm();
 
 		elements.measure.value = params.get("measure") === "share" ? "share" : "papers";
@@ -2829,7 +2831,7 @@
 		var params = new URLSearchParams();
 		var chosen = options();
 
-		params.set("term", state.term.ui);
+		picker.write(params);
 		params.set("tab", tabs.current() || startTab);
 
 		if (chosen.measure !== "papers") {
@@ -2926,5 +2928,5 @@
 		nav.render(elements.nav, "profile");
 	}
 
-	addressTerms.check(elements.message, start, {instead: "Neoplasms is shown instead."});
+	addressTerms.check(elements.message, start);
 })();
