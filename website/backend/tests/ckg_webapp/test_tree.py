@@ -11,6 +11,7 @@ from .conftest import settings_for
 
 
 CHILDREN = "/api/v1/pubmed/tree/children"
+BRANCH = "/api/v1/pubmed/tree/branch"
 LOCATIONS = "/api/v1/pubmed/tree/locations"
 
 
@@ -59,6 +60,34 @@ def test_ancestors_from_the_top_down(client):
 	assert body["children"][0]["child_count"] == 0
 
 
+def test_a_branch_lists_whole_levels(client):
+	body = client.get(BRANCH).json()
+
+	assert (body["root"]["tree_number"], body["root"]["name"], body["root"]["child_count"]) == ("C04", "Neoplasms", 1)
+	assert body["ancestors"] == []
+	assert (body["levels"], body["total_levels"], body["total"]) == (2, 2, 2)
+	assert [node["name"] for node in body["places"]] == ["Neoplasms by Site", "Breast Neoplasms"]
+	# A place is the same here as among its parent's children.
+	assert body["places"][0] == client.get(CHILDREN).json()["children"][0]
+
+
+def test_a_branch_stops_at_the_limit_but_keeps_its_first_level(client):
+	body = client.get(BRANCH, params={"limit": 1}).json()
+
+	assert (body["levels"], body["total_levels"], body["total"], len(body["places"])) == (1, 2, 2, 1)
+
+	body = client.get(BRANCH, params={"root": "C08.381.540", "limit": 1}).json()
+
+	assert (body["levels"], len(body["places"])) == (1, 2)
+
+
+def test_a_branch_with_nothing_under_it(client):
+	body = client.get(BRANCH, params={"root": "C08.381.540.200"}).json()
+
+	assert body["root"]["name"] == "Adenocarcinoma of Lung"
+	assert (body["levels"], body["total"], body["places"]) == (0, 0, [])
+
+
 def test_every_place_a_term_sits(client):
 	body = client.get(LOCATIONS, params={"term": "D008175"}).json()
 
@@ -74,6 +103,9 @@ def test_every_place_a_term_sits(client):
 		(CHILDREN, {"parent": "C04.999"}, 404),
 		(CHILDREN, {"parent": "C4"}, 422),
 		(CHILDREN, {"parent": "C04.588'; --"}, 422),
+		(BRANCH, {"root": "C04.999"}, 404),
+		(BRANCH, {"root": "C4"}, 422),
+		(BRANCH, {"limit": 0}, 422),
 		(LOCATIONS, {"term": "D999999"}, 404),
 		(LOCATIONS, {"term": "lung"}, 422),
 		(LOCATIONS, {}, 422),

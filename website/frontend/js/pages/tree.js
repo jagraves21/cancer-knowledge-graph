@@ -11,13 +11,23 @@
  * sits (tree/locations) and highlights them. "Also at" jumps to another
  * place, opening that branch of the tree if it is not shown yet.
  *
- * The address bar holds the term and the place in view
- * (tree.html?term=D008175&at=C08.381.540), so other pages can link to a
- * term, or to one exact place.
+ * The Radial Tree tab draws one branch (tree/branch) as a radial tidy
+ * tree: a place in the middle and a few levels under it. Clicking a place
+ * with more under it puts it in the middle, and clicking the middle goes
+ * back up. Finding a term shows the branch its first place is in.
+ *
+ * The address bar holds the term, the place in view, and on the Radial
+ * Tree tab the place in the middle
+ * (tree.html?term=D008175&at=C08.381.540&tab=radial&branch=C04.588.894),
+ * so other pages can link to a term, or to one exact place.
  */
 
 (function () {
 	var ROOT = "C04";
+	var TREE_NUMBER = /^[A-Z]\d{2}(\.\d{3})*$/;
+
+	// The most places to draw around the radial tree: more would overlap.
+	var MAX_PLACES = 150;
 
 	var elements = {
 		apiDocs: document.getElementById("api-docs"),
@@ -26,6 +36,10 @@
 		tree: document.getElementById("tree"),
 		notes: document.getElementById("notes"),
 		collapseAll: document.getElementById("collapse-all"),
+		radialBreadcrumb: document.getElementById("radial-breadcrumb"),
+		radialChart: document.getElementById("radial-chart"),
+		radialPicked: document.getElementById("radial-picked"),
+		radialNotes: document.getElementById("radial-notes"),
 	};
 
 	var state = {
@@ -36,6 +50,9 @@
 		highlight: new Set(), // tree numbers to mark
 		term: null, // {ui, name} found or given
 		at: null, // the tree number in view
+		branch: ROOT, // the tree number in the middle of the radial tree
+		branchBody: null, // the last tree/branch response
+		branchPicked: null, // the tree number clicked there that has nothing under it
 	};
 
 	var picker = termPicker.create({
@@ -52,11 +69,15 @@
 				state.highlight = new Set();
 				writeAddress();
 				render();
+				radial.redraw();
 			}
 		},
 	});
 
 	var outline = panel.create(document.getElementById("tree-panel"), {label: "the MeSH Tree", data: "MeSH Data", render: render});
+	var radial = panel.create(document.getElementById("radial-panel"), {label: "the Radial Tree", data: "MeSH and PubMed Data", render: renderRadial});
+	var tabs = layout.tabs(document.querySelector(".tabs"), openTab);
+	var opened = false; // whether what the address bar asks for is shown
 
 	// ---- Start up ----
 
@@ -70,7 +91,9 @@
 		});
 
 		util.checkStores(elements.message);
+		util.onRedraw(radial.redraw);
 		nav.render(elements.nav, "tree");
+		tabs.show(new URLSearchParams(window.location.search).get("tab"));
 		outline.load(function () { return load(ROOT); }, openAddress);
 	}
 
@@ -85,11 +108,28 @@
 			await showTerm({ui: ui, name: null});
 		}
 
-		if (at && /^[A-Z]\d{2}(\.\d{3})*$/.test(at)) {
+		if (at && TREE_NUMBER.test(at)) {
 			await reveal(at);
 		}
 
+		if (TREE_NUMBER.test(params.get("branch") || "")) {
+			state.branch = params.get("branch");
+		}
+
+		opened = true;
+		openTab();
+	}
+
+	function openTab() {
+		if (!opened) {
+			return; // openAddress opens the tab once it knows the branch.
+		}
+
 		writeAddress();
+
+		if (tabs.current() === "radial") {
+			refreshRadial();
+		}
 	}
 
 	// ---- Loading ----
@@ -164,6 +204,11 @@
 		state.at = number;
 		render();
 		scrollTo(number);
+
+		if (!options.keepHighlight) {
+			showBranchOf(number);
+		}
+
 		writeAddress();
 	}
 
@@ -199,6 +244,7 @@
 
 		if (count) {
 			scrollTo(body.locations[0].tree_number);
+			showBranchOf(body.locations[0].tree_number);
 		}
 
 		writeAddress();
@@ -269,25 +315,13 @@
 		if (node.papers !== null) {
 			var papers = document.createElement("span");
 			papers.className = "tree-papers";
-			papers.textContent = util.formatNumber(node.papers) + (node.papers === 1 ? " paper" : " papers");
+			papers.textContent = papersText(node.papers);
 			row.appendChild(papers);
 		}
 
-		var others = (node.tree_numbers || []).filter(function (other) { return other !== node.tree_number; });
+		var also = alsoAt(node);
 
-		if (others.length) {
-			var also = document.createElement("span");
-			also.className = "also";
-			// One other place is a link; more are a menu, since tree numbers are long.
-			if (others.length === 1) {
-				also.appendChild(document.createTextNode("Also at"));
-				also.appendChild(jumpTo(node, others[0]));
-			} else {
-				also.appendChild(layout.menuButton("Also in " + others.length + " Other Places", "Other places of " + node.name, function () {
-					return others.map(function (other) { return jumpTo(node, other); });
-				}));
-			}
-
+		if (also) {
 			row.appendChild(also);
 		}
 
@@ -312,6 +346,30 @@
 		}
 
 		return li;
+	}
+
+	// The other places of a term, or null when it has only one.
+	function alsoAt(node) {
+		var others = (node.tree_numbers || []).filter(function (other) { return other !== node.tree_number; });
+
+		if (!others.length) {
+			return null;
+		}
+
+		var also = document.createElement("span");
+		also.className = "also";
+
+		// One other place is a link; more are a menu, since tree numbers are long.
+		if (others.length === 1) {
+			also.appendChild(document.createTextNode("Also at"));
+			also.appendChild(jumpTo(node, others[0]));
+		} else {
+			also.appendChild(layout.menuButton("Also in " + others.length + " Other Places", "Other places of " + node.name, function () {
+				return others.map(function (other) { return jumpTo(node, other); });
+			}));
+		}
+
+		return also;
 	}
 
 	// A button that opens the tree at another place of the same term.
@@ -362,6 +420,145 @@
 		]);
 	}
 
+	// ---- Radial tree ----
+
+	function refreshRadial() {
+		var branch = state.branch;
+
+		if (state.branchBody && state.branchBody.root.tree_number === branch) {
+			radial.redraw();
+			return;
+		}
+
+		radial.load(function () { return api.treeBranch(branch, MAX_PLACES); }, function (body) { state.branchBody = body; });
+	}
+
+	// Puts a place in the middle.
+	function showBranch(number) {
+		state.branch = number;
+		state.branchPicked = null;
+		openTab();
+	}
+
+	// Shows a place among the ones beside it, under the place above.
+	function showBranchOf(number) {
+		state.branch = parentOf(number) || number;
+		state.branchPicked = number === state.branch ? null : number;
+		openTab();
+	}
+
+	// The branch as the chart takes it: each place with the ones under it.
+	function branchTree(body) {
+		var items = {};
+
+		[body.root].concat(body.places).forEach(function (place) {
+			items[place.tree_number] = {
+				id: place.tree_number,
+				name: place.name,
+				value: place.papers,
+				zoomable: place.child_count > 0,
+				rows: [
+					{name: "Tree Number", value: place.tree_number},
+					{name: "Papers", value: util.formatNumber(place.papers)},
+					{name: "Places Directly Under It", value: place.child_count ? util.formatNumber(place.child_count) : "None"},
+				],
+				children: [],
+			};
+		});
+
+		body.places.forEach(function (place) {
+			items[parentOf(place.tree_number)].children.push(items[place.tree_number]);
+		});
+
+		var root = items[body.root.tree_number];
+		root.lines = [papersText(body.root.papers)];
+
+		return root;
+	}
+
+	function papersText(papers) {
+		return util.formatNumber(papers) + (papers === 1 ? " paper" : " papers");
+	}
+
+	function renderRadial() {
+		var body = state.branchBody;
+		var above = body.ancestors[body.ancestors.length - 1];
+
+		renderBreadcrumb(body);
+		renderRadialPicked(body);
+
+		var levels = radialTreeChart.draw(elements.radialChart, branchTree(body), {
+			onSelect: function (item) {
+				if (item.zoomable) {
+					showBranch(item.id);
+				} else {
+					state.branchPicked = item.id;
+					radial.redraw();
+				}
+			},
+			onUp: above ? function () { showBranch(above.tree_number); } : null,
+			selected: state.branchPicked,
+			highlight: state.highlight,
+			label: "The places under " + body.root.name + " in the MeSH tree, on a ring for each level",
+		});
+
+		panel.notes(elements.radialNotes, [
+			body.total
+				? "There " + (body.total === 1 ? "is 1 place" : "are " + util.formatNumber(body.total) + " places") + " under " + body.root.name +
+					", on " + (body.total_levels === 1 ? "one level" : body.total_levels + " levels") + "." +
+					(levels < body.total_levels ? " The rings show the first " + (levels === 1 ? "one" : levels) + ", as many as fit." : "")
+				: "Nothing sits under " + body.root.name + ".",
+			"Each ring is one level further down the tree. Teal dots, marked ›, have places under them: click one to put it in the middle, and click the middle to go back up. Gray dots have none. A chosen term is orange.",
+			"A dot's area grows with the papers indexed with the term or anything below any of its places, over all years, as in the outline. The smallest dots are drawn a little larger so they can be seen.",
+			"A term can sit in more than one place, so it can appear more than once. Click it to see its other places.",
+		]);
+	}
+
+	function renderBreadcrumb(body) {
+		var list = document.createElement("ol");
+
+		body.ancestors.forEach(function (place) {
+			var entry = document.createElement("li");
+			var button = document.createElement("button");
+
+			button.type = "button";
+			button.className = "link";
+			button.textContent = place.name;
+			button.addEventListener("click", function () { showBranch(place.tree_number); });
+			entry.appendChild(button);
+			list.appendChild(entry);
+		});
+
+		var current = document.createElement("li");
+		current.setAttribute("aria-current", "page");
+		current.textContent = body.root.name;
+		list.appendChild(current);
+
+		elements.radialBreadcrumb.innerHTML = "";
+		elements.radialBreadcrumb.appendChild(list);
+	}
+
+	// The term picked, or else the one in the middle: its papers, pages, and other places.
+	function renderRadialPicked(body) {
+		var place = body.places.filter(function (item) { return item.tree_number === state.branchPicked; })[0] || body.root;
+		var name = document.createElement("strong");
+
+		name.textContent = place.name;
+		elements.radialPicked.innerHTML = "";
+		elements.radialPicked.appendChild(name);
+		elements.radialPicked.appendChild(document.createTextNode(papersText(place.papers)));
+
+		nav.termLinks(place, {pages: ["trends", "breakdown", "profile"]}).forEach(function (link) {
+			elements.radialPicked.appendChild(link);
+		});
+
+		var also = alsoAt(place);
+
+		if (also) {
+			elements.radialPicked.appendChild(also);
+		}
+	}
+
 	// ---- Address bar ----
 
 	function writeAddress() {
@@ -373,6 +570,14 @@
 
 		if (state.at) {
 			params.set("at", state.at);
+		}
+
+		if (tabs.current() === "radial") {
+			params.set("tab", "radial");
+
+			if (state.branch !== ROOT) {
+				params.set("branch", state.branch);
+			}
 		}
 
 		var query = params.toString();

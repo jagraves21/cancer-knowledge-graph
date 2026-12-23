@@ -25,6 +25,7 @@ from ..models import (
 	PeriodModel,
 	LocationModel,
 	PlaceModel,
+	TreeBranchResponse,
 	TreeChildrenResponse,
 	TreeLocationsResponse,
 	TreeNodeModel,
@@ -48,6 +49,7 @@ from ..services import (
 	search_terms,
 	subterm_counts,
 	term_growth,
+	tree_branch,
 	tree_children,
 	tree_locations,
 	term_year_counts,
@@ -58,6 +60,7 @@ from ..services.cotopics import BRANCHES, DEFAULT_TOPICS, MAX_TOPICS
 from ..services.funding import DEFAULT_FUNDERS, MAX_FUNDERS
 from ..services.landscape import DEFAULT_MIN_PAPERS
 from ..services.pubmed import MAX_TERMS, STORES
+from ..services.tree import DEFAULT_BRANCH_PLACES, MAX_BRANCH_PLACES
 from ..stores import Database
 from .dependencies import get_database
 
@@ -829,6 +832,17 @@ def _place_model(place):
 	return PlaceModel(tree_number=place.tree_number, ui=place.ui, name=place.name)
 
 
+def _node_model(node):
+	return TreeNodeModel(
+		tree_number=node.tree_number,
+		ui=node.ui,
+		name=node.name,
+		child_count=node.child_count,
+		papers=node.papers,
+		tree_numbers=node.tree_numbers,
+	)
+
+
 @router.get(
 	"/tree/children",
 	response_model=TreeChildrenResponse,
@@ -874,17 +888,62 @@ def tree_children_endpoint(
 	return TreeChildrenResponse(
 		parent=_place_model(result.parent),
 		ancestors=[_place_model(place) for place in result.ancestors],
-		children=[
-			TreeNodeModel(
-				tree_number=node.tree_number,
-				ui=node.ui,
-				name=node.name,
-				child_count=node.child_count,
-				papers=node.papers,
-				tree_numbers=node.tree_numbers,
-			)
-			for node in result.children
-		],
+		children=[_node_model(node) for node in result.children],
+	)
+
+
+@router.get(
+	"/tree/branch",
+	response_model=TreeBranchResponse,
+	summary="List a branch of the MeSH tree, several levels at once",
+	description=(
+		"Returns a tree number and the places under it, as many whole levels "
+		"as fit in limit and always at least one, each as tree/children "
+		"gives it. total and total_levels say how much there is in all."
+	),
+	operation_id="get_pubmed_tree_branch",
+	response_description="The branch, by tree number.",
+	responses={
+		404: {
+			"description": "No descriptor has the tree number.",
+			"content": {"application/json": {"example": {"detail": "No descriptor has tree number C04.999"}}},
+		},
+		422: {
+			"description": "A value that is not shaped like a tree number, or a limit out of range.",
+			"content": {"application/json": {"example": {"detail": "Not a tree number: 'C4'"}}},
+		},
+		**_UNAVAILABLE,
+	},
+)
+def tree_branch_endpoint(
+	database: Annotated[Database, Depends(get_database)],
+	root: Annotated[
+		str,
+		Query(description="The tree number at the top of the branch.", examples=["C04.588.274"]),
+	] = "C04",
+	limit: Annotated[
+		int,
+		Query(ge=1, le=MAX_BRANCH_PLACES, description="Most places to list, unless the first level alone has more."),
+	] = DEFAULT_BRANCH_PLACES,
+) -> TreeBranchResponse:
+	database.require(*STORES)
+
+	try:
+		result = database.memo(("tree.branch", root, limit), lambda: tree_branch(database.cursor(), root, limit=limit))
+	except NotFoundError as exc:
+		logger.warning("Unknown tree number: root=%s, error=%s", root, exc)
+		raise HTTPException(status_code=404, detail=str(exc)) from exc
+	except InvalidRequestError as exc:
+		logger.warning("Invalid request: root=%s, error=%s", root, exc)
+		raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+	return TreeBranchResponse(
+		root=_node_model(result.root),
+		ancestors=[_place_model(place) for place in result.ancestors],
+		levels=result.levels,
+		total_levels=result.total_levels,
+		total=result.total,
+		places=[_node_model(node) for node in result.places],
 	)
 
 

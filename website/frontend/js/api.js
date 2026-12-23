@@ -451,6 +451,15 @@ var api = (function () {
 		return get("/pubmed/tree/children", params);
 	}
 
+	// GET /api/v1/pubmed/tree/branch: the levels under a tree number that fit in a number of places.
+	function treeBranch(root, limit) {
+		var params = new URLSearchParams();
+		params.set("root", root);
+		params.set("limit", String(limit));
+
+		return get("/pubmed/tree/branch", params);
+	}
+
 	// GET /api/v1/pubmed/tree/locations: every place a term sits in the tree.
 	function treeLocations(ui) {
 		var params = new URLSearchParams();
@@ -461,6 +470,7 @@ var api = (function () {
 
 	return {
 		docsUrl: DOCS_URL,
+		treeBranch: treeBranch,
 		treeChildren: treeChildren,
 		treeLocations: treeLocations,
 		funding: funding,

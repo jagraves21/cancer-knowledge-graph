@@ -1518,8 +1518,7 @@ tfoot td:first-child {
 	stroke-width: 2px;
 }
 
-.sunburst .slice:focus,
-.sunburst .middle:focus {
+.sunburst .slice:focus {
 	outline: none;
 }
 
@@ -1530,41 +1529,6 @@ tfoot td:first-child {
 .sunburst .slice-name {
 	font-size: 11px;
 }
-
-.sunburst .middle circle {
-	fill: var(--surface-1);
-}
-
-.sunburst .middle.zoomable:hover circle,
-.sunburst .middle:focus-visible circle {
-	fill: var(--surface-2);
-}
-
-.sunburst .middle:focus-visible circle {
-	stroke: var(--accent);
-	stroke-width: 2px;
-}
-
-.sunburst .middle text {
-	fill: var(--text-primary);
-}
-
-.sunburst .middle-name {
-	font-size: 12px;
-	font-weight: 600;
-}
-
-.sunburst .middle-detail {
-	font-size: 11px;
-	font-weight: 400;
-}
-
-.sunburst .middle-up {
-	font-size: 11px;
-	font-weight: 400;
-	fill: var(--accent);
-}
-
 
 .chart.treemap {
 	height: 460px;
@@ -1614,6 +1578,108 @@ tfoot td:first-child {
 	height: 10px;
 	border: 1px solid var(--border);
 	border-radius: 2px;
+}
+
+/* The middle of a round chart: the term it is about, and the way back up. */
+
+.middle.zoomable {
+	cursor: pointer;
+}
+
+.middle:focus {
+	outline: none;
+}
+
+.middle circle {
+	fill: var(--surface-1);
+}
+
+.middle.zoomable:hover circle,
+.middle:focus-visible circle {
+	fill: var(--surface-2);
+}
+
+.middle:focus-visible circle {
+	stroke: var(--accent);
+	stroke-width: 2px;
+}
+
+.middle text {
+	fill: var(--text-primary);
+}
+
+.middle-name {
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.middle-detail {
+	font-size: 11px;
+	font-weight: 400;
+}
+
+.middle-up {
+	font-size: 11px;
+	font-weight: 400;
+	fill: var(--accent);
+}
+
+
+/* Radial tree: a branch of the MeSH tree, outward from its top. */
+
+.chart.radial-tree {
+	height: 900px;
+	margin-top: 8px;
+}
+
+.radial-tree .links path {
+	fill: none;
+	stroke: var(--border);
+	stroke-width: 1.25px;
+}
+
+.radial-tree .node {
+	cursor: pointer;
+}
+
+.radial-tree .node:focus {
+	outline: none;
+}
+
+.radial-tree .node circle {
+	fill: var(--text-secondary);
+}
+
+.radial-tree .node.zoomable circle {
+	fill: var(--series-1);
+}
+
+.radial-tree .node text {
+	fill: var(--text-primary);
+	font-size: 11px;
+	/* A halo, so that a name reads where a line runs behind it. */
+	paint-order: stroke;
+	stroke: var(--surface-1);
+	stroke-width: 3px;
+	stroke-linejoin: round;
+}
+
+.radial-tree .node.highlight circle {
+	fill: var(--series-2);
+}
+
+.radial-tree .node.highlight text,
+.radial-tree .node.selected text,
+.radial-tree .node:hover text,
+.radial-tree .node:focus text {
+	font-weight: 600;
+}
+
+.radial-tree .node.selected circle,
+.radial-tree .node:hover circle,
+.radial-tree .node:focus circle {
+	stroke: var(--text-primary);
+	stroke-width: 2px;
 }
 
 /* Tree viewer: an outline of the MeSH tree. */
@@ -1684,18 +1750,15 @@ tfoot td:first-child {
 	font-variant-numeric: tabular-nums;
 }
 
-.tree .also {
+.also {
 	display: inline-flex;
 	flex-wrap: wrap;
 	gap: 6px;
+	color: var(--text-secondary);
 	font-size: 12px;
 }
 
-.tree .also {
-	color: var(--text-secondary);
-}
-
-.tree .also button.link {
+.also button.link {
 	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 	font-size: 12px;
 }
@@ -1884,6 +1947,10 @@ tfoot td:first-child {
 	.chart.scatter,
 	.chart.sunburst {
 		height: 350px;
+	}
+
+	.chart.radial-tree {
+		height: 360px;
 	}
 
 	.chart.treemap {

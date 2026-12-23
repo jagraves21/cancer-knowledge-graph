@@ -37,16 +37,38 @@
 
 		<div id="message" class="page-message" aria-live="polite"></div>
 
-		<section id="tree-panel" class="panel" aria-labelledby="tree-title">
-			<div class="panel-head">
-				<h2 id="tree-title">MeSH Tree</h2>
-				<button id="collapse-all" type="button" class="button">Collapse All</button>
-			</div>
-			<div class="panel-body">
-				<div id="tree" class="tree"></div>
-				<div id="notes" class="notes"></div>
-			</div>
-		</section>
+		<div class="tabs scroll-x" role="tablist" aria-label="Views of the tree">
+			<button type="button" role="tab" id="outline-tab" data-tab="outline" aria-controls="outline-tab-panel">Outline</button>
+			<button type="button" role="tab" id="radial-tab" data-tab="radial" aria-controls="radial-tab-panel">Radial Tree</button>
+		</div>
+
+		<div id="outline-tab-panel" class="tab-panel" role="tabpanel" aria-labelledby="outline-tab" hidden>
+			<section id="tree-panel" class="panel" aria-labelledby="tree-title">
+				<div class="panel-head">
+					<h2 id="tree-title">MeSH Tree</h2>
+					<button id="collapse-all" type="button" class="button">Collapse All</button>
+				</div>
+				<div class="panel-body">
+					<div id="tree" class="tree"></div>
+					<div id="notes" class="notes"></div>
+				</div>
+			</section>
+		</div>
+
+		<div id="radial-tab-panel" class="tab-panel" role="tabpanel" aria-labelledby="radial-tab" hidden>
+			<section id="radial-panel" class="panel" aria-labelledby="radial-title">
+				<div class="panel-head">
+					<h2 id="radial-title">Radial Tree</h2>
+				</div>
+				<p class="lead">One branch of the tree, from the term in the middle outward. A bigger dot has more papers. Choose a term with › to put it in the middle.</p>
+				<div class="panel-body">
+					<nav id="radial-breadcrumb" class="breadcrumb" aria-label="Where the branch is in the tree"></nav>
+					<div id="radial-chart" class="chart radial-tree"></div>
+					<p id="radial-picked" class="picked"></p>
+					<div id="radial-notes" class="notes"></div>
+				</div>
+			</section>
+		</div>
 	</main>
 
 	<footer class="page-footer">
@@ -62,6 +84,8 @@
 	<script src="js/panel.js"></script>
 	<script src="js/nav.js"></script>
 	<script src="js/term-picker.js"></script>
+	<script src="js/charts/shared.js"></script>
+	<script src="js/charts/radial-tree.js"></script>
 	<script src="js/pages/tree.js"></script>
 </body>
 </html>

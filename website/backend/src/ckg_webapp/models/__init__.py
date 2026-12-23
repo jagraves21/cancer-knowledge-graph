@@ -68,6 +68,7 @@ from .reporter import (
 from .tree import (
 	LocationModel,
 	PlaceModel,
+	TreeBranchResponse,
 	TreeChildrenResponse,
 	TreeLocationsResponse,
 	TreeNodeModel,
@@ -134,6 +135,7 @@ __all__ = [
 	"PeriodModel",
 	"LocationModel",
 	"PlaceModel",
+	"TreeBranchResponse",
 	"TreeChildrenResponse",
 	"TreeLocationsResponse",
 	"TreeNodeModel",
