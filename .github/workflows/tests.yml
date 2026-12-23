@@ -18,7 +18,8 @@ concurrency:
 jobs:
   # Work out which workspace packages are affected by this change:
   # packages with changed files, plus every package that depends on
-  # them. New packages are discovered from the workspace members, so
+  # them. A change to the website alone runs only the backend's tests
+  # of the website. New packages are discovered from the workspace members, so
   # this file never needs a package list.
   #
   # The linter runs here too, rather than in a job of its own, because
@@ -73,7 +74,7 @@ jobs:
     # Run even if the linter failed, so one push shows every problem.
     if: ${{ !cancelled() && needs.check.outputs.any == 'true' }}
     runs-on: ubuntu-latest
-    name: test ${{ matrix.package.path }} (py${{ matrix.python-version }})
+    name: test ${{ matrix.package.tests }} (py${{ matrix.python-version }})
     strategy:
       fail-fast: false
       matrix:
@@ -86,7 +87,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
           enable-cache: true
       - run: uv sync --all-packages --locked
-      - run: uv run pytest ${{ matrix.package.path }}
+      - run: uv run pytest ${{ matrix.package.tests }}
 
   # The single required status check for branch protection. It passes
   # when every job above passed or was skipped because nothing it
