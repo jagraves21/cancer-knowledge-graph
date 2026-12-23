@@ -1065,11 +1065,14 @@ td.text {
 	color: var(--text-secondary);
 }
 
+/* Left as a table cell, not made a flex box, so it is as tall as its row even when empty. */
 td.actions {
-	display: flex;
-	gap: 12px;
-	align-items: center;
-	justify-content: flex-end;
+	text-align: right;
+	white-space: nowrap;
+}
+
+td.actions > * + * {
+	margin-left: 12px;
 }
 
 /* Horizontal bars of signed changes. */
