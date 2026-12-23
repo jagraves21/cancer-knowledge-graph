@@ -39,7 +39,7 @@ The full build also keeps its copy of the site's download in `data/clinicaltrial
 | File | One Row Per | What It Holds |
 |---|---|---|
 | `trials.parquet` | Trial | NCT ID, titles, study type, phases, status, dates, enrollment, sponsors, design, conditions, and countries |
-| `trial_mesh.parquet` | Trial and MeSH Term | `nct_id`, `ui`, and whether the term is a condition or a treatment |
+| `trial_mesh.parquet` | Trial and MeSH Term | `nct_id`, `ui`, the term's name, and whether it is a condition or a treatment |
 | `trial_interventions.parquet` | Trial and Treatment | Type and name, in the sponsor's words |
 | `trial_publications.parquet` | Trial and Paper | `nct_id`, `pmid`, and how the paper relates to the trial |
 | `trial_grants.parquet` | Trial and Grant | The grant number as written, the agency, and RePORTER's core project number |
