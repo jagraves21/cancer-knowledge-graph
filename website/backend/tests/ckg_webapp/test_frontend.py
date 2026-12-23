@@ -58,13 +58,36 @@ def test_page_loads_the_shared_scripts_first_and_its_own_script_last(page):
 
 
 @pytest.mark.parametrize("page", PAGES, ids=lambda page: page.name)
-def test_page_links_icons_that_exist(page):
-	icons = re.findall(r'<link rel="(?:icon|apple-touch-icon)" href="([^"]+)"', page.read_text(encoding="utf-8"))
+def test_page_links_the_icons_and_the_manifest(page):
+	links = re.findall(r'<link rel="(?:icon|apple-touch-icon|manifest)" href="([^"]+)"', page.read_text(encoding="utf-8"))
 
-	assert icons == ["favicon.ico", "favicon.svg", "apple-touch-icon.png"]
+	assert links == [
+		"icons/favicon.ico",
+		"icons/favicon-16x16.png",
+		"icons/favicon-32x32.png",
+		"icons/favicon.svg",
+		"icons/apple-touch-icon.png",
+		"site.webmanifest",
+	]
+
+	for link in links:
+		assert (FRONTEND / link).is_file(), link
+
+
+def test_manifest_lists_icons_of_the_sizes_it_says(stores, client_for):
+	response = client_for(settings_for(**stores), frontend=FRONTEND).get("/site.webmanifest")
+
+	assert response.status_code == 200
+	assert response.headers["content-type"].startswith("application/manifest+json")
+
+	icons = response.json()["icons"]
+
+	assert [icon["sizes"] for icon in icons] == ["192x192", "512x512"]
 
 	for icon in icons:
-		assert (FRONTEND / icon).is_file(), icon
+		header = (FRONTEND / icon["src"]).read_bytes()[:24]
+		# A PNG's width and height are two 4-byte numbers after its first 16 bytes.
+		assert "x".join(str(int.from_bytes(header[at : at + 4], "big")) for at in (16, 20)) == icon["sizes"]
 
 
 def test_navigation_links_only_pages_that_exist():
