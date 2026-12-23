@@ -19,21 +19,19 @@
 			<p class="site-name"><a href="./" title="Home"><img src="icons/favicon.svg" alt=""> Cancer Knowledge Graph</a></p>
 			<nav id="site-nav" class="site-nav" aria-label="Pages"></nav>
 		</div>
+		<div class="search">
+			<label for="term-search">Find a Cancer Term</label>
+			<input id="term-search" type="search" autocomplete="off"
+				placeholder="e.g. lung, breast, leukemia" aria-controls="search-results">
+			<ul id="search-results" class="search-results" hidden></ul>
+		</div>
+		<ul id="selected-terms" class="selected-terms" aria-label="Chosen terms"></ul>
 		<h1>PubMed Publications Over Time</h1>
 		<p class="lead">Compare how much is published about up to eight cancers, and whether each grows faster than research as a whole.</p>
 	</header>
 
 	<main>
-		<section class="controls" aria-label="Choose terms">
-			<div class="search">
-				<label for="term-search">Find a Cancer Term</label>
-				<input id="term-search" type="search" autocomplete="off"
-					placeholder="e.g. lung, breast, leukemia" aria-controls="search-results">
-				<ul id="search-results" class="search-results" hidden></ul>
-			</div>
-
-			<ul id="selected-terms" class="selected-terms" aria-label="Chosen terms"></ul>
-
+		<section class="controls" aria-label="Options">
 			<div class="options">
 				<label class="field">
 					<span>Show</span>

@@ -221,9 +221,14 @@ h3 {
 	max-width: 520px;
 }
 
-/* On a page about one term, the search is above the term's name. */
-.page-header > .search {
+/* The search is at the top of every page that has one, with the chosen terms under it. */
+.page-header > .search,
+.page-header > .selected-terms:not(:empty) {
 	margin-bottom: 16px;
+}
+
+.page-header > .search:has(+ .selected-terms:not(:empty)) {
+	margin-bottom: 8px;
 }
 
 .search label {

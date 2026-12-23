@@ -19,6 +19,13 @@
 			<p class="site-name"><a href="./" title="Home"><img src="icons/favicon.svg" alt=""> Cancer Knowledge Graph</a></p>
 			<nav id="site-nav" class="site-nav" aria-label="Pages"></nav>
 		</div>
+		<div class="search">
+			<label for="term-search">Find a Cancer Term</label>
+			<input id="term-search" type="search" autocomplete="off"
+				placeholder="e.g. lung, breast, leukemia" aria-controls="search-results">
+			<ul id="search-results" class="search-results" hidden></ul>
+		</div>
+		<ul id="selected-terms" class="selected-terms" aria-label="Chosen term"></ul>
 		<h1>Where Cancer Research Is Moving</h1>
 		<p class="lead">Every cancer term at once: what is gaining ground, what is losing it, and what NIH spends.</p>
 	</header>
@@ -36,15 +43,6 @@
 		</div>
 
 		<section class="controls" aria-label="Options">
-			<div class="search" data-tabs="growth dollars trials map ranks">
-				<label for="term-search">Find a Cancer Term</label>
-				<input id="term-search" type="search" autocomplete="off"
-					placeholder="e.g. lung, breast, leukemia" aria-controls="search-results">
-				<ul id="search-results" class="search-results" hidden></ul>
-			</div>
-
-			<ul id="selected-terms" class="selected-terms" aria-label="Chosen term" data-tabs="growth dollars trials map ranks"></ul>
-
 			<div class="options">
 				<div class="field-group" data-tabs="growth map">
 					<label class="field">
