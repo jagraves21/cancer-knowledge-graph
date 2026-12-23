@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from .api import pubmed_router, reporter_router, status_router
+from .api import clinicaltrials_router, pubmed_router, reporter_router, status_router
 from .exceptions import StoreUnavailableError
 from .openapi import (
 	API_DESCRIPTION,
@@ -65,7 +65,7 @@ def create_app(settings, *, frontend=None, cors_origins=None):
 
 		return JSONResponse(status_code=503, content={"detail": str(exc)})
 
-	for router in (status_router, pubmed_router, reporter_router):
+	for router in (status_router, pubmed_router, reporter_router, clinicaltrials_router):
 		app.include_router(
 			router,
 			prefix=API_PREFIX,

@@ -32,6 +32,12 @@ cancer spending categories, and
 `GET /api/v1/reporter/term-papers?term=D008175` lists a term's papers
 with the NIH projects that list them, and
 `GET /api/v1/reporter/projects/R01CA288849` describes one project.
+
+## ClinicalTrials.gov
+
+Use `GET /api/v1/clinicaltrials/trials-per-year?term=D008175` for the
+interventional trials of a cancer term started each year, with the
+trials of any cancer term beside them.
 """
 
 OPENAPI_TAGS = [
@@ -46,5 +52,9 @@ OPENAPI_TAGS = [
 	{
 		"name": "RePORTER",
 		"description": "NIH's awards and the dollars behind them.",
+	},
+	{
+		"name": "ClinicalTrials.gov",
+		"description": "Clinical trials of cancer terms.",
 	},
 ]

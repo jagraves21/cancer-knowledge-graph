@@ -48,13 +48,14 @@ The website only reads data. It never downloads or builds any, and it opens ever
 
 ## Files the Website Uses
 
-The website reads three DuckDB files. Its config file, `website/backend/webapp.toml`, says where each one is. [`backend/examples/`](backend/examples/) has one to copy for every pair of builds in the guides.
+The website reads four DuckDB files. Its config file, `website/backend/webapp.toml`, says where each one is. [`backend/examples/`](backend/examples/) has one to copy for every pair of PubMed and RePORTER builds in the guides.
 
 | Database | Made By | Tables It Reads | What They Are For |
 |---|---|---|---|
 | `mesh.duckdb` | [Setting Up MeSH](../docs/local-setup/mesh.md) | `descriptors` and `tree_numbers` | Finding terms by name, and knowing which terms are under which. |
 | `pubmed.duckdb` | [Setting Up PubMed](../docs/local-setup/pubmed.md) | `articles` and `article_mesh` | Counting papers by year, term, kind of research, and funder. |
 | `reporter.duckdb` | [Setting Up RePORTER](../docs/local-setup/reporter.md) | `projects` and `project_publications` | NIH's dollars, who received them, and the papers each project lists. |
+| `clinicaltrials.duckdb` | [Setting Up ClinicalTrials.gov](../docs/local-setup/clinicaltrials.md) | `trials` and `trial_mesh` | Counting clinical trials by year and term. No page shows them yet. |
 
 ## Files the Website Ignores
 
@@ -66,7 +67,7 @@ These files are built too, but no page or API route in the current version reads
 | `latest` in `pubmed.duckdb` | [Setting Up PubMed](../docs/local-setup/pubmed.md) | Which input file each paper's newest record came from. |
 | `clinical_studies` in `reporter.duckdb` | [Setting Up RePORTER](../docs/local-setup/reporter.md) | The clinical studies NIH ties to each project. |
 | `patents` in `reporter.duckdb` | [Setting Up RePORTER](../docs/local-setup/reporter.md) | The patents NIH ties to each project. |
-| `clinicaltrials.duckdb` | [Setting Up ClinicalTrials.gov](../docs/local-setup/clinicaltrials.md) | Clinical trials, and their MeSH terms, treatments, papers, and grants. |
+| `trial_interventions`, `trial_publications`, and `trial_grants` in `clinicaltrials.duckdb` | [Setting Up ClinicalTrials.gov](../docs/local-setup/clinicaltrials.md) | The treatments, papers, and grants of each clinical trial. |
 | `database_info` in every database | Every Guide | What each database was built from, for people to check. |
 | The Parquet files and `build.json` | Every Guide | Making the DuckDB files. The website does not open them itself. |
 | `neoplasms.txt` | [Setting Up MeSH](../docs/local-setup/mesh.md) | Choosing which papers go into the RDF when PubMed is built. |
@@ -81,3 +82,4 @@ The server still starts, and `/api/v1/status` says which database is down.
 |---|---|
 | `mesh.duckdb` or `pubmed.duckdb` | No page can show its data. |
 | `reporter.duckdb` | Breakdown and Tree work in full. On Trends, Profile, and Landscape, a notice takes the place of the parts about NIH projects and dollars, and the rest works. |
+| `clinicaltrials.duckdb` | Every page works in full, because none shows trials yet. |

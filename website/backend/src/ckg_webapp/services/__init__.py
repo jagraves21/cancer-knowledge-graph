@@ -15,6 +15,7 @@ from .pubmed import (
 from .recipients import term_investigators, term_recipients
 from .reporter import cancer_term_dollars, dollars_per_year, term_dollars, term_dollars_by
 from .tree import tree_children, tree_locations
+from .trials import trial_totals, trials_per_year
 from .status import get_status
 
 
@@ -40,5 +41,7 @@ __all__ = [
 	"tree_children",
 	"tree_locations",
 	"term_year_counts",
+	"trial_totals",
+	"trials_per_year",
 	"yearly_totals",
 ]

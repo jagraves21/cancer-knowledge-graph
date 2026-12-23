@@ -4,7 +4,7 @@
 
 This guide makes **a DuckDB file** of the trials, and the MeSH terms, treatments, papers, and grants that go with them. It joins to the other databases on IDs they share: to MeSH on `ui`, to PubMed on `pmid`, and to RePORTER on `core_project_num`.
 
-The website does not use this database yet, so you can skip this guide if you only want the website.
+The website opens this database, but no page shows trials yet, so you can skip this guide if you only want the website.
 
 See [`sources/clinicaltrials/README.md`](../../sources/clinicaltrials/README.md) for every option and every column.
 
@@ -30,7 +30,7 @@ The quick build puts everything in `data/clinicaltrials/build-quick/`, and the f
 | Path in the Build Directory | What It Holds | Used By |
 |---|---|---|
 | `*.parquet` and `build.json` | Parquet Files and a Record of the Build | The DuckDB step |
-| `clinicaltrials.duckdb` | The `trials`, `trial_mesh`, `trial_interventions`, `trial_publications`, `trial_grants`, and `database_info` Tables | Your own queries |
+| `clinicaltrials.duckdb` | The `trials`, `trial_mesh`, `trial_interventions`, `trial_publications`, `trial_grants`, and `database_info` Tables | The website's API, and your own queries |
 
 The full build also keeps its copy of the site's download in `data/clinicaltrials/raw/`, which its build reads. The quick build keeps no copy. The build directory takes about 20 MB for the quick build and 270 MB for the full build. Folder names are up to you.
 

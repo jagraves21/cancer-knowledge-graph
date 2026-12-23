@@ -72,6 +72,11 @@ from .tree import (
 	TreeLocationsResponse,
 	TreeNodeModel,
 )
+from .trials import (
+	TermTrialsModel,
+	TrialsPerYearResponse,
+	YearTrialsModel,
+)
 from .status import (
 	GetStatusResponse,
 	StoreStatusModel,
@@ -131,4 +136,7 @@ __all__ = [
 	"TermSeriesModel",
 	"YearCountModel",
 	"YearTotalsModel",
+	"TermTrialsModel",
+	"TrialsPerYearResponse",
+	"YearTrialsModel",
 ]
