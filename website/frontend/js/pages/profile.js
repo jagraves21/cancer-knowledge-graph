@@ -19,7 +19,9 @@
  * term's trials that year. Treatments tested: a heatmap of the drugs or
  * techniques tested in the most of those trials (term-treatments). Where
  * trials are run: a line for each of the eight countries with a site in
- * the most of them (term-countries).
+ * the most of them (term-countries). Results reported: the trials that
+ * finished each year, stacked by whether their results are on
+ * ClinicalTrials.gov, in a paper, or neither (term-results).
  * All trials: the same trials as a list, latest first, a page at a time
  * (term-trials). Clicking one opens its trial panel (trials): dates, sponsor,
  * treatments, grants, and papers, with a link to ClinicalTrials.gov.
@@ -54,7 +56,7 @@
  * is first opened, and again only after the term or the filters change.
  *
  * The view is kept in the address bar
- * (profile.html?term=D008175&tab=research&measure=share&other=1&branch=E&tmeasure=papers&tby=status&trials=share&tbranch=E&treatments=trials&countries=trials&funders=country&fmeasure=papers&dby=institute&dmeasure=share&places=state&imeasure=new&narrower=0&major=1&from=2000&to=2020).
+ * (profile.html?term=D008175&tab=research&measure=share&other=1&branch=E&tmeasure=papers&tby=status&trials=share&tbranch=E&treatments=trials&countries=trials&results=trials&funders=country&fmeasure=papers&dby=institute&dmeasure=share&places=state&imeasure=new&narrower=0&major=1&from=2000&to=2020).
  * Without a term, the page shows Neoplasms.
  */
 
@@ -183,6 +185,13 @@
 	// Countries drawn as lines, one per color; the table lists more.
 	var COUNTRY_LINES = 8;
 
+	// Groups of Results Reported, as in TRIAL_SPLITS: posted results share one hue.
+	var RESULT_COLORS = {
+		"posted-and-paper": [1, -0.25],
+		"posted": [1, 0.35],
+		"paper": [2, 0],
+	};
+
 	// How far each phase's color goes toward black (negative) or white.
 	var PHASES = {"phase-4": -0.4, "phase-3": 0, "phase-2": 0.35, "phase-1": 0.65};
 
@@ -225,6 +234,13 @@
 		treatmentsNotes: document.getElementById("treatments-notes"),
 		treatmentsTable: document.getElementById("treatments-table"),
 		treatmentsTableTitle: document.getElementById("treatments-table-title"),
+		resultsMeasure: document.getElementById("results-measure"),
+		resultsMessage: document.getElementById("results-message"),
+		resultsLegend: document.getElementById("results-legend"),
+		resultsChart: document.getElementById("results-chart"),
+		resultsNotes: document.getElementById("results-notes"),
+		resultsTable: document.getElementById("results-table"),
+		resultsTableTitle: document.getElementById("results-table-title"),
 		countriesMeasure: document.getElementById("countries-measure"),
 		countriesMessage: document.getElementById("countries-message"),
 		countriesLegend: document.getElementById("countries-legend"),
@@ -317,6 +333,7 @@
 		trials: null, // the last term-trials-by response
 		treatments: null, // the last term-treatments response
 		countries: null, // the last term-countries response
+		results: null, // the last term-results response
 		trialList: null, // the last term-trials response
 		trial: null, // NCT ID of the open trial panel
 		trialBody: null, // the last trials response
@@ -375,6 +392,7 @@
 	var trials = section("trials-panel", {label: "Clinical Trials", data: TRIAL_DATA, group: trialsGroup, render: renderTrials});
 	var treatments = section("treatments-panel", {label: "Treatments Tested", data: TRIAL_DATA, group: trialsGroup, render: renderTreatments});
 	var countries = section("countries-panel", {label: "Where Trials Are Run", data: TRIAL_DATA, group: trialsGroup, render: renderCountries});
+	var results = section("results-panel", {label: "Results Reported", data: TRIAL_DATA, group: trialsGroup, render: renderResults});
 	var trialList = section("trial-list-panel", {label: "Trials", data: TRIAL_DATA, group: trialsGroup, render: renderTrialList});
 	var trial = section("trial-panel", {label: "the Trial", data: TRIAL_DATA, render: renderTrial});
 	var funding = section("funding-panel", {label: "Funders", data: "PubMed Data", render: renderFunding});
@@ -391,9 +409,9 @@
 		research: {loads: [refreshEvidence], sections: [evidence], params: ["measure", "other"]},
 		drugs: {loads: [refreshTopics], sections: [topics], params: ["branch", "tmeasure"]},
 		trials: {
-			loads: [refreshTrials, refreshTreatments, refreshCountries, function () { refreshTrialList(0); }],
-			sections: [trials, treatments, countries, trialList, trial],
-			params: ["tby", "trials", "tbranch", "treatments", "countries", "phase", "status"],
+			loads: [refreshTrials, refreshTreatments, refreshCountries, refreshResults, function () { refreshTrialList(0); }],
+			sections: [trials, treatments, countries, results, trialList, trial],
+			params: ["tby", "trials", "tbranch", "treatments", "countries", "results", "phase", "status"],
 		},
 		funding: {
 			loads: [loadNihDollars, refreshFunding, refreshDollars, refreshPlaces, refreshInvestigators],
@@ -444,6 +462,10 @@
 		elements.countriesMeasure.addEventListener("change", function () {
 			writeAddress();
 			countries.redraw();
+		});
+		elements.resultsMeasure.addEventListener("change", function () {
+			writeAddress();
+			results.redraw();
 		});
 		elements.fundersBy.addEventListener("change", refreshFunding);
 		elements.fundingMeasure.addEventListener("change", function () {
@@ -596,6 +618,7 @@
 			treatmentsBranch: elements.treatmentsBranch.value === "E" ? "E" : "D",
 			treatmentsMeasure: elements.treatmentsMeasure.value === "trials" ? "trials" : "share",
 			countriesMeasure: elements.countriesMeasure.value === "trials" ? "trials" : "share",
+			resultsMeasure: elements.resultsMeasure.value === "trials" ? "trials" : "share",
 			trialPhase: elements.trialListPhase.value,
 			trialStatus: elements.trialListStatus.value,
 			fundersBy: elements.fundersBy.value === "country" ? "country" : "agency",
@@ -1377,7 +1400,7 @@
 		var groups = result.groups.filter(function (group) { return group.total > 0; }).map(function (group) {
 			return {
 				name: group.name,
-				color: trialColor(result.by, group.id),
+				color: groupColor(TRIAL_SPLITS[result.by].colors[group.id]),
 				total: group.total,
 				values: group.counts.slice(first).map(function (item, index) {
 					var whole = result.counts[first + index].trials;
@@ -1398,26 +1421,27 @@
 			provisionalFrom: result.provisional_from,
 		});
 
-		renderTrialsLegend(groups);
+		renderGroupLegend(elements.trialsLegend, groups);
 		renderTrialsNotes(result, share);
-		renderTrialsTable(result, groups);
+		elements.trialsTableTitle.textContent = name + " Trials by " + TRIAL_SPLITS[result.by].column + ", " + result.start_year + " to " + result.end_year;
+		renderGroupTable(elements.trialsTable, groups, [TRIAL_SPLITS[result.by].column, "Trials", "Share of the Term"], "All " + name, result.total);
 	}
 
-	function trialColor(by, id) {
-		var color = TRIAL_SPLITS[by].colors[id];
-
+	// The color of a group given its [slot, shade]: how far the series color goes
+	// toward black (negative) or white. A group without one is gray.
+	function groupColor(color) {
 		return color ? d3.interpolateLab(util.colorFor(color[0]), color[1] < 0 ? "#000000" : "#ffffff")(Math.abs(color[1])) : null;
 	}
 
-	function renderTrialsLegend(groups) {
-		elements.trialsLegend.innerHTML = "";
+	function renderGroupLegend(element, groups) {
+		element.innerHTML = "";
 
 		groups.forEach(function (group) {
 			var item = document.createElement("li");
 
 			item.appendChild(colorSwatch(group.color));
 			item.appendChild(document.createTextNode(group.name));
-			elements.trialsLegend.appendChild(item);
+			element.appendChild(item);
 		});
 	}
 
@@ -1447,17 +1471,14 @@
 		panel.notes(elements.trialsNotes, notes);
 	}
 
-	// One row per group, over the whole range.
-	function renderTrialsTable(result, groups) {
-		var column = TRIAL_SPLITS[result.by].column;
-
-		elements.trialsTableTitle.textContent = result.term.name + " Trials by " + column + ", " + result.start_year + " to " + result.end_year;
-		elements.trialsTable.innerHTML = "";
+	// One row per group, over the whole range, and a total row.
+	function renderGroupTable(element, groups, columns, totalName, sum) {
+		element.innerHTML = "";
 
 		var table = document.createElement("table");
 		var head = table.createTHead().insertRow();
 
-		[column, "Trials", "Share of the Term"].forEach(function (text) {
+		columns.forEach(function (text) {
 			addCell(head, "th", text);
 		});
 
@@ -1470,15 +1491,15 @@
 			cell.appendChild(colorSwatch(group.color));
 			cell.appendChild(document.createTextNode(" " + group.name));
 			addCell(row, "td", util.formatNumber(group.total));
-			addCell(row, "td", util.formatPercent((100 * group.total) / result.total));
+			addCell(row, "td", util.formatPercent((100 * group.total) / sum));
 		});
 
 		var total = table.createTFoot().insertRow();
-		addCell(total, "td", "All " + result.term.name);
-		addCell(total, "td", util.formatNumber(result.total));
+		addCell(total, "td", totalName);
+		addCell(total, "td", util.formatNumber(sum));
 		addCell(total, "td", "100%");
 
-		elements.trialsTable.appendChild(table);
+		element.appendChild(table);
 	}
 
 	// ---- Treatments tested ----
@@ -1758,6 +1779,103 @@
 		addCell(total, "td", "100%");
 
 		elements.countriesTable.appendChild(table);
+	}
+
+	// ---- Results reported ----
+
+	function refreshResults() {
+		if (!yearsFit()) {
+			return;
+		}
+
+		var term = state.term.ui;
+		var chosen = options();
+
+		results.load(function () { return api.termResults(term, chosen); }, function (body) {
+			nameTerm(body.term);
+			state.results = body;
+		});
+	}
+
+	function renderResults() {
+		var result = state.results;
+		var name = result.term.name;
+
+		if (!result.total) {
+			results.empty("No clinical trials for " + name + " finished in this range.");
+			return;
+		}
+
+		var share = options().resultsMeasure === "share";
+		var first = 0;
+
+		if (share) {
+			first = result.counts.findIndex(function (item) { return item.trials >= MIN_SHARE_TRIALS; });
+
+			if (first === -1) {
+				share = false; // Shares are what the page opens with, so show something for a rare cancer.
+				first = 0;
+				results.warn("This shows trials, not shares: no year in this range has " + MIN_SHARE_TRIALS + " or more finished trials on " + name + ", too few for a share to mean much.");
+			}
+		}
+
+		var totals = {};
+
+		result.groups.forEach(function (group) { totals[group.id] = group.total; });
+
+		var groups = result.groups.filter(function (group) { return group.total > 0; }).map(function (group) {
+			return {
+				name: group.name,
+				color: groupColor(RESULT_COLORS[group.id]),
+				total: group.total,
+				values: group.counts.slice(first).map(function (item, index) {
+					var whole = result.counts[first + index].trials;
+					return {year: item.year, value: share ? (whole ? (100 * item.trials) / whole : null) : item.trials};
+				}),
+			};
+		});
+
+		elements.resultsMessage.textContent =
+			util.formatNumber(result.total) + " " + name + (result.total === 1 ? " trial" : " trials") + " finished from " + result.start_year + " to " + result.end_year + ". " +
+			util.formatPercent((100 * (totals["posted-and-paper"] + totals.posted)) / result.total) + " have results on ClinicalTrials.gov, " +
+			util.formatPercent((100 * totals.paper) / result.total) + " have only a paper, and " +
+			util.formatPercent((100 * totals.none) / result.total) + " have neither.";
+
+		// First group on top, as in the legend and the table.
+		stackedChart.draw(elements.resultsChart, groups.slice().reverse(), {
+			yLabel: share ? "% of Finished " + name + " Trials" : "Trials Finished per Year",
+			formatAxis: share ? function (v) { return d3.format("~g")(v) + "%"; } : d3.format(",~g"),
+			formatValue: share ? util.formatPercent : d3.format(",d"),
+			totalName: "All Finished " + name + " Trials",
+			provisionalFrom: result.provisional_from,
+		});
+
+		renderGroupLegend(elements.resultsLegend, groups);
+		renderResultsNotes(result, share);
+		elements.resultsTableTitle.textContent = "Results of " + name + " Trials Finished from " + result.start_year + " to " + result.end_year;
+		renderGroupTable(elements.resultsTable, groups, ["Results", "Trials", "Share of Finished Trials"], "All Finished", result.total);
+	}
+
+	function renderResultsNotes(result, share) {
+		var name = result.term.name;
+		var notes = [
+			"Years here are when a trial finished, not when it started: the day the last person was measured for its main outcome. A finished trial is completed or was stopped early (terminated), and those with no finish date are left out.",
+			"United States law has required results on ClinicalTrials.gov within about a year for many trials of drugs and devices that finished after December 26, 2007, which is why they jump in 2008. Many other trials, such as those run only in other countries, do not have to post them.",
+			"A paper is one the sponsor lists as reporting the trial, or one ClinicalTrials.gov found because it names the trial, which may not give its results. A paper that never mentions the trial's ID is missing, so Neither does not always mean unpublished.",
+		];
+
+		if (share) {
+			notes.push("Shares are of all " + name + " trials that finished each year, and begin in the first year with " + MIN_SHARE_TRIALS + " of them.");
+		}
+
+		if (result.provisional_from !== null && result.provisional_from <= result.end_year) {
+			notes.push(
+				"From " + result.provisional_from + " on, the numbers are provisional (shaded): " +
+				"results usually come a year or more after a trial finishes, so more of these trials will report them."
+			);
+		}
+
+		panel.notes(elements.resultsNotes, notes);
 	}
 
 	// ---- All trials ----
@@ -2645,6 +2763,7 @@
 		elements.treatmentsBranch.value = params.get("tbranch") === "E" ? "E" : "D";
 		elements.treatmentsMeasure.value = params.get("treatments") === "trials" ? "trials" : "share";
 		elements.countriesMeasure.value = params.get("countries") === "trials" ? "trials" : "share";
+		elements.resultsMeasure.value = params.get("results") === "trials" ? "trials" : "share";
 		chooseOption(elements.trialListPhase, params.get("phase"));
 		chooseOption(elements.trialListStatus, params.get("status"));
 		elements.fundersBy.value = params.get("funders") === "country" ? "country" : "agency";
@@ -2705,6 +2824,10 @@
 
 		if (chosen.countriesMeasure !== "share") {
 			params.set("countries", chosen.countriesMeasure);
+		}
+
+		if (chosen.resultsMeasure !== "share") {
+			params.set("results", chosen.resultsMeasure);
 		}
 
 		if (chosen.trialPhase) {

@@ -162,6 +162,7 @@ def test_api_paths_used_by_the_page_exist(client_for):
 		"/pubmed/tree/locations",
 		"/clinicaltrials/cancer-term-trials",
 		"/clinicaltrials/term-countries",
+		"/clinicaltrials/term-results",
 		"/clinicaltrials/term-treatments",
 		"/clinicaltrials/term-trials",
 		"/clinicaltrials/term-trials-by",

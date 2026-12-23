@@ -2127,6 +2127,86 @@ paths:
             application/json:
               example:
                 detail: 'Store ''clinicaltrials'' is unavailable: No file at data/clinicaltrials/build/clinicaltrials.duckdb'
+  /api/v1/clinicaltrials/term-results:
+    get:
+      tags:
+      - ClinicalTrials.gov
+      summary: Count a term's finished clinical trials by whether they reported results
+      description: Returns the term's finished trials, completed or terminated, by whether their results
+        are posted on ClinicalTrials.gov and whether a paper reports or names the trial. Years are when
+        each trial finished (its primary completion), not when it started, and finished trials with no
+        such date are left out. A paper the site found by the trial's ID counts too, and may not report
+        its results.
+      operationId: get_clinicaltrials_term_results
+      parameters:
+      - name: term
+        in: query
+        required: true
+        schema:
+          type: string
+          description: MeSH descriptor UI of the term.
+          examples:
+          - D008175
+          title: Term
+        description: MeSH descriptor UI of the term.
+      - name: include_narrower
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Also count trials of terms below the term in the MeSH tree.
+          default: true
+          title: Include Narrower
+        description: Also count trials of terms below the term in the MeSH tree.
+      - name: start_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: First year a trial finished.
+          title: Start Year
+        description: First year a trial finished.
+      - name: end_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: Last year a trial finished.
+          title: End Year
+        description: Last year a trial finished.
+      responses:
+        '200':
+          description: The term's finished trials per year, by whether results were reported.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TermResultsResponse'
+        '404':
+          description: The term is not a MeSH descriptor.
+          content:
+            application/json:
+              example:
+                detail: 'Not a MeSH descriptor: D999999'
+        '422':
+          description: A malformed UI, or start_year after end_year.
+          content:
+            application/json:
+              example:
+                detail: start_year (2020) is after end_year (2010)
+        '503':
+          description: The clinicaltrials or mesh store is not configured or could not be opened.
+          content:
+            application/json:
+              example:
+                detail: 'Store ''clinicaltrials'' is unavailable: No file at data/clinicaltrials/build/clinicaltrials.duckdb'
   /api/v1/clinicaltrials/term-trials:
     get:
       tags:
@@ -4755,6 +4835,73 @@ components:
       - unknown_total
       - abroad_total
       title: TermRecipientsResponse
+    TermResultsResponse:
+      properties:
+        term:
+          $ref: '#/components/schemas/NamedTermModel'
+          description: The term.
+        start_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Start Year
+          description: First year a trial finished; null when the term has no finished trials.
+          examples:
+          - 1990
+        end_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: End Year
+          description: Last year a trial finished; null when the term has no finished trials.
+          examples:
+          - 2026
+        include_narrower:
+          type: boolean
+          title: Include Narrower
+          description: Whether trials of narrower terms were counted.
+          examples:
+          - true
+        provisional_from:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Provisional From
+          description: First of the newest years in the data. Results come a year or more after a trial
+            finishes, so these years' shares will still rise. Null when the store has no trials.
+          examples:
+          - 2025
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          description: The term's trials that finished over the whole year range.
+          examples:
+          - 5100
+        counts:
+          items:
+            $ref: '#/components/schemas/YearTrialsModel'
+          type: array
+          title: Counts
+          description: The term's trials that finished each year, the base for shares.
+        groups:
+          items:
+            $ref: '#/components/schemas/TrialGroupModel'
+          type: array
+          title: Groups
+          description: posted-and-paper, posted, paper, and none, zeros included. Each trial is in one
+            group, so they add up to counts.
+      type: object
+      required:
+      - term
+      - start_year
+      - end_year
+      - include_narrower
+      - provisional_from
+      - total
+      - counts
+      - groups
+      title: TermResultsResponse
     TermSeriesModel:
       properties:
         ui:

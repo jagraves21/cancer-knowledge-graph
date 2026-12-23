@@ -36,6 +36,7 @@ def test_documents_every_route():
 		"/api/v1/pubmed/tree/locations",
 		"/api/v1/clinicaltrials/cancer-term-trials",
 		"/api/v1/clinicaltrials/term-countries",
+		"/api/v1/clinicaltrials/term-results",
 		"/api/v1/clinicaltrials/term-treatments",
 		"/api/v1/clinicaltrials/term-trials",
 		"/api/v1/clinicaltrials/term-trials-by",

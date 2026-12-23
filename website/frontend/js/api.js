@@ -449,6 +449,24 @@ var api = (function () {
 		return get("/clinicaltrials/term-countries", params);
 	}
 
+	// GET /api/v1/clinicaltrials/term-results: a term's finished trials per year, by whether
+	// their results were reported.
+	function termResults(ui, options) {
+		var params = new URLSearchParams();
+		params.set("term", ui);
+		params.set("include_narrower", options.includeNarrower ? "true" : "false");
+
+		if (options.startYear) {
+			params.set("start_year", String(options.startYear));
+		}
+
+		if (options.endYear) {
+			params.set("end_year", String(options.endYear));
+		}
+
+		return get("/clinicaltrials/term-results", params);
+	}
+
 	// GET /api/v1/clinicaltrials/term-trials: a page of a term's trials, latest start first.
 	function termTrials(ui, options) {
 		var params = new URLSearchParams();
@@ -529,6 +547,7 @@ var api = (function () {
 		projectTrials: projectTrials,
 		termTrialsBy: termTrialsBy,
 		termCountries: termCountries,
+		termResults: termResults,
 		termTreatments: termTreatments,
 		termTrials: termTrials,
 		trial: trial,
