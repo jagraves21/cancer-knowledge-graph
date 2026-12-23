@@ -203,6 +203,33 @@
 				</div>
 			</section>
 
+			<section id="countries-panel" class="panel" aria-labelledby="countries-title">
+				<div class="panel-head">
+					<h2 id="countries-title">Where Trials Are Run</h2>
+				</div>
+				<div class="options">
+					<label class="field">
+						<span>Show</span>
+						<select id="countries-measure">
+							<option value="share">% of the Term's Trials</option>
+							<option value="trials">Trials</option>
+						</select>
+					</label>
+				</div>
+				<div class="panel-body">
+					<p id="countries-message" class="summary"></p>
+					<div class="view-chart">
+						<ul id="countries-legend" class="legend lines" aria-label="Countries"></ul>
+						<div id="countries-chart" class="chart"></div>
+					</div>
+					<div class="view-table">
+						<h3 id="countries-table-title">Countries</h3>
+						<div id="countries-table" class="table-wrap"></div>
+					</div>
+					<div id="countries-notes" class="notes"></div>
+				</div>
+			</section>
+
 			<section id="trial-list-panel" class="panel" aria-labelledby="trial-list-title">
 				<div class="panel-head">
 					<h2 id="trial-list-title">All Trials</h2>

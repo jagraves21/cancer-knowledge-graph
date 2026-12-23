@@ -119,6 +119,9 @@ DEFAULT_MIN_PAPERS = 100
 DEFAULT_TREATMENTS = 20
 MAX_TREATMENTS = 50
 
+DEFAULT_COUNTRIES = 20
+MAX_COUNTRIES = 250
+
 
 @dataclass(frozen=True)
 class TrialTotals:
@@ -173,6 +176,29 @@ class TermTreatments:
 	counts: list[tuple[int, int]]
 	with_treatment: int  # the term's trials with at least one treatment from the branch
 	treatments: list[TermSeries]
+
+
+@dataclass(frozen=True)
+class TrialCountry:
+	name: str
+	total: int
+	counts: list[tuple[int, int]]
+
+
+@dataclass(frozen=True)
+class TermCountries:
+	ui: str
+	name: str
+	start_year: int | None
+	end_year: int | None
+	include_narrower: bool
+	provisional_from: int | None
+	total: int
+	counts: list[tuple[int, int]]
+	with_country: int  # the term's trials that list a site
+	several_countries: int  # those with sites in more than one country
+	countries: list[TrialCountry]
+	other_countries: int  # countries not listed
 
 
 @dataclass(frozen=True)
@@ -467,21 +493,7 @@ def term_treatments(
 	check_years(start_year, end_year)
 	name = term_name(cursor, ui)
 
-	cursor.execute(
-		f"""
-		CREATE OR REPLACE TEMP TABLE term_trials AS
-		WITH expanded AS ({narrower_terms_sql(include_narrower)})
-		SELECT s.nct_id, s.year
-		FROM ({STARTED_SQL}) AS s
-		WHERE s.nct_id IN (
-				SELECT nct_id FROM clinicaltrials.trial_mesh
-				WHERE kind = 'condition' AND ui IN (SELECT narrower FROM expanded)
-			)
-			AND ($start::INTEGER IS NULL OR s.year >= $start)
-			AND ($end::INTEGER IS NULL OR s.year <= $end)
-		""",
-		{"uis": [ui], "start": start_year, "end": end_year},
-	)
+	_make_term_trials(cursor, ui, include_narrower, start_year, end_year)
 
 	try:
 		years = dict(cursor.execute("SELECT year, count(*) FROM term_trials GROUP BY year").fetchall())
@@ -548,6 +560,121 @@ def term_treatments(
 			)
 			for (negative, treatment_name, treatment), counts in sorted(by_treatment.items())
 		],
+	)
+
+
+def term_countries(
+	cursor,
+	ui,
+	totals,
+	*,
+	include_narrower=True,
+	start_year=None,
+	end_year=None,
+	limit=DEFAULT_COUNTRIES,
+):
+	"""The ``limit`` countries with a site in the most of a term's trials, per year.
+
+	A trial with sites in several countries counts once for each, so the
+	countries add up to more than the trials. They come with the most trials
+	first. A trial that lists no site counts for no country, only in the
+	total. The trials, years, and ``provisional_from`` are those of
+	``trials_per_year``.
+
+	Raises:
+		InvalidRequestError: ``start_year`` after ``end_year``.
+		NotFoundError: The UI is not a MeSH descriptor.
+	"""
+	check_years(start_year, end_year)
+	name = term_name(cursor, ui)
+	_make_term_trials(cursor, ui, include_narrower, start_year, end_year)
+
+	try:
+		years = dict(cursor.execute("SELECT year, count(*) FROM term_trials GROUP BY year").fetchall())
+
+		# A few of the site's names end in a space.
+		cursor.execute(
+			"""
+			CREATE OR REPLACE TEMP TABLE country_hits AS
+			SELECT DISTINCT nct_id, year, trim(country) AS name
+			FROM (
+				SELECT s.nct_id, s.year, unnest(t.countries) AS country
+				FROM term_trials AS s
+				JOIN clinicaltrials.trials AS t ON t.nct_id = s.nct_id
+			)
+			WHERE trim(country) <> ''
+			"""
+		)
+
+		country_count = cursor.execute("SELECT count(DISTINCT name) FROM country_hits").fetchone()[0]
+		with_country, several = cursor.execute(
+			"""
+			SELECT count(*), count(*) FILTER (WHERE countries > 1)
+			FROM (SELECT count(*) AS countries FROM country_hits GROUP BY nct_id)
+			"""
+		).fetchone()
+
+		rows = cursor.execute(
+			"""
+			WITH top AS (
+				SELECT name, count(*) AS total
+				FROM country_hits
+				GROUP BY name
+				ORDER BY total DESC, name
+				LIMIT $limit
+			)
+			SELECT top.name, top.total, h.year, count(*)
+			FROM top
+			JOIN country_hits AS h ON h.name = top.name
+			GROUP BY top.name, top.total, h.year
+			""",
+			{"limit": limit},
+		).fetchall()
+	finally:
+		cursor.execute("DROP TABLE IF EXISTS country_hits")
+		cursor.execute("DROP TABLE IF EXISTS term_trials")
+
+	first, last, span = _span(years, start_year, end_year)
+	by_country = {}
+
+	for country, total, year, trials in rows:
+		by_country.setdefault((-total, country), {})[year] = trials
+
+	return TermCountries(
+		ui=ui,
+		name=name,
+		start_year=first,
+		end_year=last,
+		include_narrower=include_narrower,
+		provisional_from=_provisional_from(totals.newest_year),
+		total=sum(years.values()),
+		counts=[(year, years.get(year, 0)) for year in span],
+		with_country=with_country,
+		several_countries=several,
+		countries=[
+			TrialCountry(name=country, total=-negative, counts=[(year, counts.get(year, 0)) for year in span])
+			for (negative, country), counts in sorted(by_country.items())
+		],
+		other_countries=country_count - len(by_country),
+	)
+
+
+def _make_term_trials(cursor, ui, include_narrower, start_year, end_year):
+	"""Put a term's trials in the temporary table ``term_trials``, for the caller to drop."""
+	cursor.execute(
+		f"""
+		CREATE OR REPLACE TEMP TABLE term_trials AS
+		WITH expanded AS ({narrower_terms_sql(include_narrower)})
+		SELECT s.nct_id, s.year
+		FROM ({STARTED_SQL}) AS s
+		WHERE s.nct_id IN (
+				SELECT nct_id FROM clinicaltrials.trial_mesh
+				WHERE kind = 'condition' AND ui IN (SELECT narrower FROM expanded)
+			)
+			AND ($start::INTEGER IS NULL OR s.year >= $start)
+			AND ($end::INTEGER IS NULL OR s.year <= $end)
+		""",
+		{"uis": [ui], "start": start_year, "end": end_year},
 	)
 
 

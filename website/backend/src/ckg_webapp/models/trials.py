@@ -234,6 +234,85 @@ class TermTreatmentsResponse(BaseModel):
 	)
 
 
+class TrialCountryModel(BaseModel):
+	name: str = Field(
+		description="The country, as ClinicalTrials.gov names it.",
+		examples=["China"],
+	)
+
+	total: int = Field(
+		ge=0,
+		description="The term's trials with a site there over the whole year range.",
+		examples=[2150],
+	)
+
+	counts: list[YearTrialsModel] = Field(
+		description="One entry per year from start_year to end_year, zeros included.",
+	)
+
+
+class TermCountriesResponse(BaseModel):
+	term: NamedTermModel = Field(
+		description="The term.",
+	)
+
+	start_year: int | None = Field(
+		description="First year counted; null when the term has no trials.",
+		examples=[1990],
+	)
+
+	end_year: int | None = Field(
+		description="Last year counted; null when the term has no trials.",
+		examples=[2026],
+	)
+
+	include_narrower: bool = Field(
+		description="Whether trials of narrower terms were counted.",
+		examples=[True],
+	)
+
+	provisional_from: int | None = Field(
+		description=(
+			"First of the newest years in the data. Many trials are registered "
+			"after they start, so these years' counts will still rise. Null when "
+			"the store has no trials."
+		),
+		examples=[2025],
+	)
+
+	total: int = Field(
+		ge=0,
+		description="The term's trials over the whole year range.",
+		examples=[9290],
+	)
+
+	with_country: int = Field(
+		ge=0,
+		description="Of those, the trials that list at least one site.",
+		examples=[8900],
+	)
+
+	several_countries: int = Field(
+		ge=0,
+		description="The trials with sites in more than one country.",
+		examples=[1500],
+	)
+
+	counts: list[YearTrialsModel] = Field(
+		description="The term's trials started each year, the base for shares.",
+	)
+
+	countries: list[TrialCountryModel] = Field(
+		description="The countries with a site in the most of the term's trials, most first, up to limit.",
+	)
+
+	other_countries: int = Field(
+		ge=0,
+		description="Countries with a trial that are past limit.",
+		examples=[70],
+	)
+
+
 class CancerTermTrialsModel(BaseModel):
 	ui: str = Field(description="MeSH descriptor UI of the term.", examples=["D008175"])
 
