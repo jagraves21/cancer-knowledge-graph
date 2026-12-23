@@ -38,7 +38,8 @@ with the NIH projects that list them, and
 Use `GET /api/v1/clinicaltrials/trials-per-year?term=D008175` for the
 interventional trials of a cancer term started each year, with the
 trials of any cancer term beside them, and `term-trials-by` to split a
-term's trials by phase, status, or sponsor.
+term's trials by phase, status, or sponsor. `term-treatments` lists the
+drugs or techniques its trials test most.
 """
 
 OPENAPI_TAGS = [

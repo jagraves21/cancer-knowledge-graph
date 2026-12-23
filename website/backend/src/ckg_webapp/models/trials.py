@@ -147,3 +147,88 @@ class TermTrialsByResponse(BaseModel):
 	groups: list[TrialGroupModel] = Field(
 		description="Every group of the split, zeros included. Each trial is in one group, so they add up to counts.",
 	)
+
+
+class TreatmentSeriesModel(BaseModel):
+	ui: str = Field(
+		description=(
+			"MeSH UI of the treatment: a descriptor (D and digits), or for many new "
+			"drugs a supplementary concept (C and digits)."
+		),
+		examples=["C582435"],
+	)
+
+	name: str = Field(
+		description="MeSH name.",
+		examples=["pembrolizumab"],
+	)
+
+	total: int = Field(
+		ge=0,
+		description="The term's trials of the treatment over the whole year range.",
+		examples=[569],
+	)
+
+	counts: list[YearTrialsModel] = Field(
+		description="One entry per year from start_year to end_year, zeros included.",
+	)
+
+
+class TermTreatmentsResponse(BaseModel):
+	term: NamedTermModel = Field(
+		description="The term.",
+	)
+
+	branch: str = Field(
+		description="D for drugs and chemicals, E for techniques and equipment.",
+		examples=["D"],
+	)
+
+	branch_name: str = Field(
+		description="The MeSH name of the branch.",
+		examples=["Chemicals and Drugs"],
+	)
+
+	start_year: int | None = Field(
+		description="First year counted; null when the term has no trials.",
+		examples=[1990],
+	)
+
+	end_year: int | None = Field(
+		description="Last year counted; null when the term has no trials.",
+		examples=[2026],
+	)
+
+	include_narrower: bool = Field(
+		description="Whether trials of narrower terms were counted.",
+		examples=[True],
+	)
+
+	provisional_from: int | None = Field(
+		description=(
+			"First of the newest years in the data. Many trials are registered "
+			"after they start, so these years' counts will still rise. Null when "
+			"the store has no trials."
+		),
+		examples=[2025],
+	)
+
+	total: int = Field(
+		ge=0,
+		description="The term's trials over the whole year range.",
+		examples=[9290],
+	)
+
+	with_treatment: int = Field(
+		ge=0,
+		description="Of those, the trials with at least one treatment from the branch.",
+		examples=[5800],
+	)
+
+	counts: list[YearTrialsModel] = Field(
+		description="The term's trials started each year, the base for shares.",
+	)
+
+	treatments: list[TreatmentSeriesModel] = Field(
+		description="The treatments in the most of the term's trials, most first, up to limit.",
+	)
