@@ -57,7 +57,8 @@
  *
  * The view is kept in the address bar
  * (profile.html?term=D008175&tab=research&measure=share&other=1&branch=E&tmeasure=papers&tby=status&trials=share&tbranch=E&treatments=trials&countries=trials&results=trials&funders=country&fmeasure=papers&dby=institute&dmeasure=share&places=state&imeasure=new&narrower=0&major=1&from=2000&to=2020).
- * Without a term, the page shows Neoplasms.
+ * Without a term, the page shows Neoplasms. A link can end with a section
+ * of its tab to open there, such as #countries-panel.
  */
 
 (function () {
@@ -530,7 +531,40 @@
 		util.onRedraw(redrawTab);
 		util.checkStores(elements.message);
 		loadProvisional();
+		var anchor = window.location.hash.slice(1); // Before writeAddress drops it.
 		tabs.show(startTab);
+		scrollToSection(anchor);
+	}
+
+	// Brings a section of the open tab into view, and keeps it there while the
+	// sections above it load and grow, until the reader moves.
+	function scrollToSection(id) {
+		var roots = Array.from(document.querySelectorAll(".tab-panel:not([hidden]) .panel"));
+		var target = roots.find(function (root) { return root.id === id; });
+
+		if (!target) {
+			return;
+		}
+
+		var moves = ["wheel", "touchstart", "pointerdown", "keydown"];
+		var observer = new MutationObserver(follow);
+
+		function stop() {
+			observer.disconnect();
+			moves.forEach(function (name) { window.removeEventListener(name, stop); });
+		}
+
+		function follow() {
+			target.scrollIntoView({block: "start"});
+
+			if (!roots.some(function (root) { return root.dataset.state === "loading"; })) {
+				stop();
+			}
+		}
+
+		moves.forEach(function (name) { window.addEventListener(name, stop, {passive: true}); });
+		roots.forEach(function (root) { observer.observe(root, {attributes: true, attributeFilter: ["data-state"]}); });
+		follow();
 	}
 
 	function openTab(id) {

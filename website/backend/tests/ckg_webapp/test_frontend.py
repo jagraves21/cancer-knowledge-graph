@@ -100,6 +100,16 @@ def test_navigation_links_only_pages_that_exist():
 		assert (FRONTEND / ("index.html" if href == "./" else href)).is_file(), href
 
 
+def test_front_page_examples_open_sections_that_exist():
+	index = (FRONTEND / "index.html").read_text(encoding="utf-8")
+	anchors = re.findall(r'href="([\w.]+)\?[^"#]*#([^"]+)"', index)
+
+	assert anchors
+
+	for page, section in anchors:
+		assert f'id="{section}"' in (FRONTEND / page).read_text(encoding="utf-8"), f"{page}#{section}"
+
+
 def test_links_to_other_websites_open_in_a_new_tab():
 	for page in PAGES:
 		for link in re.findall(r'<a\b[^>]*href="https?://[^>]*>', page.read_text(encoding="utf-8")):
