@@ -1350,6 +1350,15 @@ tfoot td:first-child {
 	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
 }
 
+/* A warning beside what was clicked. */
+.warning-at {
+	position: fixed;
+	z-index: 20;
+	max-width: min(340px, calc(100vw - 16px));
+	border-radius: 6px;
+	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+}
+
 .menu > * {
 	display: block;
 	width: 100%;

@@ -430,8 +430,8 @@
 				? [{y: 1, name: "Keeps Pace with Cancer Research"}]
 				: [{y: 1, name: "No Change"}, {y: 1 + body.growth, name: "All Cancer Papers " + scatterChart.formatRatio(1 + body.growth)}],
 			selected: chosenIds(),
-			onSelect: function (point) {
-				toggleTerm(growth, {ui: point.id, name: point.name});
+			onSelect: function (point, dot) {
+				toggleTerm({ui: point.id, name: point.name}, dot);
 			},
 			label: measure.axis + " from " + earlier + " to " + recent + " against papers a year, for every cancer term shown",
 		});
@@ -569,7 +569,7 @@
 
 		terms.forEach(function (term) {
 			var row = rows.insertRow();
-			termCell(row, term, growth, elements.growthTable);
+			termCell(row, term, elements.growthTable);
 			addCell(row, "td", d3.format(",.1~f")(term.earlier.per_year));
 			addCell(row, "td", d3.format(",.1~f")(term.recent.per_year));
 			addCell(row, "td", scatterChart.formatRatio(1 + term.growth));
@@ -638,8 +638,8 @@
 			formatX: util.formatDollars,
 			references: [{y: 1, name: "All Cancer Research, " + d3.format(",.2~f")(rate) + " per $1M"}],
 			selected: chosenIds(),
-			onSelect: function (point) {
-				toggleTerm(funding, {ui: point.id, name: point.name});
+			onSelect: function (point, dot) {
+				toggleTerm({ui: point.id, name: point.name}, dot);
 			},
 			label: "Papers per $1M against NIH dollars, " + years + ", for every cancer term shown",
 		});
@@ -718,7 +718,7 @@
 
 		body.terms.forEach(function (term) {
 			var row = rows.insertRow();
-			termCell(row, term, funding, elements.dollarsTable);
+			termCell(row, term, elements.dollarsTable);
 			addCell(row, "td", util.formatDollars(term.dollars));
 			addCell(row, "td", util.formatNumber(term.papers));
 			addCell(row, "td", d3.format(",.2~f")(perMillion(term)));
@@ -794,8 +794,8 @@
 			formatY: d3.format(",~r"),
 			references: [{perX: rate / 100, name: "All Cancer Research, " + formatRate(rate) + " Trials per 100 Papers"}],
 			selected: chosenIds(),
-			onSelect: function (point) {
-				toggleTerm(trials, {ui: point.id, name: point.name});
+			onSelect: function (point, dot) {
+				toggleTerm({ui: point.id, name: point.name}, dot);
 			},
 			label: "Trials started against papers, " + years + ", for every cancer term shown",
 		});
@@ -885,7 +885,7 @@
 			return perHundred(b) - perHundred(a) || b.papers - a.papers;
 		}).forEach(function (term) {
 			var row = rows.insertRow();
-			termCell(row, term, trials, elements.trialsTable);
+			termCell(row, term, elements.trialsTable);
 			addCell(row, "td", util.formatNumber(term.papers));
 			addCell(row, "td", util.formatNumber(term.trials));
 			addCell(row, "td", formatRate(perHundred(term)));
@@ -921,11 +921,11 @@
 		return picker.terms().map(function (term) { return term.ui; });
 	}
 
-	// A click on a dot, or on a name in a table: adds the term, or removes a chosen one.
-	function toggleTerm(section, term) {
+	// A click on a dot, or on a name in a table: adds the term, or removes a chosen
+	// one. Without room for it, a warning beside what was clicked (element) says so.
+	function toggleTerm(term, element) {
 		if (!picker.toggle(term)) {
-			section.redraw();
-			section.warn("You can choose up to " + nav.maxTerms + " terms. Remove one to add " + (term.name || "another") + ".");
+			layout.warnAt(element, "You can choose up to " + nav.maxTerms + " terms. Remove one to add " + (term.name || "another") + ".");
 		}
 	}
 
@@ -1555,7 +1555,7 @@
 
 			// The category's name is NIH's, so the term's own is looked up.
 			if (item.ui) {
-				termCell(row, {ui: item.ui, name: null}, categories, elements.categoriesTable, name);
+				termCell(row, {ui: item.ui, name: null}, elements.categoriesTable, name);
 			} else {
 				addCell(row, "td", name);
 			}
@@ -1585,13 +1585,13 @@
 
 	// The name of a table's row, which adds or removes its term as its dot does. The table is
 	// drawn again, so it goes back to where it was scrolled.
-	function termCell(row, term, section, table, text) {
+	function termCell(row, term, table, text) {
 		var cell = document.createElement("td");
 		var isChosen = chosenIds().indexOf(term.ui) !== -1;
 		var button = termButton(term, function () {
 			var top = table.scrollTop;
 
-			toggleTerm(section, term);
+			toggleTerm(term, button);
 			table.scrollTop = top;
 			table.querySelector('[data-term="' + term.ui + '"]').focus({preventScroll: true});
 		}, text);

@@ -22,7 +22,7 @@
  *   references       dashed lines with names: horizontal ones {y, name}, or the
  *                    line where y is always the same multiple of x, {perX, name}
  *   selected         the ids of the points to ring, and to name before any others
- *   onSelect(point)  called when a dot is clicked
+ *   onSelect(point, dot)  called when a dot is clicked, with its element
  *   label            what the chart shows, for screen readers
  */
 
@@ -190,7 +190,7 @@ var scatterChart = (function () {
 			.on("keydown", function (event, p) {
 				if (options.onSelect && (event.key === "Enter" || event.key === " ")) {
 					event.preventDefault();
-					options.onSelect(p);
+					options.onSelect(p, this);
 				}
 			});
 
@@ -203,7 +203,7 @@ var scatterChart = (function () {
 				var nearest = d3.least(points, distance);
 
 				if (distance(nearest) <= (event.pointerType === "mouse" ? RADIUS + 2 : TAP_DISTANCE)) {
-					options.onSelect(nearest);
+					options.onSelect(nearest, dots.filter(function (p) { return p === nearest; }).node());
 				}
 			});
 		}
