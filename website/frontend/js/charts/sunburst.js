@@ -31,7 +31,7 @@ var sunburstChart = (function () {
 	var RINGS = 3;
 	var NARROW_RINGS = 2; // On a phone, more rings would leave no room for names.
 	var MIDDLE = 0.76; // The radius of the middle, against the width of a ring.
-	var LINE_HEIGHT = 13;
+	var LINE_HEIGHT = chartParts.LINE_HEIGHT;
 	var MAX_LINES = 3;
 	var MOVE_MS = 600;
 
@@ -104,46 +104,6 @@ var sunburstChart = (function () {
 		}
 
 		return null;
-	}
-
-	// Splits a name into lines that fit a width, or null when it takes more lines than there is room for.
-	function wrap(text, name, width, maxLines) {
-		var lines = [];
-		var words = name.split(" ");
-		var line = "";
-
-		function fits(candidate) {
-			text.text(candidate);
-			return text.node().getComputedTextLength() <= width;
-		}
-
-		for (var i = 0; i < words.length; i++) {
-			var longer = line ? line + " " + words[i] : words[i];
-
-			if (fits(longer)) {
-				line = longer;
-			} else if (line && fits(words[i])) {
-				lines.push(line);
-				line = words[i];
-			} else {
-				return null;
-			}
-		}
-
-		lines.push(line);
-		return lines.length <= maxLines ? lines : null;
-	}
-
-	function writeLines(text, lines, className) {
-		text.text("");
-		lines.forEach(function (line, i) {
-			text.append("tspan")
-				.attr("class", className ? className(i) : null)
-				.attr("x", 0)
-				.attr("y", (i - (lines.length - 1) / 2) * LINE_HEIGHT)
-				.attr("dy", "0.35em")
-				.text(line);
-		});
 	}
 
 	function draw(container, root, options) {
@@ -219,7 +179,7 @@ var sunburstChart = (function () {
 			var name = d.item.name + (d.item.zoomable ? "\u00a0›" : ""); // The mark never starts a line.
 			var turn = degrees < 180 ? -90 : 90;
 			var maxLines = Math.min(MAX_LINES, Math.floor((2 * half * middle - 4) / LINE_HEIGHT));
-			var lines = maxLines > 0 ? wrap(text, name, ring - 10, maxLines) : null;
+			var lines = maxLines > 0 ? chartParts.wrap(text, name, ring - 10, maxLines) : null;
 
 			// Across the slice, more lines leave less width before the corners cross its edges.
 			for (var count = 1; !lines && count <= MAX_LINES; count++) {
@@ -228,7 +188,7 @@ var sunburstChart = (function () {
 
 				if (top < outer && bottom > inner) {
 					var room = Math.min(Math.sqrt(outer * outer - top * top), Math.tan(half) * bottom);
-					lines = wrap(text, name, 2 * room - 6, count);
+					lines = chartParts.wrap(text, name, 2 * room - 6, count);
 					turn = degrees > 90 && degrees < 270 ? 180 : 0;
 				}
 			}
@@ -238,13 +198,13 @@ var sunburstChart = (function () {
 				return;
 			}
 
-			writeLines(text, lines);
+			chartParts.writeLines(text, lines);
 			text.attr("transform", "rotate(" + degrees + ") translate(0," + -middle + ") rotate(" + turn + ")");
 		});
 
 		slices.filter(".selected").raise(); // So that its neighbors do not cover its outline.
 
-		drawMiddle(plot, root, edge(1), options, hadFocus);
+		chartParts.middle(plot, root, edge(1), options, hadFocus);
 
 		var tooltip = chartParts.tooltip(frame);
 
@@ -259,7 +219,7 @@ var sunburstChart = (function () {
 			.on("blur", tooltip.hide);
 
 		if (options.onSelect) {
-			onChosen(slices, function (d) { options.onSelect(d.item); });
+			chartParts.onChosen(slices, function (d) { options.onSelect(d.item); });
 		}
 
 		var from = moveFrom(before, root, places);
@@ -279,45 +239,6 @@ var sunburstChart = (function () {
 				.duration(150)
 				.style("opacity", 1);
 		}
-	}
-
-	// The root: its name and lines, and the way back up.
-	function drawMiddle(plot, root, radius, options, focus) {
-		var middle = plot.append("g")
-			.attr("class", options.onUp ? "middle zoomable" : "middle")
-			.attr("tabindex", options.onUp ? 0 : -1)
-			.attr("role", options.onUp ? "button" : null)
-			.attr("aria-label", options.onUp ? root.name + ", go up a level" : root.name);
-
-		middle.append("circle").attr("r", radius - 3);
-
-		var text = middle.append("text").attr("text-anchor", "middle").attr("class", "middle-name");
-		var name = wrap(text, root.name, radius * 1.6, 3) || [chartParts.truncate(root.name, Math.floor(radius / 4))];
-		var lines = name.concat(root.lines || [], options.onUp ? ["‹ Go Up"] : []);
-
-		writeLines(text, lines, function (i) {
-			return i < name.length ? "middle-name" : (options.onUp && i === lines.length - 1 ? "middle-up" : "middle-detail");
-		});
-
-		if (options.onUp) {
-			onChosen(middle, options.onUp);
-		}
-
-		// Choosing an item redraws the chart, which would lose the keyboard's place.
-		if (focus) {
-			middle.node().focus({preventScroll: true});
-		}
-	}
-
-	function onChosen(marks, choose) {
-		marks
-			.on("click", function (event, d) { choose(d); })
-			.on("keydown", function (event, d) {
-				if (event.key === "Enter" || event.key === " ") {
-					event.preventDefault();
-					choose(d);
-				}
-			});
 	}
 
 	return {

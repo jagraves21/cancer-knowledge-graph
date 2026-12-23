@@ -44,7 +44,7 @@ The website only reads data. It never downloads or builds any, and it opens ever
 | Breakdown (`breakdown.html`) | A term's papers per year, split by its subterms. | MeSH and PubMed |
 | Profile (`profile.html`) | A term's kinds of research, drugs, techniques, clinical trials, and funders, and where its NIH dollars go, each on its own tab. | MeSH, PubMed, RePORTER, and ClinicalTrials.gov |
 | Landscape (`landscape.html`) | Every cancer term at once: which are growing, how they rank, and what NIH spends on them, each on its own tab. | MeSH, PubMed, and RePORTER |
-| Tree (`tree.html`) | Where each term sits in the MeSH tree. | MeSH and PubMed |
+| Tree (`tree.html`) | Where each term sits in the MeSH tree, as an outline or a radial tree of one branch. | MeSH and PubMed |
 
 ## Files the Website Uses
 

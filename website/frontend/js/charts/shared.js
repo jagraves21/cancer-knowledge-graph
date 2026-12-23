@@ -11,12 +11,17 @@
  *   chartParts.tooltip(frame)                   a hover box: {show(title, rows, px, py), hide()}
  *   chartParts.hover(marks, container, show, hide)
  *                                               show on hover, and on a tap until the next tap elsewhere
+ *   chartParts.onChosen(marks, choose)          on a click, Enter, or Space
+ *   chartParts.middle(plot, root, radius, options, focus)
+ *                                               the middle of a round chart, with options.onUp to go up
  *   chartParts.rampLegend(container, shade, max, format, label)
  *                                               a shaded bar from 0 to max, above a chart
  *   chartParts.isNarrow(container)              whether to draw the phone version
  *   chartParts.textColor(fill)                  dark or light, whichever reads better on a color
  *   chartParts.truncate(text, length)
  *   chartParts.fit(texts, width)                shortens drawn names to a width in pixels
+ *   chartParts.wrap(text, name, width, maxLines) splits a name into lines that fit, or null
+ *   chartParts.writeLines(text, lines, className) writes those lines, LINE_HEIGHT apart
  *
  * A chart in a hidden tab or view has no width, so every chart draws
  * nothing then; the page draws it again once it is shown.
@@ -28,6 +33,7 @@ var chartParts = (function () {
 	var NARROW = 560;
 	var END_LABEL_WIDTH = 170;
 	var LABEL_GAP = 14;
+	var LINE_HEIGHT = 13; // between the lines of a wrapped name
 
 	function isNarrow(container) {
 		return container.clientWidth < NARROW;
@@ -313,7 +319,89 @@ var chartParts = (function () {
 		});
 	}
 
+	// Splits a name into lines that fit a width, or null when it takes more lines than there is room for.
+	function wrap(text, name, width, maxLines) {
+		var lines = [];
+		var words = name.split(" ");
+		var line = "";
+
+		function fits(candidate) {
+			text.text(candidate);
+			return text.node().getComputedTextLength() <= width;
+		}
+
+		for (var i = 0; i < words.length; i++) {
+			var longer = line ? line + " " + words[i] : words[i];
+
+			if (fits(longer)) {
+				line = longer;
+			} else if (line && fits(words[i])) {
+				lines.push(line);
+				line = words[i];
+			} else {
+				return null;
+			}
+		}
+
+		lines.push(line);
+		return lines.length <= maxLines ? lines : null;
+	}
+
+	// Writes lines one under the other, centered on the text's own place.
+	function writeLines(text, lines, className) {
+		text.text("");
+		lines.forEach(function (line, i) {
+			text.append("tspan")
+				.attr("class", className ? className(i) : null)
+				.attr("x", 0)
+				.attr("y", (i - (lines.length - 1) / 2) * LINE_HEIGHT)
+				.attr("dy", "0.35em")
+				.text(line);
+		});
+	}
+
+	// The middle of a round chart: the root's name and lines, and the way back up.
+	function middle(plot, root, radius, options, focus) {
+		var circle = plot.append("g")
+			.attr("class", options.onUp ? "middle zoomable" : "middle")
+			.attr("tabindex", options.onUp ? 0 : -1)
+			.attr("role", options.onUp ? "button" : null)
+			.attr("aria-label", options.onUp ? root.name + ", go up a level" : root.name);
+
+		circle.append("circle").attr("r", radius - 3);
+
+		var text = circle.append("text").attr("text-anchor", "middle").attr("class", "middle-name");
+		var name = wrap(text, root.name, radius * 1.6, 3) || [truncate(root.name, Math.floor(radius / 4))];
+		var lines = name.concat(root.lines || [], options.onUp ? ["‹ Go Up"] : []);
+
+		writeLines(text, lines, function (i) {
+			return i < name.length ? "middle-name" : (options.onUp && i === lines.length - 1 ? "middle-up" : "middle-detail");
+		});
+
+		if (options.onUp) {
+			onChosen(circle, options.onUp);
+		}
+
+		// Choosing an item redraws the chart, which would lose the keyboard's place.
+		if (focus) {
+			circle.node().focus({preventScroll: true});
+		}
+	}
+
+	// Calls choose for a mark that is clicked, or chosen with Enter or Space.
+	function onChosen(marks, choose) {
+		marks
+			.on("click", function (event, d) { choose(d); })
+			.on("keydown", function (event, d) {
+				if (event.key === "Enter" || event.key === " ") {
+					event.preventDefault();
+					choose(d);
+				}
+			});
+	}
+
 	return {
+		LINE_HEIGHT: LINE_HEIGHT,
 		axisTitle: axisTitle,
 		endLabels: endLabels,
 		fitsEndLabels: fitsEndLabels,
@@ -322,12 +410,16 @@ var chartParts = (function () {
 		hasProvisional: hasProvisional,
 		hover: hover,
 		isNarrow: isNarrow,
+		middle: middle,
+		onChosen: onChosen,
 		provisionalBand: provisionalBand,
 		rampLegend: rampLegend,
 		textColor: textColor,
 		tooltip: tooltip,
 		truncate: truncate,
 		valueAxis: valueAxis,
+		wrap: wrap,
+		writeLines: writeLines,
 		yearAxis: yearAxis,
 		yearScale: yearScale,
 	};

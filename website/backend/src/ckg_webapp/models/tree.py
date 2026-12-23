@@ -57,6 +57,38 @@ class TreeChildrenResponse(BaseModel):
 	)
 
 
+class TreeBranchResponse(BaseModel):
+	root: TreeNodeModel = Field(
+		description="The place the branch hangs from.",
+	)
+
+	ancestors: list[PlaceModel] = Field(
+		description="The places above root, from the top of its branch down.",
+	)
+
+	levels: int = Field(
+		ge=0,
+		description="How many levels under root are listed.",
+		examples=[2],
+	)
+
+	total_levels: int = Field(
+		ge=0,
+		description="How many levels there are under root.",
+		examples=[8],
+	)
+
+	total: int = Field(
+		ge=0,
+		description="How many places there are under root, at every level.",
+		examples=[1075],
+	)
+
+	places: list[TreeNodeModel] = Field(
+		description="The places on those levels, by tree number, so each comes after its parent.",
+	)
+
+
 class LocationModel(BaseModel):
 	tree_number: str = Field(
 		description="One place the term sits.",

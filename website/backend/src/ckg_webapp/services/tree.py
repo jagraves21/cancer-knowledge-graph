@@ -19,6 +19,9 @@ from ..exceptions import InvalidRequestError, NotFoundError
 
 TREE_NUMBER = re.compile(r"^[A-Z]\d{2}(\.\d{3})*$")
 
+DEFAULT_BRANCH_PLACES = 150
+MAX_BRANCH_PLACES = 500
+
 
 @dataclass(frozen=True)
 class Place:
@@ -42,6 +45,16 @@ class Children:
 	parent: Place
 	ancestors: list[Place]  # from the top of the tree down, not including parent
 	children: list[Node]
+
+
+@dataclass(frozen=True)
+class Branch:
+	root: Node
+	ancestors: list[Place]  # from the top of the tree down, not including root
+	levels: int  # levels under root that places covers
+	total_levels: int
+	total: int  # places under root at every level
+	places: list[Node]
 
 
 @dataclass(frozen=True)
@@ -88,39 +101,26 @@ def _places(cursor, tree_numbers):
 	return [found[number] for number in tree_numbers if number in found]
 
 
-def tree_children(cursor, parent):
-	"""The places directly under ``parent``, by tree number, each with its paper count.
-
-	Raises:
-		InvalidRequestError: ``parent`` is not shaped like a tree number.
-		NotFoundError: no descriptor has that tree number.
-	"""
-	if not TREE_NUMBER.match(parent):
-		raise InvalidRequestError(f"Not a tree number: {parent!r}")
-
-	place = _places(cursor, [parent])
-
-	if not place:
-		raise NotFoundError(f"No descriptor has tree number {parent}")
-
+def _nodes(cursor, tree_numbers):
+	"""The places in ``tree_numbers``, in tree number order, each with its paper count."""
 	rows = cursor.execute(
 		"""
-		WITH children AS (
+		WITH places AS (
 			SELECT t.tree_number, t.ui, d.name
 			FROM mesh.tree_numbers AS t
 			JOIN mesh.descriptors AS d ON d.ui = t.ui
-			WHERE t.parent = $parent
+			WHERE t.tree_number IN (SELECT unnest($numbers))
 		),
-		grandchildren AS (
+		below AS (
 			SELECT parent AS tree_number, count(*) AS child_count
 			FROM mesh.tree_numbers
-			WHERE parent IN (SELECT tree_number FROM children)
+			WHERE parent IN (SELECT tree_number FROM places)
 			GROUP BY parent
 		),
 		expanded AS (
-			SELECT DISTINCT c.ui AS term, n.ui AS narrower
-			FROM (SELECT DISTINCT ui FROM children) AS c
-			JOIN mesh.tree_numbers AS t ON t.ui = c.ui
+			SELECT DISTINCT p.ui AS term, n.ui AS narrower
+			FROM (SELECT DISTINCT ui FROM places) AS p
+			JOIN mesh.tree_numbers AS t ON t.ui = p.ui
 			JOIN mesh.tree_numbers AS n
 				ON n.tree_number = t.tree_number OR starts_with(n.tree_number, t.tree_number || '.')
 		),
@@ -131,34 +131,111 @@ def tree_children(cursor, parent):
 			GROUP BY e.term
 		)
 		SELECT
-			c.tree_number,
-			c.ui,
-			c.name,
-			coalesce(g.child_count, 0),
-			coalesce(n.papers, 0),
-			(SELECT list(tree_number ORDER BY tree_number) FROM mesh.tree_numbers AS t WHERE t.ui = c.ui)
-		FROM children AS c
-		LEFT JOIN grandchildren AS g USING (tree_number)
-		LEFT JOIN counts AS n USING (ui)
-		ORDER BY c.tree_number
+			p.tree_number,
+			p.ui,
+			p.name,
+			coalesce(b.child_count, 0),
+			coalesce(c.papers, 0),
+			(SELECT list(tree_number ORDER BY tree_number) FROM mesh.tree_numbers AS t WHERE t.ui = p.ui)
+		FROM places AS p
+		LEFT JOIN below AS b USING (tree_number)
+		LEFT JOIN counts AS c USING (ui)
+		ORDER BY p.tree_number
 		""",
-		{"parent": parent},
+		{"numbers": tree_numbers},
 	).fetchall()
 
+	return [
+		Node(
+			tree_number=number,
+			ui=ui,
+			name=name,
+			child_count=child_count,
+			papers=papers,
+			tree_numbers=list(numbers or []),
+		)
+		for number, ui, name, child_count, papers, numbers in rows
+	]
+
+
+def _place(cursor, tree_number):
+	"""The one place at ``tree_number``.
+
+	Raises:
+		InvalidRequestError: ``tree_number`` is not shaped like a tree number.
+		NotFoundError: no descriptor has that tree number.
+	"""
+	if not TREE_NUMBER.match(tree_number):
+		raise InvalidRequestError(f"Not a tree number: {tree_number!r}")
+
+	place = _places(cursor, [tree_number])
+
+	if not place:
+		raise NotFoundError(f"No descriptor has tree number {tree_number}")
+
+	return place[0]
+
+
+def tree_children(cursor, parent):
+	"""The places directly under ``parent``, by tree number, each with its paper count.
+
+	Raises:
+		InvalidRequestError: ``parent`` is not shaped like a tree number.
+		NotFoundError: no descriptor has that tree number.
+	"""
+	place = _place(cursor, parent)
+	numbers = cursor.execute("SELECT tree_number FROM mesh.tree_numbers WHERE parent = $parent", {"parent": parent}).fetchall()
+
 	return Children(
-		parent=place[0],
+		parent=place,
 		ancestors=_places(cursor, _prefixes(parent)),
-		children=[
-			Node(
-				tree_number=number,
-				ui=ui,
-				name=name,
-				child_count=child_count,
-				papers=papers,
-				tree_numbers=list(numbers or []),
-			)
-			for number, ui, name, child_count, papers, numbers in rows
-		],
+		children=_nodes(cursor, [number for (number,) in numbers]),
+	)
+
+
+def tree_branch(cursor, root, *, limit=DEFAULT_BRANCH_PLACES):
+	"""``root`` and the levels under it that together have at most ``limit`` places.
+
+	A level is given whole or not at all, and the first always is, however
+	many places it has. Every place comes after its parent.
+
+	Raises:
+		InvalidRequestError: ``root`` is not shaped like a tree number.
+		NotFoundError: no descriptor has that tree number.
+	"""
+	_place(cursor, root)
+	rows = cursor.execute(
+		"""
+		WITH RECURSIVE branch AS (
+			SELECT tree_number, 1 AS level FROM mesh.tree_numbers WHERE parent = $root
+			UNION ALL
+			SELECT t.tree_number, b.level + 1
+			FROM branch AS b
+			JOIN mesh.tree_numbers AS t ON t.parent = b.tree_number
+		)
+		SELECT level, list(tree_number) FROM branch GROUP BY level ORDER BY level
+		""",
+		{"root": root},
+	).fetchall()
+	shown = []
+	levels = 0
+
+	for level, numbers in rows:
+		if level > 1 and len(shown) + len(numbers) > limit:
+			break
+
+		shown += numbers
+		levels = level
+
+	nodes = _nodes(cursor, [root, *shown])
+
+	return Branch(
+		root=nodes[0],
+		ancestors=_places(cursor, _prefixes(root)),
+		levels=levels,
+		total_levels=len(rows),
+		total=sum(len(numbers) for _, numbers in rows),
+		places=nodes[1:],
 	)
 
 

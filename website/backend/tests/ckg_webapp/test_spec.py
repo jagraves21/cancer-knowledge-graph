@@ -31,6 +31,7 @@ def test_documents_every_route():
 		"/api/v1/pubmed/term-growth",
 		"/api/v1/pubmed/co-topics",
 		"/api/v1/pubmed/funding",
+		"/api/v1/pubmed/tree/branch",
 		"/api/v1/pubmed/tree/children",
 		"/api/v1/pubmed/tree/locations",
 		"/api/v1/clinicaltrials/term-treatments",

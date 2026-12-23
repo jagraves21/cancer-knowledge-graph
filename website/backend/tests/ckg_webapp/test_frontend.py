@@ -144,6 +144,7 @@ def test_api_paths_used_by_the_page_exist(client_for):
 		"/pubmed/term-growth",
 		"/pubmed/co-topics",
 		"/pubmed/funding",
+		"/pubmed/tree/branch",
 		"/pubmed/tree/children",
 		"/pubmed/tree/locations",
 		"/clinicaltrials/term-treatments",

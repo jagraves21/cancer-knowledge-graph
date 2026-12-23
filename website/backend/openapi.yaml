@@ -801,6 +801,63 @@ paths:
             application/json:
               example:
                 detail: 'Store ''mesh'' is unavailable: No file at data/mesh/build2026/mesh.duckdb'
+  /api/v1/pubmed/tree/branch:
+    get:
+      tags:
+      - PubMed
+      summary: List a branch of the MeSH tree, several levels at once
+      description: Returns a tree number and the places under it, as many whole levels as fit in limit
+        and always at least one, each as tree/children gives it. total and total_levels say how much there
+        is in all.
+      operationId: get_pubmed_tree_branch
+      parameters:
+      - name: root
+        in: query
+        required: false
+        schema:
+          type: string
+          description: The tree number at the top of the branch.
+          examples:
+          - C04.588.274
+          default: C04
+          title: Root
+        description: The tree number at the top of the branch.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 500
+          minimum: 1
+          description: Most places to list, unless the first level alone has more.
+          default: 150
+          title: Limit
+        description: Most places to list, unless the first level alone has more.
+      responses:
+        '200':
+          description: The branch, by tree number.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TreeBranchResponse'
+        '404':
+          description: No descriptor has the tree number.
+          content:
+            application/json:
+              example:
+                detail: No descriptor has tree number C04.999
+        '422':
+          description: A value that is not shaped like a tree number, or a limit out of range.
+          content:
+            application/json:
+              example:
+                detail: 'Not a tree number: ''C4'''
+        '503':
+          description: The pubmed or mesh store is not configured or could not be opened.
+          content:
+            application/json:
+              example:
+                detail: 'Store ''mesh'' is unavailable: No file at data/mesh/build2026/mesh.duckdb'
   /api/v1/pubmed/tree/locations:
     get:
       tags:
@@ -4586,6 +4643,53 @@ components:
       - total
       - counts
       title: TreatmentSeriesModel
+    TreeBranchResponse:
+      properties:
+        root:
+          $ref: '#/components/schemas/TreeNodeModel'
+          description: The place the branch hangs from.
+        ancestors:
+          items:
+            $ref: '#/components/schemas/PlaceModel'
+          type: array
+          title: Ancestors
+          description: The places above root, from the top of its branch down.
+        levels:
+          type: integer
+          minimum: 0.0
+          title: Levels
+          description: How many levels under root are listed.
+          examples:
+          - 2
+        total_levels:
+          type: integer
+          minimum: 0.0
+          title: Total Levels
+          description: How many levels there are under root.
+          examples:
+          - 8
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          description: How many places there are under root, at every level.
+          examples:
+          - 1075
+        places:
+          items:
+            $ref: '#/components/schemas/TreeNodeModel'
+          type: array
+          title: Places
+          description: The places on those levels, by tree number, so each comes after its parent.
+      type: object
+      required:
+      - root
+      - ancestors
+      - levels
+      - total_levels
+      - total
+      - places
+      title: TreeBranchResponse
     TreeChildrenResponse:
       properties:
         parent:
