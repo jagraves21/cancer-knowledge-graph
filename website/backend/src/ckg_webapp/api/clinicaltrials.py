@@ -32,12 +32,16 @@ from ..services import term_treatments, term_trials, term_trials_by, trial, tria
 from ..services.pubmed import MAX_TERMS
 from ..services.reporter import cancer_descriptors
 from ..services.trial_records import DEFAULT_TRIAL_PAPERS, DEFAULT_TRIALS, MAX_TRIAL_PAPERS, MAX_TRIALS
-from ..services.trials import DEFAULT_TREATMENTS, MAX_TREATMENTS, STORES, TREATMENT_BRANCHES
+from ..services.trials import DEFAULT_TREATMENTS, MAX_TREATMENTS, SPLITS, STORES, TREATMENT_BRANCHES
 from ..stores import Database
 from .dependencies import get_database
 
 
 logger = logging.getLogger(__name__)
+
+# The groups a list of trials can be filtered to: the ones term-trials-by counts.
+Phase = Literal[*SPLITS["phase"][1]]
+Status = Literal[*SPLITS["status"][1]]
 
 
 router = APIRouter(
@@ -360,7 +364,8 @@ def term_treatments_endpoint(
 	description=(
 		"Returns one page of the trials trials-per-year counts for one term, "
 		"latest start first: title, phase, status, start, lead sponsor, and "
-		"enrollment."
+		"enrollment. phase and status keep only the trials in that group of "
+		"term-trials-by."
 	),
 	operation_id="get_clinicaltrials_term_trials",
 	response_description="A page of the term's trials.",
@@ -370,7 +375,7 @@ def term_treatments_endpoint(
 			"content": {"application/json": {"example": {"detail": "Not a MeSH descriptor: D999999"}}},
 		},
 		422: {
-			"description": "A malformed UI, a limit or offset out of range, or start_year after end_year.",
+			"description": "A malformed UI, an unknown phase or status, a limit or offset out of range, or start_year after end_year.",
 			"content": {"application/json": {"example": {"detail": "start_year (2020) is after end_year (2010)"}}},
 		},
 		503: {
@@ -406,6 +411,14 @@ def term_trials_endpoint(
 		int | None,
 		Query(ge=1000, le=9999, description="Last start year to list."),
 	] = None,
+	phase: Annotated[
+		Phase | None,
+		Query(description="List only trials in this phase. none is trials without one, such as of a device."),
+	] = None,
+	status: Annotated[
+		Status | None,
+		Query(description="List only trials with this status on the day of the data."),
+	] = None,
 	limit: Annotated[
 		int,
 		Query(ge=1, le=MAX_TRIALS, description="Most trials to return."),
@@ -427,6 +440,8 @@ def term_trials_endpoint(
 			include_narrower=include_narrower,
 			start_year=start_year,
 			end_year=end_year,
+			phase=phase,
+			status=status,
 			limit=limit,
 			offset=offset,
 		)
@@ -442,6 +457,8 @@ def term_trials_endpoint(
 		include_narrower=result.include_narrower,
 		start_year=result.start_year,
 		end_year=result.end_year,
+		phase=result.phase,
+		status=result.status,
 		total=result.total,
 		offset=result.offset,
 		trials=[

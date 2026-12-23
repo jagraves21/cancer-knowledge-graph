@@ -1921,7 +1921,8 @@ paths:
       - ClinicalTrials.gov
       summary: List a term's clinical trials
       description: 'Returns one page of the trials trials-per-year counts for one term, latest start first:
-        title, phase, status, start, lead sponsor, and enrollment.'
+        title, phase, status, start, lead sponsor, and enrollment. phase and status keep only the trials
+        in that group of term-trials-by.'
       operationId: get_clinicaltrials_term_trials
       parameters:
       - name: term
@@ -1967,6 +1968,44 @@ paths:
           description: Last start year to list.
           title: End Year
         description: Last start year to list.
+      - name: phase
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - phase-4
+            - phase-3
+            - phase-2-3
+            - phase-2
+            - phase-1-2
+            - phase-1
+            - early-phase-1
+            - none
+            type: string
+          - type: 'null'
+          description: List only trials in this phase. none is trials without one, such as of a device.
+          title: Phase
+        description: List only trials in this phase. none is trials without one, such as of a device.
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - completed
+            - active
+            - recruiting
+            - not-yet-recruiting
+            - suspended
+            - terminated
+            - withdrawn
+            - unknown
+            type: string
+          - type: 'null'
+          description: List only trials with this status on the day of the data.
+          title: Status
+        description: List only trials with this status on the day of the data.
       - name: limit
         in: query
         required: false
@@ -2002,7 +2041,8 @@ paths:
               example:
                 detail: 'Not a MeSH descriptor: D999999'
         '422':
-          description: A malformed UI, a limit or offset out of range, or start_year after end_year.
+          description: A malformed UI, an unknown phase or status, a limit or offset out of range, or
+            start_year after end_year.
           content:
             application/json:
               example:
@@ -4347,11 +4387,27 @@ components:
           description: Last start year asked for, if any.
           examples:
           - 2026
+        phase:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Phase
+          description: Phase asked for, if any.
+          examples:
+          - phase-3
+        status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
+          description: Status asked for, if any.
+          examples:
+          - recruiting
         total:
           type: integer
           minimum: 0.0
           title: Total
-          description: The term's trials in the range.
+          description: The term's trials in the range, phase, and status.
           examples:
           - 9290
         offset:
@@ -4373,6 +4429,8 @@ components:
       - include_narrower
       - start_year
       - end_year
+      - phase
+      - status
       - total
       - offset
       - trials

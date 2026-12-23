@@ -147,6 +147,28 @@ def test_the_list_follows_the_filters_and_pages(client):
 	assert ids(client, limit=1, offset=1) == (2, ["NCT00000001"])
 
 
+def test_the_list_can_be_filtered_by_phase_and_status(client):
+	assert ids(client, phase="phase-3") == (1, ["NCT00000001"])
+	assert ids(client, phase="none") == (1, ["NCT00000002"])
+	assert ids(client, status="active") == (1, ["NCT00000001"])
+	assert ids(client, status="unknown") == (1, ["NCT00000002"])
+	assert ids(client, phase="phase-3", status="active") == (1, ["NCT00000001"])
+	assert ids(client, phase="phase-3", status="unknown") == (0, [])
+
+	body = client.get(TERM_TRIALS, params={"term": LUNG, "phase": "phase-3", "status": "active"}).json()
+
+	assert (body["phase"], body["status"]) == ("phase-3", "active")
+
+
+@pytest.mark.parametrize("by", ["phase", "status"])
+def test_a_filtered_total_is_the_groups_total(client, by):
+	groups = client.get(TERM_TRIALS + "-by", params={"term": LUNG, "by": by}).json()["groups"]
+
+	assert {group["id"]: ids(client, **{by: group["id"]})[0] for group in groups} == {
+		group["id"]: group["total"] for group in groups
+	}
+
+
 def test_one_trial(client):
 	body = client.get(TRIAL + "NCT00000001").json()
 
@@ -207,6 +229,8 @@ def test_other_ids_and_other_kinds_of_study(client):
 		(TERM_TRIALS, {"term": "lung"}, 422),
 		(TERM_TRIALS, {"term": LUNG, "limit": 101}, 422),
 		(TERM_TRIALS, {"term": LUNG, "start_year": 2022, "end_year": 2020}, 422),
+		(TERM_TRIALS, {"term": LUNG, "phase": "phase-9"}, 422),
+		(TERM_TRIALS, {"term": LUNG, "status": "RECRUITING"}, 422),
 		(TERM_TRIALS, {"term": "D999999"}, 404),
 		(TRIAL + "lung", {}, 422),
 		(TRIAL + "NCT00000001", {"offset": -1}, 422),

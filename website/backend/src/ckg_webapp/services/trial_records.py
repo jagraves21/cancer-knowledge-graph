@@ -12,7 +12,7 @@ title from the RePORTER store, when those are open.
 from dataclasses import dataclass
 from datetime import date
 
-from ..exceptions import NotFoundError
+from ..exceptions import InvalidRequestError, NotFoundError
 from .pubmed import narrower_terms_sql
 from .trials import SPLITS, STARTED_SQL, check_years, term_name
 
@@ -32,6 +32,7 @@ CODE_NAMES = {
 }
 
 _PHASE_SQL, _PHASE_NAMES = SPLITS["phase"]
+_STATUS_SQL, _STATUS_NAMES = SPLITS["status"]
 
 
 @dataclass(frozen=True)
@@ -61,6 +62,8 @@ class TermTrials:
 	include_narrower: bool
 	start_year: int | None
 	end_year: int | None
+	phase: str | None
+	status: str | None
 	total: int
 	offset: int
 	trials: list[TrialSummary]  # latest start first
@@ -125,16 +128,26 @@ def term_trials(
 	include_narrower=True,
 	start_year=None,
 	end_year=None,
+	phase=None,
+	status=None,
 	limit=DEFAULT_TRIALS,
 	offset=0,
 ):
 	"""The term's trials, latest start first, ``limit`` from ``offset``.
 
+	``phase`` and ``status`` keep only the trials in that group of the
+	split (``SPLITS``), so the total matches what ``term_trials_by`` counts.
+
 	Raises:
-		InvalidRequestError: ``start_year`` is after ``end_year``.
+		InvalidRequestError: ``start_year`` is after ``end_year``, or an unknown phase or status.
 		NotFoundError: ``ui`` is not a MeSH descriptor.
 	"""
 	check_years(start_year, end_year)
+
+	for option, value, names in (("phase", phase, _PHASE_NAMES), ("status", status, _STATUS_NAMES)):
+		if value is not None and value not in names:
+			raise InvalidRequestError(f"{option} must be one of {', '.join(names)}, not {value!r}")
+
 	name = term_name(cursor, ui)
 
 	cursor.execute(
@@ -149,8 +162,10 @@ def term_trials(
 			)
 			AND ($start::INTEGER IS NULL OR s.year >= $start)
 			AND ($end::INTEGER IS NULL OR s.year <= $end)
+			AND ($phase::VARCHAR IS NULL OR {_PHASE_SQL} = $phase)
+			AND ($status::VARCHAR IS NULL OR {_STATUS_SQL} = $status)
 		""",
-		{"uis": [ui], "start": start_year, "end": end_year},
+		{"uis": [ui], "start": start_year, "end": end_year, "phase": phase, "status": status},
 	)
 
 	try:
@@ -176,6 +191,8 @@ def term_trials(
 		include_narrower=include_narrower,
 		start_year=start_year,
 		end_year=end_year,
+		phase=phase,
+		status=status,
 		total=total,
 		offset=offset,
 		trials=[
