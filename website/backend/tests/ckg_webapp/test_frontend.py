@@ -100,6 +100,19 @@ def test_navigation_links_only_pages_that_exist():
 		assert (FRONTEND / ("index.html" if href == "./" else href)).is_file(), href
 
 
+def test_links_to_other_websites_open_in_a_new_tab():
+	for page in PAGES:
+		for link in re.findall(r'<a\b[^>]*href="https?://[^>]*>', page.read_text(encoding="utf-8")):
+			assert 'target="_blank"' in link and 'rel="noopener"' in link, f"{page.name}: {link}"
+
+	# Scripts make them only through util.outsideLink, from addresses in constants named ..._URL.
+	for script in (FRONTEND / "js").rglob("*.js"):
+		text = script.read_text(encoding="utf-8")
+
+		assert not re.search(r"""\.href = (\w+_URL\b|["']https?://)""", text), script.name
+		assert script.name == "util.js" or "_blank" not in text, script.name
+
+
 def test_example_configs_point_at_the_api():
 	one_server = (FRONTEND / "examples" / "one-server.js").read_text(encoding="utf-8")
 	two_servers = (FRONTEND / "examples" / "two-servers.js").read_text(encoding="utf-8")

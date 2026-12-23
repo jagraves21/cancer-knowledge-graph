@@ -27,6 +27,22 @@ var util = (function () {
 		return "$" + d3.format(",d")(value);
 	}
 
+	// A link to another website, which opens in a new tab so that this page stays as it was.
+	function outsideLink(address, text, title) {
+		var link = document.createElement("a");
+
+		link.href = address;
+		link.textContent = text;
+		link.target = "_blank";
+		link.rel = "noopener";
+
+		if (title) {
+			link.title = title;
+		}
+
+		return link;
+	}
+
 	// The term a page is about, as its heading and in the browser tab's title.
 	// A term from the address bar has no name until the first answer.
 	function showTerm(heading, term, page) {
@@ -118,6 +134,7 @@ var util = (function () {
 		formatNumber: formatNumber,
 		formatPercent: formatPercent,
 		onRedraw: onRedraw,
+		outsideLink: outsideLink,
 		parseYear: parseYear,
 		showTerm: showTerm,
 	};

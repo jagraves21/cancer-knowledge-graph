@@ -864,12 +864,8 @@
 		body.papers.forEach(function (paper) {
 			var row = rows.insertRow();
 			var cell = document.createElement("td");
-			var link = document.createElement("a");
 
-			link.href = PUBMED_URL + paper.pmid + "/";
-			link.textContent = "PMID " + paper.pmid;
-			link.title = "Open the Paper on PubMed";
-			cell.appendChild(link);
+			cell.appendChild(util.outsideLink(PUBMED_URL + paper.pmid + "/", "PMID " + paper.pmid, "Open the Paper on PubMed"));
 			row.appendChild(cell);
 
 			addCell(row, "td", paper.year === null ? "–" : String(paper.year)).dataset.label = "Year";
@@ -1027,12 +1023,7 @@
 		});
 
 		if (body.application_id !== null) {
-			var link = document.createElement("a");
-			link.href = REPORTER_URL + body.application_id;
-			link.textContent = "Open in NIH RePORTER";
-			link.target = "_blank";
-			link.rel = "noopener";
-			elements.grantLinks.appendChild(link);
+			elements.grantLinks.appendChild(util.outsideLink(REPORTER_URL + body.application_id, "Open in NIH RePORTER"));
 		}
 
 		renderGrantYears(body);
@@ -1136,21 +1127,19 @@
 		list.forEach(function (item) {
 			var row = rows.insertRow();
 			var cell = row.insertCell();
-			var link = document.createElement(item.in_clinicaltrials ? "button" : "a");
+			var link;
 
 			cell.className = "grants-cell";
-			link.textContent = item.nct_id;
 
 			if (item.in_clinicaltrials) {
+				link = document.createElement("button");
 				link.type = "button";
 				link.className = "link";
+				link.textContent = item.nct_id;
 				link.title = "Show This Trial's Details, Papers, and Grants";
 				link.addEventListener("click", function () { openTrial(item.nct_id, 0, elements.grantPanel); });
 			} else {
-				link.href = TRIAL_URL + item.nct_id;
-				link.title = "Open the Trial on ClinicalTrials.gov";
-				link.target = "_blank";
-				link.rel = "noopener";
+				link = util.outsideLink(TRIAL_URL + item.nct_id, item.nct_id, "Open the Trial on ClinicalTrials.gov");
 			}
 
 			cell.appendChild(link);
@@ -1178,12 +1167,8 @@
 		list.forEach(function (paper) {
 			var row = rows.insertRow();
 			var cell = document.createElement("td");
-			var link = document.createElement("a");
 
-			link.href = PUBMED_URL + paper.pmid + "/";
-			link.textContent = "PMID " + paper.pmid;
-			link.title = "Open the Paper on PubMed";
-			cell.appendChild(link);
+			cell.appendChild(util.outsideLink(PUBMED_URL + paper.pmid + "/", "PMID " + paper.pmid, "Open the Paper on PubMed"));
 			row.appendChild(cell);
 
 			addCell(row, "td", paper.year === null ? "–" : String(paper.year)).dataset.label = "Year";
@@ -1791,12 +1776,7 @@
 			}
 		});
 
-		var link = document.createElement("a");
-		link.href = TRIAL_URL + body.nct_id;
-		link.textContent = "Open in ClinicalTrials.gov";
-		link.target = "_blank";
-		link.rel = "noopener";
-		elements.trialLinks.appendChild(link);
+		elements.trialLinks.appendChild(util.outsideLink(TRIAL_URL + body.nct_id, "Open in ClinicalTrials.gov"));
 
 		renderTrialTreatments(body);
 		renderTrialGrants(body);
