@@ -17,8 +17,7 @@
  * share of all cancer trials. Trials have no major topics, so Major Topic
  * Only is turned off for them.
  *
- * Until a term is chosen the page offers examples and links to the other
- * pages instead of a chart.
+ * Until a term is chosen the page says how to start, instead of a chart.
  *
  * The chosen terms and options are kept in the address bar
  * (?term=D008175&term=D001943&narrower=0&major=1&from=2000&to=2020&measure=index&base=2000),

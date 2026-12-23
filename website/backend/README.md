@@ -997,7 +997,8 @@ A test fails when the committed file no longer matches the code.
 
 | Path | Purpose |
 | --- | --- |
-| `index.html` | The Trends page: term search, chosen terms, options, chart, notes, and table, and, until a term is chosen, examples that open the other pages. |
+| `index.html` | The home page: what the site is about, and examples that open the other pages. |
+| `trends.html` | The Trends page: term search, chosen terms, options, chart, notes, and table. |
 | `landscape.html` | The Landscape page: Rising and Falling (periods, measure, minimum papers, the scatter, the term picked, notes, and a table), Trials and Papers (years, fewest papers, the scatter, the term picked, notes, and a table), the Cancer Map (how to draw it, breadcrumb, color legend, sunburst or treemap, the term picked, and notes), Ranks by Decade (breadcrumb, bump chart, notes, and a table), and NIH's Cancer Categories (years, notes, and a table). |
 | `profile.html` | The Profile page: one term, its options, the evidence pipeline with a legend, notes, and a table of groups, Drugs and Techniques with a heatmap, notes, and a table, Clinical Trials with a stacked chart, a legend, notes, and a table, Treatments Tested with a heatmap, notes, and a table, Where Trials Are Run with a line chart, a legend, notes, and a table, Results Reported with a stacked chart, a legend, notes, and a table, All Trials with Phase and Status menus, a table, paging, notes, and the trial panel, and Funding with a line chart, notes, and a table, then NIH Dollars with a line chart, notes, and a table, and Papers and Their NIH Grants with a table, paging, notes, and the grant panel. |
 | `tree.html` | The Tree page: term search, the chosen term, and two tabs: Outline (Collapse All, the outline of the tree, and notes) and Radial Tree (breadcrumb, the chart, the term picked, and notes). |
@@ -1018,6 +1019,7 @@ A test fails when the committed file no longer matches the code.
 | `js/charts/sunburst.js` | `sunburstChart.draw`: three levels of a tree as rings around its root (two on a phone), with names where they fit, a tooltip, click to zoom or pick, the middle to go back up, and the rings moving from one view to the next. |
 | `js/charts/radial-tree.js` | `radialTreeChart.draw`: a radial tidy tree, with the root in the middle and each level on a ring further out, as many as leave room for names, dots sized by value, a tooltip, click to pick, and the middle to go back up. |
 | `js/charts/line.js` | `lineChart.draw`: the line chart of any yearly measure, with a hover line and tooltip, names at the line ends for up to four lines, dashed provisional years, and an optional gray reference line. |
+| `js/pages/home.js` | The home page's behavior: the navigation, the store check, and sending old links to the Trends page (`/?term=...`) on to `trends.html`. |
 | `js/pages/trends.js` | The Trends page's behavior: up to eight terms, options, the measures, the notes, the table, and the address bar. |
 | `js/pages/landscape.js` | The Landscape page's behavior: the growth scatter and its table, picking a term, dollars and papers, trials and papers, the cancer map and zooming through the tree, ranks by decade worked out from subterm counts, NIH's cancer categories, the notes, and the address bar. |
 | `js/pages/profile.js` | The Profile page's behavior: one term, the evidence pipeline in papers or shares, with or without other papers, the drugs and techniques heatmap, clinical trials by phase, status, or sponsor, the treatments tested heatmap, the lines of countries trials are run in, results reported, all trials a page at a time, the trial panel, the funding lines, NIH dollars in dollars or shares of NIH's, the papers and their grants a page at a time, the grant panel, the notes, the tables, and the address bar. |
@@ -1038,7 +1040,7 @@ A test fails when the committed file no longer matches the code.
 - **Trials** and **% of cancer trials** show the trials started on each term per year from `trials-per-year` (one request for all the terms, kept while they and the options stay the same), or their share of its `cancer_trials`. Shares start in the first year with 100 cancer trials, since few older trials are registered and one alone could be 100%. The provisional years are the trials' own, not the papers'. Trials have no major topics, so Major Topic Only is turned off while either is shown, and keeps its setting for the other measures.
 - **Major topic only** counts a paper only when the term is one of its main subjects, for the terms and for the totals behind the shares and the index alike. A note under the chart says so while it is on.
 - **Provisional years.** From `provisional_from` on, lines are dashed over a shaded band, the table marks those years, and a note explains why their counts will still rise.
-- **The address bar** holds the view (`/?term=D008175&term=D001943&narrower=0&major=1&from=2000&to=2020&measure=index&base=2000`), so it can be bookmarked or shared.
+- **The address bar** holds the view (`/trends.html?term=D008175&term=D001943&narrower=0&major=1&from=2000&to=2020&measure=index&base=2000`), so it can be bookmarked or shared.
 - **The table** under the chart has the same numbers in the chosen measure, newest year first, with totals for papers and the share over the whole range for the two shares.
 
 ## Code layout

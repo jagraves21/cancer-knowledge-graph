@@ -3,7 +3,7 @@
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>Trends · Cancer Knowledge Graph</title>
+	<title>Cancer Knowledge Graph</title>
 	<meta name="theme-color" content="#0b4f55">
 	<link rel="icon" href="icons/favicon.ico" sizes="48x48">
 	<link rel="icon" href="icons/favicon-16x16.png" type="image/png" sizes="16x16">
@@ -19,88 +19,30 @@
 			<p class="site-name"><a href="./" title="Home"><img src="icons/favicon.svg" alt=""> Cancer Knowledge Graph</a></p>
 			<nav id="site-nav" class="site-nav" aria-label="Pages"></nav>
 		</div>
-		<h1>PubMed Publications Over Time</h1>
-		<p class="lead">Compare how much is published about up to eight cancers, and whether each grows faster than research as a whole.</p>
+		<h1>Explore Cancer Research</h1>
+		<p class="lead">See how cancer research has changed over the years: what gets studied, what NIH pays for, and what is tested in clinical trials.</p>
 	</header>
 
 	<main>
-		<section class="controls" aria-label="Choose terms">
-			<div class="search">
-				<label for="term-search">Find a Cancer Term</label>
-				<input id="term-search" type="search" autocomplete="off"
-					placeholder="e.g. lung, breast, leukemia" aria-controls="search-results">
-				<ul id="search-results" class="search-results" hidden></ul>
-			</div>
-
-			<ul id="selected-terms" class="selected-terms" aria-label="Chosen terms"></ul>
-
-			<div class="options">
-				<label class="field">
-					<span>Show</span>
-					<select id="measure">
-						<option value="papers">Papers</option>
-						<option value="share-all">% of All Papers</option>
-						<option value="share-cancer">% of Cancer Papers</option>
-						<option value="index">Growth Index</option>
-						<option value="dollars">NIH Dollars</option>
-						<option value="share-nih">% of NIH Dollars</option>
-						<option value="trials">Trials</option>
-						<option value="share-trials">% of Cancer Trials</option>
-					</select>
-				</label>
-				<label id="base-year-label" class="field" hidden>
-					<span>Base Year</span>
-					<input id="base-year" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Auto">
-				</label>
-				<div class="filters">
-					<label class="checkbox">
-						<input id="include-narrower" type="checkbox" checked>
-						Include Narrower Terms
-					</label>
-					<label class="checkbox" title="Count a paper only when the term is one of its main subjects, not a passing mention.">
-						<input id="major-only" type="checkbox">
-						Major Topic Only
-					</label>
-					<div class="field">
-						<label for="start-year">From</label>
-						<input id="start-year" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="First">
-						<label for="end-year">to</label>
-						<input id="end-year" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Last">
-					</div>
-				</div>
-			</div>
-
-			<p id="year-error" class="field-error" role="alert"></p>
-		</section>
-
 		<div id="message" class="page-message" aria-live="polite"></div>
 
-		<section id="trends-panel" class="panel" aria-labelledby="panel-title">
-			<div class="panel-head">
-				<h2 id="panel-title">Papers per Year</h2>
-			</div>
-			<div class="panel-body">
-				<div class="view-chart">
-					<div id="chart" class="chart"></div>
-				</div>
-				<div class="view-table">
-					<div id="table" class="table-wrap"></div>
-				</div>
-				<div id="notes" class="notes"></div>
-			</div>
+		<section class="intro" aria-label="About this site">
+			<p>This site brings together three public sources: papers from PubMed, NIH grants from RePORTER, and clinical trials from ClinicalTrials.gov. Pick a cancer to see its papers, dollars, and trials, or look at every cancer at once.</p>
+			<p>Cancers go by their names in MeSH, the National Library of Medicine's list of medical subjects. Most are called neoplasms there, so lung cancer is Lung Neoplasms.</p>
 		</section>
 
-		<section id="start" class="start" hidden>
+		<section class="examples-section" aria-label="Examples">
 			<h2>Try a Comparison</h2>
 			<ul class="examples">
-				<li><a class="button" href="./?term=D008175&amp;term=D001943">Lung vs. Breast</a></li>
-				<li><a class="button" href="./?term=D010190&amp;term=D011471&amp;measure=share-cancer">Pancreatic vs. Prostate, as a Share of Cancer Papers</a></li>
-				<li><a class="button" href="./?term=D013274&amp;term=D008113&amp;term=D015179&amp;measure=index">Growth of Stomach, Liver, and Colorectal</a></li>
-				<li><a class="button" href="./?term=D008175&amp;term=D001943&amp;measure=trials&amp;from=2000&amp;to=2025">Clinical Trials on Lung vs. Breast</a></li>
+				<li><a class="button" href="trends.html?term=D008175&amp;term=D001943">Lung vs. Breast</a></li>
+				<li><a class="button" href="trends.html?term=D010190&amp;term=D011471&amp;measure=share-cancer">Pancreatic vs. Prostate, as a Share of Cancer Papers</a></li>
+				<li><a class="button" href="trends.html?term=D013274&amp;term=D008113&amp;term=D015179&amp;measure=index">Growth of Stomach, Liver, and Colorectal</a></li>
+				<li><a class="button" href="trends.html?term=D008175&amp;term=D001943&amp;measure=trials&amp;from=2000&amp;to=2025">Clinical Trials on Lung vs. Breast</a></li>
 			</ul>
 
 			<h2>Start with a Question</h2>
-			<ul class="page-cards">
+			<ul class="page-cards questions">
+				<li><a href="trends.html"><strong>Is a cancer studied more than it used to be?</strong> <span>Trends compares up to eight cancers by their papers, NIH dollars, and trials each year.</span></a></li>
 				<li><a href="landscape.html"><strong>Where is cancer research moving?</strong> <span>Landscape shows every cancer term at once: what is rising, what is falling, where NIH's dollars go, and what is tested in trials.</span></a></li>
 				<li><a href="profile.html"><strong>What kind of research does a cancer get?</strong> <span>Profile shows one term's drugs, clinical trials, funders, and grants.</span></a></li>
 				<li><a href="breakdown.html"><strong>What is behind a trend?</strong> <span>Breakdown splits one term's papers by its subterms.</span></a></li>
@@ -109,9 +51,9 @@
 
 			<h2>Or See Something Interesting</h2>
 			<ul class="page-cards">
-				<li><a href="./?term=D012514&amp;measure=share-cancer&amp;from=1970&amp;to=2025"><strong>The AIDS Epidemic in One Line</strong> <span>Kaposi sarcoma was a rare topic until the early 1980s. See its papers surge with AIDS, then fade.</span></a></li>
-				<li><a href="./?term=D007938&amp;term=D008175&amp;measure=share-cancer&amp;from=1970&amp;to=2025"><strong>When Lung Cancer Overtook Leukemia</strong> <span>Leukemia once had the larger share of cancer papers. See the two lines cross.</span></a></li>
-				<li><a href="./?term=D001943&amp;term=D011471&amp;term=D010190&amp;measure=dollars"><strong>Pancreatic Cancer Closes In on Prostate</strong> <span>NIH dollars for pancreatic cancer have climbed for decades, while prostate cancer's peaked around 2009. Breast cancer is there for scale.</span></a></li>
+				<li><a href="trends.html?term=D012514&amp;measure=share-cancer&amp;from=1970&amp;to=2025"><strong>The AIDS Epidemic in One Line</strong> <span>Kaposi sarcoma was a rare topic until the early 1980s. See its papers surge with AIDS, then fade.</span></a></li>
+				<li><a href="trends.html?term=D007938&amp;term=D008175&amp;measure=share-cancer&amp;from=1970&amp;to=2025"><strong>When Lung Cancer Overtook Leukemia</strong> <span>Leukemia once had the larger share of cancer papers. See the two lines cross.</span></a></li>
+				<li><a href="trends.html?term=D001943&amp;term=D011471&amp;term=D010190&amp;measure=dollars"><strong>Pancreatic Cancer Closes In on Prostate</strong> <span>NIH dollars for pancreatic cancer have climbed for decades, while prostate cancer's peaked around 2009. Breast cancer is there for scale.</span></a></li>
 				<li><a href="profile.html?term=D015464&amp;tab=drugs&amp;from=1985&amp;to=2025"><strong>The Drug That Changed a Leukemia</strong> <span>Imatinib was barely mentioned in chronic myeloid leukemia papers before 2000. See how quickly it took over.</span></a></li>
 				<li><a href="profile.html?term=D002289&amp;tab=drugs&amp;from=1985&amp;to=2025"><strong>From Chemotherapy to Immunotherapy</strong> <span>In non-small-cell lung cancer, see cisplatin fade as targeted drugs arrive, followed by immune checkpoint inhibitors.</span></a></li>
 				<li><a href="landscape.html?tab=ranks"><strong>Breast Cancer's Climb</strong> <span>Breast cancer ranked well down the list of body sites in the 1970s. See it rise to third.</span></a></li>
@@ -137,9 +79,6 @@
 	<script src="js/layout.js"></script>
 	<script src="js/panel.js"></script>
 	<script src="js/nav.js"></script>
-	<script src="js/term-picker.js"></script>
-	<script src="js/charts/shared.js"></script>
-	<script src="js/charts/line.js"></script>
-	<script src="js/pages/trends.js"></script>
+	<script src="js/pages/home.js"></script>
 </body>
 </html>

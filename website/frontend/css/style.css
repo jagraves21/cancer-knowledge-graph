@@ -756,7 +756,22 @@ summary {
 
 /* The Trends page before a term is chosen. */
 
-.start h2 {
+.start {
+	color: var(--text-secondary);
+}
+
+/* The home page */
+
+.intro {
+	max-width: 760px;
+	margin-top: 16px;
+}
+
+.intro p {
+	margin: 0 0 12px;
+}
+
+.examples-section h2 {
 	margin: 24px 0 10px;
 }
 
@@ -777,6 +792,11 @@ summary {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
 	gap: 12px;
+}
+
+/* One card per page, all in one row on a laptop. */
+.questions {
+	grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
 }
 
 .page-cards a {

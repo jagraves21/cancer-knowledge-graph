@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Trends · Cancer Knowledge Graph</title>
+	<meta name="theme-color" content="#0b4f55">
+	<link rel="icon" href="icons/favicon.ico" sizes="48x48">
+	<link rel="icon" href="icons/favicon-16x16.png" type="image/png" sizes="16x16">
+	<link rel="icon" href="icons/favicon-32x32.png" type="image/png" sizes="32x32">
+	<link rel="icon" href="icons/favicon.svg" type="image/svg+xml" sizes="any">
+	<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+	<link rel="manifest" href="site.webmanifest">
+	<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+	<header class="page-header">
+		<div class="site-bar">
+			<p class="site-name"><a href="./" title="Home"><img src="icons/favicon.svg" alt=""> Cancer Knowledge Graph</a></p>
+			<nav id="site-nav" class="site-nav" aria-label="Pages"></nav>
+		</div>
+		<h1>PubMed Publications Over Time</h1>
+		<p class="lead">Compare how much is published about up to eight cancers, and whether each grows faster than research as a whole.</p>
+	</header>
+
+	<main>
+		<section class="controls" aria-label="Choose terms">
+			<div class="search">
+				<label for="term-search">Find a Cancer Term</label>
+				<input id="term-search" type="search" autocomplete="off"
+					placeholder="e.g. lung, breast, leukemia" aria-controls="search-results">
+				<ul id="search-results" class="search-results" hidden></ul>
+			</div>
+
+			<ul id="selected-terms" class="selected-terms" aria-label="Chosen terms"></ul>
+
+			<div class="options">
+				<label class="field">
+					<span>Show</span>
+					<select id="measure">
+						<option value="papers">Papers</option>
+						<option value="share-all">% of All Papers</option>
+						<option value="share-cancer">% of Cancer Papers</option>
+						<option value="index">Growth Index</option>
+						<option value="dollars">NIH Dollars</option>
+						<option value="share-nih">% of NIH Dollars</option>
+						<option value="trials">Trials</option>
+						<option value="share-trials">% of Cancer Trials</option>
+					</select>
+				</label>
+				<label id="base-year-label" class="field" hidden>
+					<span>Base Year</span>
+					<input id="base-year" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Auto">
+				</label>
+				<div class="filters">
+					<label class="checkbox">
+						<input id="include-narrower" type="checkbox" checked>
+						Include Narrower Terms
+					</label>
+					<label class="checkbox" title="Count a paper only when the term is one of its main subjects, not a passing mention.">
+						<input id="major-only" type="checkbox">
+						Major Topic Only
+					</label>
+					<div class="field">
+						<label for="start-year">From</label>
+						<input id="start-year" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="First">
+						<label for="end-year">to</label>
+						<input id="end-year" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Last">
+					</div>
+				</div>
+			</div>
+
+			<p id="year-error" class="field-error" role="alert"></p>
+		</section>
+
+		<div id="message" class="page-message" aria-live="polite"></div>
+
+		<section id="trends-panel" class="panel" aria-labelledby="panel-title">
+			<div class="panel-head">
+				<h2 id="panel-title">Papers per Year</h2>
+			</div>
+			<div class="panel-body">
+				<div class="view-chart">
+					<div id="chart" class="chart"></div>
+				</div>
+				<div class="view-table">
+					<div id="table" class="table-wrap"></div>
+				</div>
+				<div id="notes" class="notes"></div>
+			</div>
+		</section>
+
+		<p id="start" class="start" hidden>Find a cancer term above to see its chart, or pick an example on the <a href="./">home page</a>.</p>
+	</main>
+
+	<footer class="page-footer">
+		Papers are counted from PubMed, NIH dollars from RePORTER, and trials from ClinicalTrials.gov, by MeSH term.
+		<a id="api-docs" href="/docs">API Documentation</a>
+	</footer>
+
+	<script src="vendor/d3/d3.min.js"></script>
+	<script src="config.js"></script>
+	<script src="js/api.js"></script>
+	<script src="js/util.js"></script>
+	<script src="js/layout.js"></script>
+	<script src="js/panel.js"></script>
+	<script src="js/nav.js"></script>
+	<script src="js/term-picker.js"></script>
+	<script src="js/charts/shared.js"></script>
+	<script src="js/charts/line.js"></script>
+	<script src="js/pages/trends.js"></script>
+</body>
+</html>
