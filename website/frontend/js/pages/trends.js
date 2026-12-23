@@ -752,5 +752,5 @@
 		nav.render(elements.nav, "trends");
 	}
 
-	start();
+	addressTerms.check(elements.message, start, {max: MAX_TERMS});
 })();

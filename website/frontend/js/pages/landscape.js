@@ -1692,5 +1692,5 @@
 		nav.render(elements.nav, "landscape");
 	}
 
-	start();
+	addressTerms.check(elements.message, start, {});
 })();

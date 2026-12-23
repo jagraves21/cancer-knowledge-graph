@@ -6,7 +6,8 @@
  * Links carry the chosen terms (the term=... parameters of the address
  * bar) to the next page, so a term stays chosen when you switch pages.
  * A page that shows one term uses the first. Call nav.render again after
- * the terms change, to update the links.
+ * the terms change, to update the links. nav.onRender(fn) calls fn after
+ * each time.
  *
  * A page is listed here only once it exists, so no link leads to an
  * empty page.
@@ -38,6 +39,12 @@ var nav = (function () {
 		{id: "map", title: "Cancer Map", tab: "map", description: "Where a Term Sits on the Cancer Map"},
 		{id: "ranks", title: "Ranks", tab: "ranks", description: "How a Term's Subterms Rank by Decade"},
 	];
+
+	var listeners = [];
+
+	function onRender(fn) {
+		listeners.push(fn);
+	}
 
 	function render(container, currentId) {
 		var terms = new URLSearchParams(window.location.search).getAll("term");
@@ -74,6 +81,8 @@ var nav = (function () {
 		if (current) {
 			layout.keepInView(list, current);
 		}
+
+		listeners.forEach(function (fn) { fn(); });
 	}
 
 	// The Tree page, opened at one place (at) or at every place of a term (ui).
@@ -141,6 +150,7 @@ var nav = (function () {
 	return {
 		pages: PAGES,
 		render: render,
+		onRender: onRender,
 		treeHref: treeHref,
 		termLinks: termLinks,
 		termMenu: termMenu,

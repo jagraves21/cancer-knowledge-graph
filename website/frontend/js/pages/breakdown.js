@@ -693,5 +693,5 @@
 		nav.render(elements.nav, "breakdown");
 	}
 
-	start();
+	addressTerms.check(elements.message, start, {instead: "Neoplasms is shown instead."});
 })();

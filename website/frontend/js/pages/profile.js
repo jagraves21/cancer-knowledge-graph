@@ -2926,5 +2926,5 @@
 		nav.render(elements.nav, "profile");
 	}
 
-	start();
+	addressTerms.check(elements.message, start, {instead: "Neoplasms is shown instead."});
 })();
