@@ -620,5 +620,5 @@
 		panel.show(elements.message, message);
 	}
 
-	start();
+	addressTerms.check(elements.message, start, {anyTerm: true});
 })();
