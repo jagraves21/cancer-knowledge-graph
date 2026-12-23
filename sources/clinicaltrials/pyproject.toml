@@ -1,12 +1,14 @@
 [project]
 name = "ckg-clinicaltrials"
 version = "0.1.0"
-description = "ClinicalTrials.gov source for CKG: downloads, sampling by trial, and a local mirror."
+description = "ClinicalTrials.gov source for CKG: downloads, sampling by trial, a local mirror, and Parquet builds."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
 dependencies = [
 	"ckg-utils",
+	# Writes Parquet. Its wheels cover macOS 10.15 on Intel.
+	"duckdb>=2.0.1",
 	# Progress bars in scripts/ (through ckg_utils.progress.TqdmProgress).
 	"tqdm",
 ]
