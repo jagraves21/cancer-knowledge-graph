@@ -135,6 +135,7 @@ def test_api_paths_used_by_the_page_exist(client_for):
 		"/pubmed/tree/children",
 		"/pubmed/tree/locations",
 		"/clinicaltrials/term-treatments",
+		"/clinicaltrials/term-trials",
 		"/clinicaltrials/term-trials-by",
 		"/clinicaltrials/trials-per-year",
 	):

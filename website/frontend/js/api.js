@@ -405,6 +405,36 @@ var api = (function () {
 		return get("/clinicaltrials/term-treatments", params);
 	}
 
+	// GET /api/v1/clinicaltrials/term-trials: a page of a term's trials, latest start first.
+	function termTrials(ui, options) {
+		var params = new URLSearchParams();
+		params.set("term", ui);
+		params.set("include_narrower", options.includeNarrower ? "true" : "false");
+
+		if (options.startYear) {
+			params.set("start_year", String(options.startYear));
+		}
+
+		if (options.endYear) {
+			params.set("end_year", String(options.endYear));
+		}
+
+		params.set("limit", String(options.limit || 25));
+		params.set("offset", String(options.offset || 0));
+
+		return get("/clinicaltrials/term-trials", params);
+	}
+
+	// GET /api/v1/clinicaltrials/trials/{nct_id}: one trial, with a page of its papers.
+	function trial(nctId, options) {
+		var params = new URLSearchParams();
+		options = options || {};
+		params.set("limit", String(options.limit || 25));
+		params.set("offset", String(options.offset || 0));
+
+		return get("/clinicaltrials/trials/" + encodeURIComponent(nctId), params);
+	}
+
 	// GET /api/v1/pubmed/tree/children: what sits directly under a tree number.
 	function treeChildren(parent) {
 		var params = new URLSearchParams();
@@ -436,6 +466,8 @@ var api = (function () {
 		project: project,
 		termTrialsBy: termTrialsBy,
 		termTreatments: termTreatments,
+		termTrials: termTrials,
+		trial: trial,
 		trialsPerYear: trialsPerYear,
 		coTopics: coTopics,
 		termGrowth: termGrowth,

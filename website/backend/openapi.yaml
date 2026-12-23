@@ -43,7 +43,8 @@ info:
     interventional trials of a cancer term started each year, with the
     trials of any cancer term beside them, and `term-trials-by` to split a
     term's trials by phase, status, or sponsor. `term-treatments` lists the
-    drugs or techniques its trials test most.
+    drugs or techniques its trials test most, `term-trials` the trials
+    themselves, and `trials/{nct_id}` everything about one of them.
   version: 0.1.0
 paths:
   /api/v1/status:
@@ -1910,6 +1911,172 @@ paths:
                 detail: start_year (2020) is after end_year (2010)
         '503':
           description: The clinicaltrials or mesh store is not configured or could not be opened.
+          content:
+            application/json:
+              example:
+                detail: 'Store ''clinicaltrials'' is unavailable: No file at data/clinicaltrials/build/clinicaltrials.duckdb'
+  /api/v1/clinicaltrials/term-trials:
+    get:
+      tags:
+      - ClinicalTrials.gov
+      summary: List a term's clinical trials
+      description: 'Returns one page of the trials trials-per-year counts for one term, latest start first:
+        title, phase, status, start, lead sponsor, and enrollment.'
+      operationId: get_clinicaltrials_term_trials
+      parameters:
+      - name: term
+        in: query
+        required: true
+        schema:
+          type: string
+          description: MeSH descriptor UI of the term.
+          examples:
+          - D008175
+          title: Term
+        description: MeSH descriptor UI of the term.
+      - name: include_narrower
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Also list trials of terms below the term in the MeSH tree.
+          default: true
+          title: Include Narrower
+        description: Also list trials of terms below the term in the MeSH tree.
+      - name: start_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: First start year to list.
+          title: Start Year
+        description: First start year to list.
+      - name: end_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: Last start year to list.
+          title: End Year
+        description: Last start year to list.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          description: Most trials to return.
+          default: 25
+          title: Limit
+        description: Most trials to return.
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          description: Trials to skip, for the next page.
+          default: 0
+          title: Offset
+        description: Trials to skip, for the next page.
+      responses:
+        '200':
+          description: A page of the term's trials.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TermTrialsListResponse'
+        '404':
+          description: The term is not a MeSH descriptor.
+          content:
+            application/json:
+              example:
+                detail: 'Not a MeSH descriptor: D999999'
+        '422':
+          description: A malformed UI, a limit or offset out of range, or start_year after end_year.
+          content:
+            application/json:
+              example:
+                detail: start_year (2020) is after end_year (2010)
+        '503':
+          description: The clinicaltrials or mesh store is not configured or could not be opened.
+          content:
+            application/json:
+              example:
+                detail: 'Store ''clinicaltrials'' is unavailable: No file at data/clinicaltrials/build/clinicaltrials.duckdb'
+  /api/v1/clinicaltrials/trials/{nct_id}:
+    get:
+      tags:
+      - ClinicalTrials.gov
+      summary: Describe one clinical trial, with its treatments, papers, and grants
+      description: Returns one trial by NCT ID, of any study type; an older or duplicate ID leads to the
+        trial it became. Papers are those the sponsor lists as reporting results and those whose PubMed
+        records name the trial, not the ones cited as background. They have a year and journal when the
+        PubMed store has them, and grants a title when the RePORTER store has the project; the route works
+        without either store.
+      operationId: get_clinicaltrials_trial
+      parameters:
+      - name: nct_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The trial's NCT ID.
+          examples:
+          - NCT02220894
+          title: Nct Id
+        description: The trial's NCT ID.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          description: Most papers to return.
+          default: 25
+          title: Limit
+        description: Most papers to return.
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          description: Papers to skip, for the next page.
+          default: 0
+          title: Offset
+        description: Papers to skip, for the next page.
+      responses:
+        '200':
+          description: The trial, with a page of its papers.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrialResponse'
+        '404':
+          description: The ClinicalTrials.gov store has no such trial.
+          content:
+            application/json:
+              example:
+                detail: 'Not a trial in the ClinicalTrials.gov store: NCT99999999'
+        '422':
+          description: A malformed NCT ID, or a limit or offset out of range.
+          content:
+            application/json:
+              example:
+                detail: 'Not an NCT ID: ''lung'''
+        '503':
+          description: The clinicaltrials store is not configured or could not be opened.
           content:
             application/json:
               example:
@@ -4153,6 +4320,63 @@ components:
       - counts
       - groups
       title: TermTrialsByResponse
+    TermTrialsListResponse:
+      properties:
+        term:
+          $ref: '#/components/schemas/NamedTermModel'
+          description: The term.
+        include_narrower:
+          type: boolean
+          title: Include Narrower
+          description: Whether trials of narrower terms were included.
+          examples:
+          - true
+        start_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Start Year
+          description: First start year asked for, if any.
+          examples:
+          - 2020
+        end_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: End Year
+          description: Last start year asked for, if any.
+          examples:
+          - 2026
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          description: The term's trials in the range.
+          examples:
+          - 9290
+        offset:
+          type: integer
+          minimum: 0.0
+          title: Offset
+          description: Trials skipped before these.
+          examples:
+          - 0
+        trials:
+          items:
+            $ref: '#/components/schemas/TrialSummaryModel'
+          type: array
+          title: Trials
+          description: Trials, latest start first, up to limit.
+      type: object
+      required:
+      - term
+      - include_narrower
+      - start_year
+      - end_year
+      - total
+      - offset
+      - trials
+      title: TermTrialsListResponse
     TermTrialsModel:
       properties:
         ui:
@@ -4407,6 +4631,72 @@ components:
       - papers
       - tree_numbers
       title: TreeNodeModel
+    TrialDateModel:
+      properties:
+        date:
+          type: string
+          title: Date
+          description: The day, or only the month when that is all the site gives.
+          examples:
+          - '2020-06-15'
+          - 2020-06
+        estimated:
+          type: boolean
+          title: Estimated
+          description: Whether the date is the sponsor's estimate.
+          examples:
+          - false
+      type: object
+      required:
+      - date
+      - estimated
+      title: TrialDateModel
+    TrialGrantModel:
+      properties:
+        grant_id:
+          type: string
+          title: Grant Id
+          description: Grant or contract number, as ClinicalTrials.gov writes it.
+          examples:
+          - U10CA180821
+        agency:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Agency
+          description: US agency, such as NIH; null for other funders.
+          examples:
+          - NIH
+        core_project_num:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Core Project Num
+          description: RePORTER core project number, when the ID is one.
+          examples:
+          - U10CA180821
+        in_reporter:
+          type: boolean
+          title: In Reporter
+          description: Whether the RePORTER store has the project.
+          examples:
+          - true
+        title:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Title
+          description: The project's title, when the RePORTER store has it.
+          examples:
+          - Alliance NCORP Research Base
+      type: object
+      required:
+      - grant_id
+      - agency
+      - core_project_num
+      - in_reporter
+      - title
+      title: TrialGrantModel
     TrialGroupModel:
       properties:
         id:
@@ -4441,6 +4731,346 @@ components:
       - total
       - counts
       title: TrialGroupModel
+    TrialPaperModel:
+      properties:
+        pmid:
+          type: integer
+          title: Pmid
+          description: PubMed ID.
+          examples:
+          - 30955977
+        reports_results:
+          type: boolean
+          title: Reports Results
+          description: True when the sponsor lists the paper as reporting the trial's results; false when
+            it was linked because its PubMed record names the trial.
+          examples:
+          - true
+        year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Year
+          description: Publication year, when the PubMed store has the paper.
+          examples:
+          - 2019
+        journal:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Journal
+          description: Journal, when the PubMed store has the paper.
+          examples:
+          - Lancet
+      type: object
+      required:
+      - pmid
+      - reports_results
+      - year
+      - journal
+      title: TrialPaperModel
+    TrialResponse:
+      properties:
+        nct_id:
+          type: string
+          title: Nct Id
+          description: ClinicalTrials.gov's ID.
+          examples:
+          - NCT02220894
+        title:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Title
+          description: Brief title.
+          examples:
+          - Study of Pembrolizumab Versus Chemotherapy in Lung Cancer
+        official_title:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Official Title
+          description: Official title.
+          examples:
+          - A Randomized, Open Label, Phase III Study
+        acronym:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Acronym
+          description: Acronym.
+          examples:
+          - KEYNOTE-042
+        study_type:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Study Type
+          description: Kind of study.
+          examples:
+          - Interventional
+        phase:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Phase
+          description: Phase, or No Phase; null for studies that are not interventional.
+          examples:
+          - Phase 3
+        purpose:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Purpose
+          description: Primary purpose.
+          examples:
+          - Treatment
+        status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
+          description: Status on the day of the data.
+          examples:
+          - Completed
+        why_stopped:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Why Stopped
+          description: Why the trial stopped early, in the sponsor's words.
+          examples:
+          - Slow accrual
+        start:
+          anyOf:
+          - $ref: '#/components/schemas/TrialDateModel'
+          - type: 'null'
+          description: When the trial started.
+        primary_completion:
+          anyOf:
+          - $ref: '#/components/schemas/TrialDateModel'
+          - type: 'null'
+          description: When the main outcome was last measured.
+        completion:
+          anyOf:
+          - $ref: '#/components/schemas/TrialDateModel'
+          - type: 'null'
+          description: When the trial ended.
+        sponsor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sponsor
+          description: Lead sponsor.
+          examples:
+          - Merck Sharp & Dohme LLC
+        collaborators:
+          items:
+            type: string
+          type: array
+          title: Collaborators
+          description: Other organizations that support the trial.
+          examples:
+          - - National Cancer Institute (NCI)
+        enrollment:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Enrollment
+          description: People enrolled, or expected to be.
+          examples:
+          - 1274
+        enrollment_estimated:
+          type: boolean
+          title: Enrollment Estimated
+          description: Whether enrollment is the sponsor's estimate.
+          examples:
+          - false
+        conditions:
+          items:
+            type: string
+          type: array
+          title: Conditions
+          description: Conditions, in the sponsor's words.
+          examples:
+          - - Non-small Cell Lung Cancer
+        countries:
+          items:
+            type: string
+          type: array
+          title: Countries
+          description: Countries with a site.
+          examples:
+          - - Japan
+            - United States
+        sites:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Sites
+          description: Number of sites.
+          examples:
+          - 213
+        has_results:
+          type: boolean
+          title: Has Results
+          description: Whether the trial has results on ClinicalTrials.gov.
+          examples:
+          - true
+        treatments:
+          items:
+            $ref: '#/components/schemas/TrialTreatmentModel'
+          type: array
+          title: Treatments
+          description: What the trial tests, in the sponsor's words.
+        grants:
+          items:
+            $ref: '#/components/schemas/TrialGrantModel'
+          type: array
+          title: Grants
+          description: Grants and contracts the sponsor lists.
+        papers_total:
+          type: integer
+          minimum: 0.0
+          title: Papers Total
+          description: Papers tied to the trial, not counting those cited only as background.
+          examples:
+          - 12
+        offset:
+          type: integer
+          minimum: 0.0
+          title: Offset
+          description: Papers skipped before these.
+          examples:
+          - 0
+        papers:
+          items:
+            $ref: '#/components/schemas/TrialPaperModel'
+          type: array
+          title: Papers
+          description: Papers, newest first by PubMed ID, up to limit.
+      type: object
+      required:
+      - nct_id
+      - title
+      - official_title
+      - acronym
+      - study_type
+      - phase
+      - purpose
+      - status
+      - why_stopped
+      - start
+      - primary_completion
+      - completion
+      - sponsor
+      - collaborators
+      - enrollment
+      - enrollment_estimated
+      - conditions
+      - countries
+      - sites
+      - has_results
+      - treatments
+      - grants
+      - papers_total
+      - offset
+      - papers
+      title: TrialResponse
+    TrialSummaryModel:
+      properties:
+        nct_id:
+          type: string
+          title: Nct Id
+          description: ClinicalTrials.gov's ID.
+          examples:
+          - NCT02220894
+        title:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Title
+          description: The trial's brief title.
+          examples:
+          - Study of Pembrolizumab Versus Chemotherapy in Lung Cancer
+        phase:
+          type: string
+          title: Phase
+          description: Phase, or No Phase.
+          examples:
+          - Phase 3
+        status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
+          description: Status on the day of the data.
+          examples:
+          - Completed
+        start:
+          $ref: '#/components/schemas/TrialDateModel'
+          description: When the trial started.
+        sponsor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sponsor
+          description: Lead sponsor.
+          examples:
+          - Merck Sharp & Dohme LLC
+        enrollment:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Enrollment
+          description: People enrolled, or expected to be.
+          examples:
+          - 1274
+        enrollment_estimated:
+          type: boolean
+          title: Enrollment Estimated
+          description: Whether enrollment is the sponsor's estimate.
+          examples:
+          - false
+        has_results:
+          type: boolean
+          title: Has Results
+          description: Whether the trial has results on ClinicalTrials.gov.
+          examples:
+          - true
+      type: object
+      required:
+      - nct_id
+      - title
+      - phase
+      - status
+      - start
+      - sponsor
+      - enrollment
+      - enrollment_estimated
+      - has_results
+      title: TrialSummaryModel
+    TrialTreatmentModel:
+      properties:
+        type:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Type
+          description: Kind of treatment.
+          examples:
+          - Drug
+        name:
+          type: string
+          title: Name
+          description: Name, in the sponsor's words.
+          examples:
+          - Pembrolizumab 200 mg
+      type: object
+      required:
+      - type
+      - name
+      title: TrialTreatmentModel
     TrialsPerYearResponse:
       properties:
         start_year:

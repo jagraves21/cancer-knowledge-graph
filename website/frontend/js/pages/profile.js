@@ -18,6 +18,9 @@
  * status, or sponsor (term-trials-by), as trials or as shares of the
  * term's trials that year. Treatments tested: a heatmap of the drugs or
  * techniques tested in the most of those trials (term-treatments).
+ * All trials: the same trials as a list, latest first, a page at a time
+ * (term-trials). Clicking one opens its trial panel (trials): dates, sponsor,
+ * treatments, grants, and papers, with a link to ClinicalTrials.gov.
  *
  * Funding: the share of the term's papers that list a grant, as a gray
  * line, and the funders on the most papers (by agency or country), one
@@ -216,6 +219,28 @@
 		treatmentsNotes: document.getElementById("treatments-notes"),
 		treatmentsTable: document.getElementById("treatments-table"),
 		treatmentsTableTitle: document.getElementById("treatments-table-title"),
+		trialListPanel: document.getElementById("trial-list-panel"),
+		trialListMessage: document.getElementById("trial-list-message"),
+		trialListTable: document.getElementById("trial-list-table"),
+		trialListPrevious: document.getElementById("trial-list-previous"),
+		trialListNext: document.getElementById("trial-list-next"),
+		trialListPage: document.getElementById("trial-list-page"),
+		trialListNotes: document.getElementById("trial-list-notes"),
+		trialPanel: document.getElementById("trial-panel"),
+		trialTitle: document.getElementById("trial-title"),
+		trialClose: document.getElementById("trial-close"),
+		trialMessage: document.getElementById("trial-message"),
+		trialDetails: document.getElementById("trial-details"),
+		trialLinks: document.getElementById("trial-links"),
+		trialTreatmentsTitle: document.getElementById("trial-treatments-title"),
+		trialTreatments: document.getElementById("trial-treatments"),
+		trialGrantsTitle: document.getElementById("trial-grants-title"),
+		trialGrants: document.getElementById("trial-grants"),
+		trialPapersTitle: document.getElementById("trial-papers-title"),
+		trialPapers: document.getElementById("trial-papers"),
+		trialPrevious: document.getElementById("trial-previous"),
+		trialNext: document.getElementById("trial-next"),
+		trialPage: document.getElementById("trial-page"),
 		fundersBy: document.getElementById("funders-by"),
 		fundingMeasure: document.getElementById("funding-measure"),
 		fundingMessage: document.getElementById("funding-message"),
@@ -241,6 +266,7 @@
 		investigatorsMessage: document.getElementById("investigators-message"),
 		investigatorsChart: document.getElementById("investigators-chart"),
 		investigatorsNotes: document.getElementById("investigators-notes"),
+		papersPanel: document.getElementById("papers-panel"),
 		papersMessage: document.getElementById("papers-message"),
 		papersTable: document.getElementById("papers-table"),
 		papersPrevious: document.getElementById("papers-previous"),
@@ -268,6 +294,9 @@
 		topics: null, // the last co-topics response
 		trials: null, // the last term-trials-by response
 		treatments: null, // the last term-treatments response
+		trialList: null, // the last term-trials response
+		trial: null, // NCT ID of the open trial panel
+		trialBody: null, // the last trials response
 		funding: null, // the last funding response
 		dollars: null, // the last term-dollars response
 		dollarsBy: null, // the last term-dollars-by response, when Split by is chosen
@@ -282,8 +311,12 @@
 
 	var REPORTER_URL = "https://reporter.nih.gov/project-details/";
 
-	// Papers per page of Papers and their NIH grants.
+	var TRIAL_URL = "https://clinicaltrials.gov/study/";
+
+	// Papers per page of Papers and their NIH grants, and of the grant and trial panels.
 	var PAPERS_PER_PAGE = 25;
+
+	var TRIALS_PER_PAGE = 25;
 
 	var PUBMED_URL = "https://pubmed.ncbi.nlm.nih.gov/";
 
@@ -314,6 +347,8 @@
 	var topics = section("topics-panel", {label: "Drugs and Techniques", data: "PubMed Data", render: renderTopics});
 	var trials = section("trials-panel", {label: "Clinical Trials", data: TRIAL_DATA, group: trialsGroup, render: renderTrials});
 	var treatments = section("treatments-panel", {label: "Treatments Tested", data: TRIAL_DATA, group: trialsGroup, render: renderTreatments});
+	var trialList = section("trial-list-panel", {label: "Trials", data: TRIAL_DATA, group: trialsGroup, render: renderTrialList});
+	var trial = section("trial-panel", {label: "the Trial", data: TRIAL_DATA, render: renderTrial});
 	var funding = section("funding-panel", {label: "Funders", data: "PubMed Data", render: renderFunding});
 	var dollars = section("dollars-panel", {label: "NIH Dollars", data: NIH_DATA, group: nihGroup, render: renderDollars});
 	var places = section("places-panel", {label: "Where NIH's Dollars Go", data: NIH_DATA, group: nihGroup, render: renderPlaces});
@@ -326,7 +361,11 @@
 	var TABS = {
 		research: {loads: [refreshEvidence], sections: [evidence], params: ["measure", "other"]},
 		drugs: {loads: [refreshTopics], sections: [topics], params: ["branch", "tmeasure"]},
-		trials: {loads: [refreshTrials, refreshTreatments], sections: [trials, treatments], params: ["tby", "trials", "tbranch", "treatments"]},
+		trials: {
+			loads: [refreshTrials, refreshTreatments, function () { refreshTrialList(0); }],
+			sections: [trials, treatments, trialList, trial],
+			params: ["tby", "trials", "tbranch", "treatments"],
+		},
 		funding: {
 			loads: [loadNihDollars, refreshFunding, refreshDollars, refreshPlaces, refreshInvestigators],
 			sections: [funding, dollars, places, investigators],
@@ -399,6 +438,19 @@
 		});
 		elements.papersNext.addEventListener("click", function () {
 			refreshPapers(state.papersOffset + PAPERS_PER_PAGE);
+		});
+		elements.trialListPrevious.addEventListener("click", function () {
+			refreshTrialList(Math.max(0, state.trialList.offset - TRIALS_PER_PAGE));
+		});
+		elements.trialListNext.addEventListener("click", function () {
+			refreshTrialList(state.trialList.offset + TRIALS_PER_PAGE);
+		});
+		elements.trialClose.addEventListener("click", closeTrial);
+		elements.trialPrevious.addEventListener("click", function () {
+			openTrial(state.trial, Math.max(0, state.trialBody.offset - PAPERS_PER_PAGE));
+		});
+		elements.trialNext.addEventListener("click", function () {
+			openTrial(state.trial, state.trialBody.offset + PAPERS_PER_PAGE);
 		});
 		elements.grantClose.addEventListener("click", closeGrant);
 		elements.grantPrevious.addEventListener("click", function () {
@@ -831,7 +883,7 @@
 		number.className = "link";
 		number.textContent = grant.core_project_num;
 		number.title = "Show This Grant's Years, Dollars, and Papers";
-		number.addEventListener("click", function () { openGrant(grant.core_project_num, 0); });
+		number.addEventListener("click", function () { openGrant(grant.core_project_num, 0, elements.papersPanel); });
 		item.appendChild(number);
 
 		if (grant.title) {
@@ -857,8 +909,13 @@
 
 	// ---- Grant panel ----
 
-	function openGrant(number, offset) {
-		var opened = state.grant !== number;
+	// Opens under the section it was opened from (after), which can be on another tab.
+	function openGrant(number, offset, after) {
+		var opened = Boolean(after);
+
+		if (opened) {
+			after.after(elements.grantPanel);
+		}
 
 		state.grant = number;
 		elements.grantPanel.hidden = false;
@@ -981,15 +1038,26 @@
 			return;
 		}
 
+		elements.grantPapers.appendChild(paperTable(body.papers));
+
+		var last = body.offset + body.papers.length;
+
+		elements.grantPage.textContent = util.formatNumber(body.offset + 1) + "–" + util.formatNumber(last) + " of " + util.formatNumber(body.papers_total);
+		elements.grantPrevious.hidden = body.offset === 0;
+		elements.grantNext.hidden = last >= body.papers_total;
+	}
+
+	// Papers with their year and journal, and what extra says about each, if given: {label, text(paper)}.
+	function paperTable(list, extra) {
 		var table = document.createElement("table");
 		table.className = "papers";
 		var head = table.createTHead().insertRow();
 
-		["Paper", "Year", "Journal"].forEach(function (text) { addCell(head, "th", text); });
+		["Paper", "Year", "Journal"].concat(extra ? [extra.label] : []).forEach(function (text) { addCell(head, "th", text); });
 
 		var rows = table.createTBody();
 
-		body.papers.forEach(function (paper) {
+		list.forEach(function (paper) {
 			var row = rows.insertRow();
 			var cell = document.createElement("td");
 			var link = document.createElement("a");
@@ -1002,15 +1070,13 @@
 
 			addCell(row, "td", paper.year === null ? "–" : String(paper.year)).dataset.label = "Year";
 			addCell(row, "td", paper.journal || "–").dataset.label = "Journal";
+
+			if (extra) {
+				addCell(row, "td", extra.text(paper)).dataset.label = extra.label;
+			}
 		});
 
-		elements.grantPapers.appendChild(table);
-
-		var last = body.offset + body.papers.length;
-
-		elements.grantPage.textContent = util.formatNumber(body.offset + 1) + "–" + util.formatNumber(last) + " of " + util.formatNumber(body.papers_total);
-		elements.grantPrevious.hidden = body.offset === 0;
-		elements.grantNext.hidden = last >= body.papers_total;
+		return table;
 	}
 
 	// ---- Drugs and techniques ----
@@ -1429,6 +1495,271 @@
 		addCell(total, "td", "100%");
 
 		elements.treatmentsTable.appendChild(table);
+	}
+
+	// ---- All trials ----
+
+	function refreshTrialList(offset) {
+		if (!yearsFit()) {
+			return;
+		}
+
+		var term = state.term.ui;
+		var chosen = options();
+
+		trialList.load(function () {
+			return api.termTrials(term, {
+				includeNarrower: chosen.includeNarrower,
+				startYear: chosen.startYear,
+				endYear: chosen.endYear,
+				limit: TRIALS_PER_PAGE,
+				offset: offset,
+			});
+		}, function (body) {
+			nameTerm(body.term);
+			state.trialList = body;
+		});
+	}
+
+	function renderTrialList() {
+		var body = state.trialList;
+		var name = body.term.name;
+
+		elements.trialListTable.innerHTML = "";
+
+		if (!body.total) {
+			trialList.empty("No clinical trials for " + name + " in this range.");
+			return;
+		}
+
+		elements.trialListMessage.textContent = body.total === 1
+			? "There is 1 trial on " + name + "."
+			: "There are " + util.formatNumber(body.total) + " trials on " + name + ", latest start first. Click a trial's ID to see more about it.";
+
+		var table = document.createElement("table");
+		table.className = "papers trial-list";
+		var head = table.createTHead().insertRow();
+
+		["Trial", "Phase", "Status", "Start", "Sponsor", "People"].forEach(function (text) { addCell(head, "th", text); });
+
+		var rows = table.createTBody();
+
+		body.trials.forEach(function (item) {
+			var row = rows.insertRow();
+			var cell = row.insertCell();
+			var button = document.createElement("button");
+
+			cell.className = "grants-cell";
+			button.type = "button";
+			button.className = "link";
+			button.textContent = item.nct_id;
+			button.title = "Show This Trial's Details, Papers, and Grants";
+			button.addEventListener("click", function () { openTrial(item.nct_id, 0, elements.trialListPanel); });
+			cell.appendChild(button);
+			cell.appendChild(document.createTextNode(" " + (item.title || "")));
+
+			addCell(row, "td", item.phase).dataset.label = "Phase";
+			addCell(row, "td", item.status || "–").dataset.label = "Status";
+			addCell(row, "td", item.start.date).dataset.label = "Start";
+			addCell(row, "td", item.sponsor || "–", "sponsor-cell").dataset.label = "Sponsor";
+			addCell(row, "td", item.enrollment === null ? "–" : util.formatNumber(item.enrollment)).dataset.label = "People";
+		});
+
+		elements.trialListTable.appendChild(table);
+
+		var last = body.offset + body.trials.length;
+
+		elements.trialListPage.textContent = util.formatNumber(body.offset + 1) + "–" + util.formatNumber(last) + " of " + util.formatNumber(body.total);
+		elements.trialListPrevious.hidden = body.offset === 0;
+		elements.trialListNext.hidden = last >= body.total;
+
+		panel.notes(elements.trialListNotes, [
+			"These are the trials the charts above count. People is how many enrolled, or for a trial still under way, how many the sponsor expects.",
+		]);
+	}
+
+	// ---- Trial panel ----
+
+	// Opens under the section it was opened from (after).
+	function openTrial(nctId, offset, after) {
+		var opened = Boolean(after);
+
+		if (opened) {
+			after.after(elements.trialPanel);
+		}
+
+		state.trial = nctId;
+		elements.trialPanel.hidden = false;
+		elements.trialTitle.textContent = nctId;
+
+		trial.load(function () {
+			return api.trial(nctId, {limit: PAPERS_PER_PAGE, offset: offset});
+		}, function (body) {
+			state.trialBody = body;
+		});
+
+		if (opened) {
+			elements.trialPanel.scrollIntoView({behavior: "smooth", block: "start"});
+		}
+	}
+
+	function closeTrial() {
+		state.trial = null;
+		state.trialBody = null;
+		elements.trialPanel.hidden = true;
+	}
+
+	function renderTrial() {
+		var body = state.trialBody;
+
+		if (!body) {
+			return; // Closed while it was loading.
+		}
+
+		[elements.trialDetails, elements.trialLinks, elements.trialTreatments, elements.trialGrants, elements.trialPapers].forEach(function (element) {
+			element.innerHTML = "";
+		});
+
+		elements.trialTitle.textContent = body.nct_id + (body.title ? ": " + body.title : "");
+		elements.trialMessage.textContent = body.official_title && body.official_title !== body.title ? body.official_title : "";
+
+		var places = body.sites ? util.formatNumber(body.sites) + (body.sites === 1 ? " site" : " sites") : "";
+
+		if (body.countries.length) {
+			places += (places ? " in " : "") + body.countries.join(", ");
+		}
+
+		[
+			["Acronym", body.acronym],
+			["Study Type", body.study_type === "Interventional" ? null : body.study_type],
+			["Phase", body.phase],
+			["Status", body.status],
+			["Why It Stopped", body.why_stopped],
+			["Purpose", body.purpose],
+			["Start", trialDate(body.start)],
+			["Primary Completion", trialDate(body.primary_completion)],
+			["Completion", trialDate(body.completion)],
+			["People", body.enrollment === null ? null : util.formatNumber(body.enrollment) + (body.enrollment_estimated ? " (Expected)" : "")],
+			["Sponsor", body.sponsor],
+			["Collaborators", body.collaborators.join("; ")],
+			["Conditions", body.conditions.join("; ")],
+			["Places", places],
+			["Results", body.has_results ? "Posted on ClinicalTrials.gov" : "Not Posted on ClinicalTrials.gov"],
+		].forEach(function (pair) {
+			if (pair[1]) {
+				var term = document.createElement("dt");
+				var value = document.createElement("dd");
+
+				term.textContent = pair[0];
+				value.textContent = pair[1];
+				elements.trialDetails.appendChild(term);
+				elements.trialDetails.appendChild(value);
+			}
+		});
+
+		var link = document.createElement("a");
+		link.href = TRIAL_URL + body.nct_id;
+		link.textContent = "Open in ClinicalTrials.gov";
+		link.target = "_blank";
+		link.rel = "noopener";
+		elements.trialLinks.appendChild(link);
+
+		renderTrialTreatments(body);
+		renderTrialGrants(body);
+		renderTrialPapers(body);
+	}
+
+	function trialDate(value) {
+		return value ? value.date + (value.estimated ? " (Expected)" : "") : null;
+	}
+
+	function renderTrialTreatments(body) {
+		elements.trialTreatmentsTitle.textContent = "Treatments (" + body.treatments.length + ")";
+
+		elements.trialTreatments.hidden = !body.treatments.length;
+
+		if (!body.treatments.length) {
+			return;
+		}
+
+		var table = document.createElement("table");
+		table.className = "papers";
+		var head = table.createTHead().insertRow();
+
+		["Treatment", "Kind"].forEach(function (text) { addCell(head, "th", text); });
+
+		var rows = table.createTBody();
+
+		body.treatments.forEach(function (item) {
+			var row = rows.insertRow();
+			addCell(row, "td", item.name);
+			addCell(row, "td", item.type || "–").dataset.label = "Kind";
+		});
+
+		elements.trialTreatments.appendChild(table);
+	}
+
+	// A grant RePORTER has opens in the grant panel, under the trial.
+	function renderTrialGrants(body) {
+		elements.trialGrantsTitle.textContent = "Grants and Contracts (" + body.grants.length + ")";
+
+		elements.trialGrants.hidden = !body.grants.length;
+
+		if (!body.grants.length) {
+			return;
+		}
+
+		var table = document.createElement("table");
+		table.className = "papers";
+		var head = table.createTHead().insertRow();
+
+		["Grant", "Agency", "Title"].forEach(function (text) { addCell(head, "th", text); });
+
+		var rows = table.createTBody();
+
+		body.grants.forEach(function (item) {
+			var row = rows.insertRow();
+			var cell = row.insertCell();
+
+			if (item.in_reporter) {
+				var button = document.createElement("button");
+
+				button.type = "button";
+				button.className = "link";
+				button.textContent = item.grant_id;
+				button.title = "Show This Grant's Years, Dollars, and Papers";
+				button.addEventListener("click", function () { openGrant(item.core_project_num, 0, elements.trialPanel); });
+				cell.appendChild(button);
+			} else {
+				cell.textContent = item.grant_id;
+			}
+
+			addCell(row, "td", item.agency || "–").dataset.label = "Agency";
+			addCell(row, "td", item.title || "–", "grants-cell").dataset.label = "Title";
+		});
+
+		elements.trialGrants.appendChild(table);
+	}
+
+	function renderTrialPapers(body) {
+		elements.trialPapersTitle.textContent = "Papers (" + util.formatNumber(body.papers_total) + ")";
+		elements.trialPage.textContent = "";
+		elements.trialPrevious.hidden = body.offset === 0;
+		elements.trialNext.hidden = body.offset + body.papers.length >= body.papers_total;
+
+		elements.trialPapers.hidden = !body.papers.length;
+
+		if (!body.papers.length) {
+			return;
+		}
+
+		elements.trialPapers.appendChild(paperTable(body.papers, {
+			label: "Link to the Trial",
+			text: function (paper) { return paper.reports_results ? "Reports Results" : "Names the Trial"; },
+		}));
+
+		elements.trialPage.textContent = util.formatNumber(body.offset + 1) + "–" + util.formatNumber(body.offset + body.papers.length) +
+			" of " + util.formatNumber(body.papers_total);
 	}
 
 	// ---- Funding ----
