@@ -433,19 +433,6 @@ select {
 	border-radius: 2px;
 }
 
-.chip .menu-button {
-	padding: 2px 0;
-	border: 0;
-	color: inherit;
-	font-size: inherit;
-	text-align: left;
-	white-space: normal;
-}
-
-.chip .menu-button:hover {
-	text-decoration: underline;
-}
-
 .chip .remove {
 	width: 24px;
 	height: 24px;

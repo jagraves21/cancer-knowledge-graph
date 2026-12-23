@@ -114,7 +114,6 @@
 		search: document.getElementById("term-search"),
 		results: document.getElementById("search-results"),
 		chips: document.getElementById("selected-terms"),
-		menu: {except: ["trends"]},
 		onChange: refresh,
 	});
 

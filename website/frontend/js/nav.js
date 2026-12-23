@@ -24,9 +24,8 @@
  *   nav.termLinks(term, {at, except})    links to a term on every page about one term, and
  *                                        on two tabs of Landscape, Cancer Map ("map") and
  *                                        Ranks ("ranks"), but for the ids listed in except
- *   nav.termMenu(term, {at, except, text})  the same links in a menu, for a row of a table,
- *                                        a page's heading, or a chosen term; its button
- *                                        reads text, or "Open In"
+ *   nav.termMenu(term, {at, except})     the same links in an Open In menu, for a row of a
+ *                                        table or a page's heading
  *
  * A link to a term keeps the others: it marks the term if it is a chosen
  * one, and otherwise puts it in place of the marked one.
@@ -191,7 +190,7 @@ var nav = (function () {
 	}
 
 	function termMenu(term, options) {
-		return layout.menuButton((options && options.text) || "Open In", "Open " + term.name + " on another page", function () {
+		return layout.menuButton("Open In", "Open " + term.name + " on another page", function () {
 			return termLinks(term, options);
 		});
 	}

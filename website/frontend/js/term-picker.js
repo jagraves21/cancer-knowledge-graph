@@ -7,8 +7,6 @@
  *       search, results, chips,  // the <input>, the suggestions <ul>, the chips <ul>
  *       marks,                   // true on a page about one term: the chip of the term it
  *                                // shows is marked, and clicking another shows that one
- *       menu,                    // the options of nav.termMenu for the menu each chosen
- *                                // term's name opens, on a page that shows every term
  *       onChange(moved),         // after a term is added, removed, or marked; moved says
  *                                // whether another term is marked than before
  *       onNames(),               // after names are found that the address bar did not have
@@ -285,9 +283,7 @@ var termPicker = (function () {
 					item.appendChild(swatch);
 				}
 
-				if (options.menu && term.name) {
-					name = nav.termMenu(term, {except: options.menu.except, text: term.name});
-				} else if (options.marks && term.ui !== marked) {
+				if (options.marks && term.ui !== marked) {
 					name = document.createElement("button");
 					name.type = "button";
 					name.className = "show";
