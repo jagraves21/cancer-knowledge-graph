@@ -208,7 +208,8 @@
 	// The page title, with a menu of the term's other pages beside it.
 	function showTerm() {
 		util.showTerm(elements.title, state.term, "Breakdown");
-		nav.renderTitleMenu(elements.titleMenu, state.term, "breakdown");
+		// The name arrives with the first answer.
+		elements.titleMenu.replaceChildren(state.term.name ? nav.termMenu(state.term, {except: ["breakdown"]}) : "");
 	}
 
 	// ---- Breadcrumb: the term's place in the tree ----
@@ -606,7 +607,7 @@
 					actions.appendChild(termButton(series, "Break Down"));
 				}
 
-				actions.appendChild(nav.termMenu(series, {pages: ["trends", "profile", "tree"]}));
+				actions.appendChild(nav.termMenu(series));
 			}
 
 			row.appendChild(actions);

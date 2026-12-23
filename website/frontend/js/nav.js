@@ -13,14 +13,15 @@
  *
  *   nav.treeHref({ui: "D008175"})        the Tree page at every place of a term
  *   nav.treeHref({at: "C04.588.894"})    the Tree page at one place
- *   nav.termLinks(term, {at, pages})     links to a term on Trends, Breakdown,
- *                                        Profile, and Tree, or only the page
- *                                        ids listed in pages, which can also be
- *                                        "map" and "ranks", two tabs of Landscape
- *   nav.termMenu(term, {at, pages, text})  the same links in a menu, for a row of a table
- *                                        or a chosen term; its button reads text, or "Open In"
- *   nav.renderTitleMenu(container, term, currentId)  the menu beside the heading of a
- *                                        page about one term, to the other pages and views
+ *   nav.termLinks(term, {at, except})    links to a term on every page about one term, and
+ *                                        on two tabs of Landscape, Cancer Map ("map") and
+ *                                        Ranks ("ranks"), but for the ids listed in except
+ *   nav.termMenu(term, {at, except, text})  the same links in a menu, for a row of a table,
+ *                                        a page's heading, or a chosen term; its button
+ *                                        reads text, or "Open In"
+ *
+ * Every list of links has the same pages, so leave out only the page that
+ * already shows the term, and those that cannot show it.
  */
 
 var nav = (function () {
@@ -89,10 +90,13 @@ var nav = (function () {
 	}
 
 	// A tab of Landscape with a term chosen, and on the map one of its places (at).
+	// From Landscape itself, the options already set there are kept.
 	function viewHref(view, ui, at) {
-		var params = new URLSearchParams();
+		var here = /(^|\/)landscape\.html$/.test(window.location.pathname);
+		var params = new URLSearchParams(here ? window.location.search : "");
 		params.set("tab", view.tab);
 		params.set("term", ui);
+		params.delete("map");
 
 		if (at && view.id === "map") {
 			params.set("map", at);
@@ -101,15 +105,16 @@ var nav = (function () {
 		return "landscape.html?" + params.toString();
 	}
 
-	// Links to a term on the pages that show one term. The Tree link opens
+	// Links to a term on every page and view that shows one term. The Tree link opens
 	// at options.at when given, else at every place the term sits, and the
 	// Cancer Map link at options.at or the term's first place.
 	function termLinks(term, options) {
 		options = options || {};
-		var ids = options.pages || ["trends", "breakdown", "profile", "tree"];
+		// Landscape as a whole needs no term.
+		var except = ["landscape"].concat(options.except || []);
 
 		return PAGES.slice(0, -1).concat(VIEWS, PAGES.slice(-1))
-			.filter(function (page) { return ids.indexOf(page.id) !== -1; })
+			.filter(function (page) { return except.indexOf(page.id) === -1; })
 			.map(function (page) {
 				var link = document.createElement("a");
 
@@ -133,20 +138,11 @@ var nav = (function () {
 		});
 	}
 
-	// The menu beside a page's heading, to every other page and view of its term.
-	function renderTitleMenu(container, term, currentId) {
-		var ids = ["trends", "breakdown", "profile", "map", "ranks", "tree"].filter(function (id) { return id !== currentId; });
-
-		// The name arrives with the first answer.
-		container.replaceChildren.apply(container, term.name ? [termMenu(term, {pages: ids})] : []);
-	}
-
 	return {
 		pages: PAGES,
 		render: render,
 		treeHref: treeHref,
 		termLinks: termLinks,
 		termMenu: termMenu,
-		renderTitleMenu: renderTitleMenu,
 	};
 })();

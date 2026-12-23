@@ -594,7 +594,8 @@
 	// The page title, with a menu of the term's other pages beside it.
 	function showTerm() {
 		util.showTerm(elements.title, state.term, "Profile");
-		nav.renderTitleMenu(elements.titleMenu, state.term, "profile");
+		// The name arrives with the first answer.
+		elements.titleMenu.replaceChildren(state.term.name ? nav.termMenu(state.term, {except: ["profile"]}) : "");
 	}
 
 	// Every answer names the term, which matters for one read from the address bar.

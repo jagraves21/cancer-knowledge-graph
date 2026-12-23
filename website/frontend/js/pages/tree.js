@@ -354,7 +354,7 @@
 
 		return {
 			at: onMap,
-			pages: ["trends", "breakdown", "profile"].concat(onMap ? ["map", "ranks"] : []),
+			except: ["tree"].concat(onMap ? [] : ["map", "ranks"]),
 		};
 	}
 
