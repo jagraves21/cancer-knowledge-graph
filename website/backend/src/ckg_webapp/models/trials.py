@@ -313,6 +313,53 @@ class TermCountriesResponse(BaseModel):
 	)
 
 
+class TermResultsResponse(BaseModel):
+	term: NamedTermModel = Field(
+		description="The term.",
+	)
+
+	start_year: int | None = Field(
+		description="First year a trial finished; null when the term has no finished trials.",
+		examples=[1990],
+	)
+
+	end_year: int | None = Field(
+		description="Last year a trial finished; null when the term has no finished trials.",
+		examples=[2026],
+	)
+
+	include_narrower: bool = Field(
+		description="Whether trials of narrower terms were counted.",
+		examples=[True],
+	)
+
+	provisional_from: int | None = Field(
+		description=(
+			"First of the newest years in the data. Results come a year or more "
+			"after a trial finishes, so these years' shares will still rise. Null "
+			"when the store has no trials."
+		),
+		examples=[2025],
+	)
+
+	total: int = Field(
+		ge=0,
+		description="The term's trials that finished over the whole year range.",
+		examples=[5100],
+	)
+
+	counts: list[YearTrialsModel] = Field(
+		description="The term's trials that finished each year, the base for shares.",
+	)
+
+	groups: list[TrialGroupModel] = Field(
+		description=(
+			"posted-and-paper, posted, paper, and none, zeros included. Each trial "
+			"is in one group, so they add up to counts."
+		),
+	)
+
+
 class CancerTermTrialsModel(BaseModel):
 	ui: str = Field(description="MeSH descriptor UI of the term.", examples=["D008175"])
 

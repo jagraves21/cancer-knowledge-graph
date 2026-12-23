@@ -106,6 +106,19 @@ SPLITS = {
 	),
 }
 
+# Trials that ended with something to report: completed, or stopped early after enrolling.
+# Withdrawn trials stopped before enrolling anyone.
+FINISHED = ("COMPLETED", "TERMINATED")
+
+# What is known of a finished trial's results, by whether they are posted on
+# ClinicalTrials.gov and whether a paper reports or names the trial.
+RESULTS = {
+	(True, True): ("posted-and-paper", "Results Posted and a Paper"),
+	(True, False): ("posted", "Results Posted Only"),
+	(False, True): ("paper", "A Paper Only"),
+	(False, False): ("none", "Neither"),
+}
+
 # Where treatments come from. New drugs are often only supplementary concepts (UIs that
 # start with C, such as pembrolizumab), which sit nowhere in the tree: they count as drugs.
 TREATMENT_BRANCHES = {
@@ -199,6 +212,19 @@ class TermCountries:
 	several_countries: int  # those with sites in more than one country
 	countries: list[TrialCountry]
 	other_countries: int  # countries not listed
+
+
+@dataclass(frozen=True)
+class TermResults:
+	ui: str
+	name: str
+	start_year: int | None
+	end_year: int | None
+	include_narrower: bool
+	provisional_from: int | None
+	total: int
+	counts: list[tuple[int, int]]
+	groups: list[TrialGroup]
 
 
 @dataclass(frozen=True)
@@ -656,6 +682,77 @@ def term_countries(
 			for (negative, country), counts in sorted(by_country.items())
 		],
 		other_countries=country_count - len(by_country),
+	)
+
+
+def term_results(cursor, ui, totals, *, include_narrower=True, start_year=None, end_year=None):
+	"""A term's finished trials, split by whether their results were reported (``RESULTS``).
+
+	Years here are when a trial finished, not when it started: its primary
+	completion, when the last person was measured for its main outcome,
+	which is what the deadline for posting results counts from. Finished
+	trials with no such date are left out. Papers are those that report or
+	name the trial, not the earlier work its sponsor cites.
+
+	Every group is returned, in the order of ``RESULTS`` and zeros
+	included, and the groups add up to the finished trials each year.
+
+	Raises:
+		InvalidRequestError: ``start_year`` after ``end_year``.
+		NotFoundError: The UI is not a MeSH descriptor.
+	"""
+	check_years(start_year, end_year)
+	name = term_name(cursor, ui)
+	_make_term_trials(cursor, ui, include_narrower, None, None)
+
+	try:
+		rows = cursor.execute(
+			"""
+			SELECT
+				coalesce(t.has_results, false) AS posted,
+				t.nct_id IN (
+					SELECT nct_id FROM clinicaltrials.trial_publications WHERE type IN ('RESULT', 'DERIVED')
+				) AS paper,
+				year(t.primary_completion_date) AS finished,
+				count(*)
+			FROM term_trials AS s
+			JOIN clinicaltrials.trials AS t ON t.nct_id = s.nct_id
+			WHERE list_contains($finished, t.status)
+				AND t.primary_completion_date <= (SELECT max(last_updated) FROM clinicaltrials.trials)
+				AND ($start::INTEGER IS NULL OR year(t.primary_completion_date) >= $start)
+				AND ($end::INTEGER IS NULL OR year(t.primary_completion_date) <= $end)
+			GROUP BY posted, paper, finished
+			""",
+			{"finished": list(FINISHED), "start": start_year, "end": end_year},
+		).fetchall()
+	finally:
+		cursor.execute("DROP TABLE IF EXISTS term_trials")
+
+	by_group = {key: {} for key in RESULTS}
+
+	for posted, paper, year, trials in rows:
+		by_group[posted, paper][year] = trials
+
+	first, last, span = _span([year for _, _, year, _ in rows], start_year, end_year)
+
+	return TermResults(
+		ui=ui,
+		name=name,
+		start_year=first,
+		end_year=last,
+		include_narrower=include_narrower,
+		provisional_from=_provisional_from(totals.newest_year),
+		total=sum(trials for *_, trials in rows),
+		counts=[(year, sum(counts.get(year, 0) for counts in by_group.values())) for year in span],
+		groups=[
+			TrialGroup(
+				id=RESULTS[key][0],
+				name=RESULTS[key][1],
+				total=sum(counts.values()),
+				counts=[(year, counts.get(year, 0)) for year in span],
+			)
+			for key, counts in by_group.items()
+		],
 	)
 
 

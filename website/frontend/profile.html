@@ -230,6 +230,33 @@
 				</div>
 			</section>
 
+			<section id="results-panel" class="panel" aria-labelledby="results-title">
+				<div class="panel-head">
+					<h2 id="results-title">Results Reported</h2>
+				</div>
+				<div class="options">
+					<label class="field">
+						<span>Show</span>
+						<select id="results-measure">
+							<option value="share">% of Finished Trials</option>
+							<option value="trials">Trials</option>
+						</select>
+					</label>
+				</div>
+				<div class="panel-body">
+					<p id="results-message" class="summary"></p>
+					<div class="view-chart">
+						<ul id="results-legend" class="legend" aria-label="How results were reported"></ul>
+						<div id="results-chart" class="chart"></div>
+					</div>
+					<div class="view-table">
+						<h3 id="results-table-title">Results</h3>
+						<div id="results-table" class="table-wrap"></div>
+					</div>
+					<div id="results-notes" class="notes"></div>
+				</div>
+			</section>
+
 			<section id="trial-list-panel" class="panel" aria-labelledby="trial-list-title">
 				<div class="panel-head">
 					<h2 id="trial-list-title">All Trials</h2>

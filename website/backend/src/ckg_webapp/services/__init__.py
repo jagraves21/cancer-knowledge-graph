@@ -16,7 +16,7 @@ from .recipients import term_investigators, term_recipients
 from .reporter import cancer_term_dollars, dollars_per_year, term_dollars, term_dollars_by
 from .tree import tree_branch, tree_children, tree_locations
 from .trial_records import project_trials, term_trials, trial
-from .trials import cancer_term_trials, term_countries, term_treatments, term_trial_years, term_trials_by, trial_totals, trials_per_year
+from .trials import cancer_term_trials, term_countries, term_results, term_treatments, term_trial_years, term_trials_by, trial_totals, trials_per_year
 from .status import get_status
 
 
@@ -46,6 +46,7 @@ __all__ = [
 	"tree_locations",
 	"term_year_counts",
 	"term_countries",
+	"term_results",
 	"term_treatments",
 	"term_trial_years",
 	"term_trials",
