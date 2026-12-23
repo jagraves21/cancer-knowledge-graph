@@ -61,6 +61,8 @@ def main():
 	if not is_url and (args.rate is not None or args.first_year or args.last_year):
 		sys.exit("Error: --rate, --first-year and --last-year apply to a URL; a directory is built as fetched")
 
+	progress = TqdmProgress(disable=args.no_progress)
+
 	try:
 		if is_url:
 			args.out.mkdir(parents=True, exist_ok=True)
@@ -73,11 +75,11 @@ def main():
 					last_year=args.last_year,
 					rate=args.rate,
 					salt=args.salt,
-					progress=TqdmProgress(disable=args.no_progress),
+					progress=progress,
 				)
-				result = build(copy, args.out)
+				result = build(copy, args.out, progress=progress)
 		else:
-			result = build(Path(args.source), args.out)
+			result = build(Path(args.source), args.out, progress=progress)
 	except (OSError, ValueError, HTTPError, UnexpectedFileError, SampleMismatchError, duckdb.Error) as error:
 		sys.exit(f"Error: {error}")
 

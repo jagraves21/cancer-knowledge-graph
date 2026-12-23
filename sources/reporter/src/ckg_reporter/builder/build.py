@@ -43,6 +43,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from ckg_utils.io import write_text_atomic
+from ckg_utils.progress import Progress
 
 from ..download.manifest import MANIFEST_NAME, Manifest
 from .institutes import INSTITUTE_NAMES
@@ -141,7 +142,7 @@ class BuildResult:
 	max_fiscal_year: int | None
 
 
-def build(source, out):
+def build(source, out, *, progress=None):
 	"""Write the Parquet files and ``build.json`` for the directory ``source`` to ``out``.
 
 	Each file is written to a temporary name and moved into place, and
@@ -163,6 +164,8 @@ def build(source, out):
 	Args:
 		source: A directory filled by ``fetch_mirror``.
 		out: Output directory; created if needed.
+		progress: A ``ckg_utils.progress.Progress`` told of each input
+			file read, then of each Parquet file written.
 
 	Returns:
 		A ``BuildResult``.
@@ -175,6 +178,7 @@ def build(source, out):
 	"""
 	import duckdb
 
+	progress = progress or Progress()
 	source = Path(source)
 	out = Path(out)
 	if not (source / MANIFEST_NAME).is_file():
@@ -195,19 +199,28 @@ def build(source, out):
 		con.execute(f"SET temp_directory = '{_sql_text(str(work / 'spill'))}'")
 
 		try:
-			_load_projects(con, source, inputs[PROJECT_FILES], work)
-			_load_funding(con, source, inputs[FUNDING_FILES], work)
-			_load_links(con, source, inputs[LINK_FILES], work)
-			_load_whole(con, "clinical_studies", source, inputs[CLINICAL_STUDY_FILES], CLINICAL_STUDY_COLUMNS, ("core_project_num", "nct_id"))
-			_load_whole(con, "patents", source, inputs[PATENT_FILES], PATENT_COLUMNS, ("patent_id", "core_project_num"))
+			progress.begin(sum(len(files) for files in inputs.values()), "file", name="Reading")
+			_load_projects(con, source, inputs[PROJECT_FILES], work, progress)
+			_load_funding(con, source, inputs[FUNDING_FILES], work, progress)
+			_load_links(con, source, inputs[LINK_FILES], work, progress)
+			_load_whole(con, "clinical_studies", source, inputs[CLINICAL_STUDY_FILES], CLINICAL_STUDY_COLUMNS, ("core_project_num", "nct_id"), progress)
+			_load_whole(con, "patents", source, inputs[PATENT_FILES], PATENT_COLUMNS, ("patent_id", "core_project_num"), progress)
 
-			_write(con, _projects_query(), out / PROJECTS_NAME)
-			_write(con, "SELECT * FROM links ORDER BY pmid, core_project_num", out / PROJECT_PUBLICATIONS_NAME)
-			_write(con, "SELECT * FROM clinical_studies ORDER BY nct_id, core_project_num", out / CLINICAL_STUDIES_NAME)
-			_write(con, "SELECT * FROM patents ORDER BY patent_id, core_project_num", out / PATENTS_NAME)
+			outputs = {
+				PROJECTS_NAME: _projects_query(),
+				PROJECT_PUBLICATIONS_NAME: "SELECT * FROM links ORDER BY pmid, core_project_num",
+				CLINICAL_STUDIES_NAME: "SELECT * FROM clinical_studies ORDER BY nct_id, core_project_num",
+				PATENTS_NAME: "SELECT * FROM patents ORDER BY patent_id, core_project_num",
+			}
+			progress.begin(len(outputs), "file", name="Writing")
+
+			for name, query in outputs.items():
+				_write(con, query, out / name)
+				progress.step()
 
 			summary = _summary(con, manifest, inputs, out / PROJECTS_NAME)
 		finally:
+			progress.end()
 			con.close()
 
 	state = {
@@ -311,7 +324,7 @@ RAW_PROJECT_FIELDS = (
 RAW_FUNDING_FIELDS = ("APPLICATION_ID", "FUNDING_ICS", "ORG_DUNS", "TOTAL_COST", "TOTAL_COST_SUB_PROJECT")
 
 
-def _load_projects(con, root, files, work):
+def _load_projects(con, root, files, work, progress):
 	columns = ", ".join(f"{name} VARCHAR" for name in RAW_PROJECT_FIELDS)
 	con.execute(f"CREATE TABLE raw_projects ({columns}, source_file VARCHAR)")
 
@@ -328,9 +341,10 @@ def _load_projects(con, root, files, work):
 			member.unlink()
 
 		_check_rows(path, record, _count(con, "raw_projects") - before)
+		progress.step()
 
 
-def _load_funding(con, root, files, work):
+def _load_funding(con, root, files, work, progress):
 	columns = ", ".join(f"{name} VARCHAR" for name in RAW_FUNDING_FIELDS)
 	con.execute(f"CREATE TABLE raw_funding ({columns})")
 
@@ -343,9 +357,10 @@ def _load_funding(con, root, files, work):
 			member.unlink()
 
 		_check_rows(path, record, _count(con, "raw_funding") - before)
+		progress.step()
 
 
-def _load_links(con, root, files, work):
+def _load_links(con, root, files, work, progress):
 	con.execute("CREATE TABLE raw_links (PMID VARCHAR, PROJECT_NUMBER VARCHAR)")
 
 	for path, record in files:
@@ -357,6 +372,7 @@ def _load_links(con, root, files, work):
 			member.unlink()
 
 		_check_rows(path, record, _count(con, "raw_links") - before)
+		progress.step()
 
 	con.execute("""
 		CREATE TABLE links AS
@@ -370,7 +386,7 @@ def _load_links(con, root, files, work):
 WHITESPACE = "' ' || chr(9) || chr(13) || chr(10)"
 
 
-def _load_whole(con, table, root, files, columns, keys):
+def _load_whole(con, table, root, files, columns, keys, progress):
 	"""Make ``table`` from a whole-file group's plain CSV files.
 
 	``columns`` maps each output column to the file's own column name,
@@ -389,6 +405,7 @@ def _load_whole(con, table, root, files, columns, keys):
 			for name, source in columns.items()
 		)
 		con.execute(f"INSERT INTO {table} SELECT {select} FROM read_csv('{_sql_text(str(member))}', {READ_OPTIONS})")
+		progress.step()
 
 	where = " AND ".join(f"{key} IS NOT NULL" for key in keys)
 	con.execute(f"CREATE OR REPLACE TABLE {table} AS SELECT DISTINCT * FROM {table} WHERE {where}")

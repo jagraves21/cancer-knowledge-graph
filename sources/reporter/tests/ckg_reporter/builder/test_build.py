@@ -1,4 +1,5 @@
 import json
+import zipfile
 from datetime import date
 
 import duckdb
@@ -15,6 +16,7 @@ from ckg_reporter.builder import (
 )
 from ckg_reporter.download import ExporterClient, ExporterMirrorServer, Manifest, fetch_mirror
 from ckg_utils.http import HTTPTransport
+from ckg_utils.progress import Progress
 
 from ..conftest import PATENT_CSV, STUDY_CSV, Site, entry
 
@@ -95,6 +97,44 @@ def test_projects(source, tmp_path):
 
 	assert projects[202]["total_cost"] is None and projects[202]["total_cost_sub_project"] == 50
 	assert projects[202]["funding_ics"] == [] and projects[202]["contact_pi_id"] == "555"
+
+
+class RecordingProgress(Progress):
+	"""Keeps each phase as ``[name, total, steps]``, and whether the last one ended."""
+
+	def __init__(self):
+		self.phases = []
+		self.ended = False
+
+	def begin(self, total, unit="item", name=None):
+		self.phases.append([name, total, 0])
+		self.ended = False
+
+	def step(self, amount=1):
+		self.phases[-1][2] += amount
+
+	def end(self):
+		self.ended = True
+
+
+def test_progress_counts_files_read_and_written(source, tmp_path):
+	progress = RecordingProgress()
+	build(source, tmp_path / "out", progress=progress)
+
+	# Two project files, one funding, two links, one of clinical studies, and one of patents.
+	assert progress.phases == [["Reading", 7, 7], ["Writing", 4, 4]]
+	assert progress.ended
+
+
+def test_progress_ends_after_an_error(source, tmp_path):
+	(source / "files" / "EXPPRJ" / "RePORTER_PRJ_C_FY2024.zip").write_bytes(b"not a zip")
+	progress = RecordingProgress()
+
+	with pytest.raises(zipfile.BadZipFile):
+		build(source, tmp_path / "out", progress=progress)
+
+	assert progress.phases == [["Reading", 7, 1]]
+	assert progress.ended
 
 
 def test_one_name_per_institute(source, tmp_path):
