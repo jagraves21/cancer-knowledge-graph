@@ -1,0 +1,133 @@
+import logging
+from typing import Annotated
+
+from fastapi import (
+	APIRouter,
+	Depends,
+	HTTPException,
+	Query,
+)
+
+from ..exceptions import InvalidRequestError, NotFoundError
+from ..models import (
+	TermTrialsModel,
+	TrialsPerYearResponse,
+	YearTrialsModel,
+)
+from ..services import trial_totals, trials_per_year
+from ..services.pubmed import MAX_TERMS
+from ..services.reporter import cancer_descriptors
+from ..services.trials import STORES
+from ..stores import Database
+from .dependencies import get_database
+
+
+logger = logging.getLogger(__name__)
+
+
+router = APIRouter(
+	prefix="/clinicaltrials",
+	tags=["ClinicalTrials.gov"],
+)
+
+
+@router.get(
+	"/trials-per-year",
+	response_model=TrialsPerYearResponse,
+	summary="Count clinical trials started per year for MeSH terms",
+	description=(
+		"Returns one series per term: the interventional trials that started "
+		"each year with the term among their conditions, or with "
+		"include_narrower the term or one below it in the MeSH tree. "
+		"cancer_trials counts the trials of any cancer term, for shares. "
+		"Trials with no start date, or due to start after the day of the "
+		"data, are left out."
+	),
+	operation_id="get_clinicaltrials_trials_per_year",
+	response_description="Trials started per year, one series per term.",
+	responses={
+		404: {
+			"description": "A term is not a MeSH descriptor.",
+			"content": {"application/json": {"example": {"detail": "Not a MeSH descriptor: D999999"}}},
+		},
+		422: {
+			"description": "No terms, too many, a malformed UI, or start_year after end_year.",
+			"content": {"application/json": {"example": {"detail": "start_year (2020) is after end_year (2010)"}}},
+		},
+		503: {
+			"description": "The clinicaltrials or mesh store is not configured or could not be opened.",
+			"content": {
+				"application/json": {
+					"example": {
+						"detail": "Store 'clinicaltrials' is unavailable: No file at data/clinicaltrials/build/clinicaltrials.duckdb"
+					},
+				},
+			},
+		},
+	},
+)
+def trials_per_year_endpoint(
+	database: Annotated[Database, Depends(get_database)],
+	term: Annotated[
+		list[str],
+		Query(
+			min_length=1,
+			max_length=MAX_TERMS,
+			description=f"MeSH descriptor UIs; repeat for several (at most {MAX_TERMS}).",
+			examples=[["D008175", "D001943"]],
+		),
+	],
+	include_narrower: Annotated[
+		bool,
+		Query(description="Also count trials of terms below each term in the MeSH tree."),
+	] = True,
+	start_year: Annotated[
+		int | None,
+		Query(ge=1000, le=9999, description="First year to count."),
+	] = None,
+	end_year: Annotated[
+		int | None,
+		Query(ge=1000, le=9999, description="Last year to count."),
+	] = None,
+) -> TrialsPerYearResponse:
+	for ui in term:
+		if not ui.startswith("D") or not ui[1:].isdigit():
+			raise HTTPException(status_code=422, detail=f"Not a MeSH descriptor UI: {ui!r}")
+
+	database.require(*STORES)
+
+	descriptors = database.memo(("cancer_descriptors",), lambda: cancer_descriptors(database.cursor()))
+	totals = database.memo(("trial_totals",), lambda: trial_totals(database.cursor(), descriptors))
+
+	try:
+		result = trials_per_year(
+			database.cursor(),
+			term,
+			totals,
+			include_narrower=include_narrower,
+			start_year=start_year,
+			end_year=end_year,
+		)
+	except NotFoundError as exc:
+		logger.warning("Unknown terms: terms=%s, error=%s", term, exc)
+		raise HTTPException(status_code=404, detail=str(exc)) from exc
+	except InvalidRequestError as exc:
+		logger.warning("Invalid request: terms=%s, start_year=%s, end_year=%s, error=%s", term, start_year, end_year, exc)
+		raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+	return TrialsPerYearResponse(
+		start_year=result.start_year,
+		end_year=result.end_year,
+		include_narrower=result.include_narrower,
+		provisional_from=result.provisional_from,
+		series=[
+			TermTrialsModel(
+				ui=item.ui,
+				name=item.name,
+				total=item.total,
+				counts=[YearTrialsModel(year=year, trials=trials) for year, trials in item.counts],
+			)
+			for item in result.series
+		],
+		cancer_trials=[YearTrialsModel(year=year, trials=trials) for year, trials in result.cancer_trials],
+	)

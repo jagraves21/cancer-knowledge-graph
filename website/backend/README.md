@@ -10,6 +10,7 @@ flowchart LR
     D --> E["pubmed.duckdb"]
     D --> F["mesh.duckdb"]
     D --> G["reporter.duckdb"]
+    D --> H["clinicaltrials.duckdb"]
 ```
 
 ## Running it
@@ -38,7 +39,7 @@ Then open <http://127.0.0.1:8080/>. The interactive API documentation is at `/do
 
 ## Config
 
-A config file has one `[stores.<name>]` table per data store. [`examples/`](examples/) has a complete file for each pair of PubMed and RePORTER builds in [`docs/local-setup/`](../../docs/local-setup/), named for the MeSH and PubMed year and the two builds, such as `2026-pubmed-quick-reporter-full.toml`. Copy one to `webapp.toml` (git-ignored). It needs editing only for paths the guides don't use.
+A config file has one `[stores.<name>]` table per data store. [`examples/`](examples/) has a complete file for each pair of PubMed and RePORTER builds in [`docs/local-setup/`](../../docs/local-setup/), named for the MeSH and PubMed year and the two builds, such as `2026-pubmed-quick-reporter-full.toml`. Its trials build is the same kind as its RePORTER one, quick or full. Copy one to `webapp.toml` (git-ignored). It needs editing only for paths the guides don't use.
 
 ```toml
 [stores.pubmed]
@@ -48,7 +49,7 @@ path = "data/pubmed/build2026-quick/pubmed.duckdb"
 
 - **`kind`** is `duckdb` for now. A SPARQL store such as Fuseki will be another kind with an `endpoint` instead of a `path`.
 - **`path`** is relative to the directory the server is started from.
-- **The name** is how services refer to the store. DuckDB stores are attached read-only to one connection under their names, so a query can join them: `pubmed.article_mesh` to `mesh.tree_numbers`, or `reporter.project_publications` to `pubmed.articles` on `pmid`.
+- **The name** is how services refer to the store. DuckDB stores are attached read-only to one connection under their names, so a query can join them: `pubmed.article_mesh` to `mesh.tree_numbers`, `reporter.project_publications` to `pubmed.articles` on `pmid`, or `clinicaltrials.trial_mesh` to `mesh.tree_numbers` on `ui`.
 - **A missing or unreadable store** does not stop the server. It shows as unavailable in `/api/v1/status`, the server logs why, and routes that need it answer `503` with the reason.
 
 ## API
@@ -68,7 +69,8 @@ curl http://127.0.0.1:8080/api/v1/status
   "stores": [
     {"name": "pubmed", "available": true},
     {"name": "mesh", "available": true},
-    {"name": "reporter", "available": true}
+    {"name": "reporter", "available": true},
+    {"name": "clinicaltrials", "available": true}
   ]
 }
 ```
@@ -681,6 +683,35 @@ curl 'http://127.0.0.1:8080/api/v1/reporter/projects/R01CA000001?limit=1'
 - **Dollars** per fiscal year from the first to the last, gaps as zero, leaving out the parts of center grants as `dollars-per-year` does; `award` is that year's full project number.
 - **Papers** are those `project_publications` lists, newest first, with year and journal from the PubMed store; papers the store does not have come last, with `in_pubmed` false. A project with papers but no awards still answers, with empty years.
 - **`404`** when the store has neither awards nor papers for the number. Needs the pubmed and reporter stores.
+
+### `GET /api/v1/clinicaltrials/trials-per-year`
+
+Clinical trials started per year for one or more MeSH descriptors, one series per term in request order, from the ClinicalTrials.gov store.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `term` | required | MeSH descriptor UI; repeat for several (at most 10). |
+| `include_narrower` | `true` | Also count trials of any descriptor below the term in the MeSH tree. |
+| `start_year`, `end_year` | first and last year any term has a trial | Years to count. |
+
+```bash
+curl 'http://127.0.0.1:8080/api/v1/clinicaltrials/trials-per-year?term=D008175&start_year=2020&end_year=2021'
+```
+
+```json
+{
+  "start_year": 2020, "end_year": 2021, "include_narrower": true, "provisional_from": 2025,
+  "series": [{"ui": "D008175", "name": "Lung Neoplasms", "total": 1010,
+              "counts": [{"year": 2020, "trials": 480}, {"year": 2021, "trials": 530}]}],
+  "cancer_trials": [{"year": 2020, "trials": 4000}, {"year": 2021, "trials": 4600}]
+}
+```
+
+- **Interventional studies only:** those that test something on people. Observational studies and expanded access programs are left out.
+- **A trial's terms** are the MeSH terms the site matched to its conditions, exploded as a paper's are, and a trial with several matching terms counts once. A trial whose conditions have no MeSH term counts for no term. Trials have no major topics, so there is no `major_only`.
+- **The year** is the one the trial started. Trials with no start date, or due to start after the day of the data (the newest `last_updated`), are left out.
+- **`cancer_trials`** counts the trials of any cancer term over the same years, for a term's share of cancer trials. Like `cancer_papers`, it covers everything below a cancer term's tree numbers in any branch, so a term never outnumbers it.
+- **`provisional_from`** is the first of the newest two years of the data, whatever range is asked for. Many trials are registered after they start, so those counts will still rise.
 
 ### Errors
 
