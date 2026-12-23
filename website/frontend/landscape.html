@@ -12,128 +12,193 @@
 			<p class="site-name">Cancer Knowledge Graph</p>
 			<nav id="site-nav" class="site-nav" aria-label="Pages"></nav>
 		</div>
-		<h1>Where cancer research is moving</h1>
-		<p class="lead">Every cancer term at once: which are gaining ground and which are losing it, where they sit in the cancer tree, and how the biggest topics have traded places decade by decade, and what NIH spends in its own cancer categories.</p>
+		<h1>Where Cancer Research Is Moving</h1>
+		<p class="lead">Every cancer term at once: what is gaining ground, what is losing it, and what NIH spends.</p>
 	</header>
 
 	<main>
-		<section class="controls" aria-label="Options for the whole page">
+		<div id="message" class="page-message" aria-live="polite"></div>
+
+		<div class="tabs scroll-x" role="tablist" aria-label="Views of cancer research">
+			<button type="button" role="tab" id="growth-tab" data-tab="growth" aria-controls="growth-tab-panel">Rising and Falling</button>
+			<button type="button" role="tab" id="dollars-tab" data-tab="dollars" aria-controls="dollars-tab-panel">Dollars and Papers</button>
+			<button type="button" role="tab" id="map-tab" data-tab="map" aria-controls="map-tab-panel">Cancer Map</button>
+			<button type="button" role="tab" id="ranks-tab" data-tab="ranks" aria-controls="ranks-tab-panel">Ranks</button>
+			<button type="button" role="tab" id="categories-tab" data-tab="categories" aria-controls="categories-tab-panel">NIH Categories</button>
+		</div>
+
+		<section class="controls" aria-label="Options">
 			<div class="options">
-				<label class="checkbox" title="Count a paper only when the term is one of its main subjects, not a passing mention.">
-					<input id="major-only" type="checkbox">
-					Major topic only
-				</label>
+				<div class="field-group" data-tabs="growth map">
+					<label class="field">
+						<span>Show</span>
+						<select id="measure">
+							<option value="share">Change in Share of Cancer Papers</option>
+							<option value="papers">Change in Papers</option>
+						</select>
+					</label>
+				</div>
+				<div class="filters">
+					<div class="field-group" data-tabs="growth map">
+						<div class="field" role="group" aria-label="Earlier">
+							<span>Earlier</span>
+							<input id="earlier-start" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Auto" aria-label="Earlier period, first year">
+							<span>to</span>
+							<input id="earlier-end" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Auto" aria-label="Earlier period, last year">
+						</div>
+						<div class="field" role="group" aria-label="Recent">
+							<span>Recent</span>
+							<input id="recent-start" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Auto" aria-label="Recent period, first year">
+							<span>to</span>
+							<input id="recent-end" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Auto" aria-label="Recent period, last year">
+						</div>
+						<label class="field" title="Terms with fewer papers, both periods together, are left out: their growth is mostly noise.">
+							<span>At Least</span>
+							<input id="min-papers" type="number" inputmode="numeric" min="1" step="1" placeholder="100" aria-label="Fewest papers for a term to be shown">
+							<span>Papers</span>
+						</label>
+					</div>
+					<div class="field-group" data-tabs="growth dollars map ranks">
+						<label class="checkbox" title="Count a paper only when the term is one of its main subjects, not a passing mention.">
+							<input id="major-only" type="checkbox">
+							Major Topic Only
+						</label>
+					</div>
+				</div>
 			</div>
+
+			<p id="year-error" class="field-error" role="alert"></p>
 		</section>
 
-		<p id="message" class="message" role="status"></p>
+		<div id="growth-tab-panel" class="tab-panel" role="tabpanel" aria-labelledby="growth-tab" hidden>
+			<section id="growth-panel" class="panel" aria-labelledby="growth-title">
+				<div class="panel-head">
+					<h2 id="growth-title">Rising and Falling</h2>
+				</div>
+				<div class="panel-body">
+					<p id="growth-summary" class="summary"></p>
+					<div class="view-chart">
+						<div id="growth-chart" class="chart scatter"></div>
+						<p id="picked" class="picked" hidden></p>
+					</div>
+					<div class="view-table">
+						<h3 id="growth-table-title">Cancer Terms</h3>
+						<div id="growth-table" class="table-wrap"></div>
+					</div>
+					<div id="growth-notes" class="notes"></div>
+				</div>
+			</section>
+		</div>
 
-		<section class="growth-section" aria-labelledby="growth-title">
-			<h2 id="growth-title">Rising and falling</h2>
-			<div class="options">
-				<label>
-					Earlier
-					<input id="earlier-start" type="number" min="1000" max="9999" step="1" placeholder="auto" aria-label="Earlier period, first year">
-					to
-					<input id="earlier-end" type="number" min="1000" max="9999" step="1" placeholder="auto" aria-label="Earlier period, last year">
-				</label>
-				<label>
-					Recent
-					<input id="recent-start" type="number" min="1000" max="9999" step="1" placeholder="auto" aria-label="Recent period, first year">
-					to
-					<input id="recent-end" type="number" min="1000" max="9999" step="1" placeholder="auto" aria-label="Recent period, last year">
-				</label>
-				<label>
-					Show
-					<select id="measure">
-						<option value="share">Change in share of cancer papers</option>
-						<option value="papers">Change in papers</option>
-					</select>
-				</label>
-				<label title="Terms with fewer papers, both periods together, are left out: their growth is mostly noise.">
-					At least
-					<input id="min-papers" type="number" min="1" step="1" placeholder="100" aria-label="Fewest papers for a term to be shown">
-					papers
-				</label>
-			</div>
-			<p id="growth-summary" class="summary"></p>
-			<div id="growth-chart" class="chart scatter"></div>
-			<p id="picked" class="picked" hidden></p>
-			<ul id="growth-notes" class="notes"></ul>
-			<h3 id="growth-table-title">Cancer terms</h3>
-			<div id="growth-table" class="table-wrap"></div>
-		</section>
+		<div id="dollars-tab-panel" class="tab-panel" role="tabpanel" aria-labelledby="dollars-tab" hidden>
+			<section id="dollars-panel" class="panel" aria-labelledby="dollars-title">
+				<div class="panel-head">
+					<h2 id="dollars-title">Dollars and Papers</h2>
+				</div>
+				<div class="options">
+					<div class="filters">
+						<div class="field" role="group" aria-label="Years">
+							<span>Years</span>
+							<input id="dollars-start" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Auto" aria-label="First fiscal year of dollars and year of papers">
+							<span>to</span>
+							<input id="dollars-end" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Auto" aria-label="Last fiscal year of dollars and year of papers">
+						</div>
+						<label class="checkbox" title="Cancer center grants (P30 and P50) list tens of thousands of papers each, which would swamp papers per $1M.">
+							<input id="include-centers" type="checkbox">
+							Include Center Grants
+						</label>
+					</div>
+				</div>
+				<p id="dollars-year-error" class="field-error" role="alert"></p>
+				<div class="panel-body">
+					<p id="dollars-summary" class="summary"></p>
+					<div class="view-chart">
+						<div id="dollars-chart" class="chart scatter"></div>
+						<p id="dollars-picked" class="picked" hidden></p>
+					</div>
+					<div class="view-table">
+						<h3 id="dollars-table-title">Cancer Terms by NIH Dollars</h3>
+						<div id="dollars-table" class="table-wrap"></div>
+					</div>
+					<div id="dollars-notes" class="notes"></div>
+				</div>
+			</section>
+		</div>
 
-		<section class="dollars-section" aria-labelledby="dollars-title">
-			<h2 id="dollars-title">Dollars and papers</h2>
-			<div class="options">
-				<label>
-					Years
-					<input id="dollars-start" type="number" min="1000" max="9999" step="1" placeholder="auto" aria-label="First fiscal year of dollars and year of papers">
-					to
-					<input id="dollars-end" type="number" min="1000" max="9999" step="1" placeholder="auto" aria-label="Last fiscal year of dollars and year of papers">
-				</label>
-				<label class="checkbox" title="Cancer center grants (P30 and P50) list tens of thousands of papers each, which would swamp papers per $1M.">
-					<input id="include-centers" type="checkbox">
-					Include center grants
-				</label>
-			</div>
-			<p id="dollars-summary" class="summary"></p>
-			<div id="dollars-chart" class="chart scatter"></div>
-			<p id="dollars-picked" class="picked" hidden></p>
-			<ul id="dollars-notes" class="notes"></ul>
-			<h3 id="dollars-table-title">Cancer terms by NIH dollars</h3>
-			<div id="dollars-table" class="table-wrap"></div>
-		</section>
+		<div id="map-tab-panel" class="tab-panel" role="tabpanel" aria-labelledby="map-tab" hidden>
+			<section id="map-panel" class="panel" aria-labelledby="map-title">
+				<div class="panel-head">
+					<h2 id="map-title">Cancer Map</h2>
+				</div>
+				<p class="lead">The cancer tree one level at a time. A bigger box has more papers a year, and its color shows whether its share of cancer papers grew. Choose a box with › to zoom in.</p>
+				<div class="panel-body">
+					<nav id="map-breadcrumb" class="breadcrumb" aria-label="Where the map is in the tree"></nav>
+					<div id="map-legend" class="ramp-legend" aria-hidden="true"></div>
+					<div id="map-chart" class="chart treemap"></div>
+					<p id="map-picked" class="picked" hidden></p>
+					<div id="map-notes" class="notes"></div>
+				</div>
+			</section>
+		</div>
 
-		<section class="map-section" aria-labelledby="map-title">
-			<h2 id="map-title">Cancer map</h2>
-			<p class="lead">The cancer tree one level at a time: each box is a term, sized by its papers a year in the recent period and colored by how its share of cancer papers changed. Click a box with › to zoom into its subterms.</p>
-			<nav id="map-breadcrumb" class="breadcrumb" aria-label="Where the map is in the tree"></nav>
-			<div id="map-legend" class="map-legend" aria-hidden="true"></div>
-			<div id="map-chart" class="chart treemap"></div>
-			<p id="map-picked" class="picked" hidden></p>
-			<ul id="map-notes" class="notes"></ul>
-		</section>
+		<div id="ranks-tab-panel" class="tab-panel" role="tabpanel" aria-labelledby="ranks-tab" hidden>
+			<section id="ranks-panel" class="panel" aria-labelledby="ranks-title">
+				<div class="panel-head">
+					<h2 id="ranks-title">Ranks by Decade</h2>
+				</div>
+				<p class="lead">The subterms of one term, ranked by papers in each decade. Choose a name to rank its own subterms.</p>
+				<nav id="ranks-breadcrumb" class="breadcrumb" aria-label="Where the term sits in the tree"></nav>
+				<div class="panel-body">
+					<div class="view-chart">
+						<div id="ranks-chart" class="bump-chart"></div>
+					</div>
+					<div class="view-table">
+						<h3 id="ranks-table-title">Ranks</h3>
+						<div id="ranks-table" class="table-wrap"></div>
+					</div>
+					<div id="ranks-notes" class="notes"></div>
+				</div>
+			</section>
+		</div>
 
-		<section class="ranks-section" aria-labelledby="ranks-title">
-			<h2 id="ranks-title">Ranks by decade</h2>
-			<p class="lead">The subterms of one term, ranked by papers in each decade. Click a name to rank its own subterms.</p>
-			<nav id="ranks-breadcrumb" class="breadcrumb" aria-label="Where the term sits in the tree"></nav>
-			<p id="ranks-message" class="summary"></p>
-			<div id="ranks-chart" class="bump-chart"></div>
-			<ul id="ranks-notes" class="notes"></ul>
-			<h3 id="ranks-table-title">Ranks</h3>
-			<div id="ranks-table" class="table-wrap"></div>
-		</section>
-
-		<section class="categories-section" aria-labelledby="categories-title">
-			<h2 id="categories-title">NIH's cancer categories</h2>
-			<p class="lead">The dollars NIH itself counts for cancer: each award tagged with one of NIH's own cancer spending categories, counted in full.</p>
-			<div class="options">
-				<label>
-					Years
-					<input id="categories-start" type="number" min="1000" max="9999" step="1" placeholder="auto" aria-label="First fiscal year">
-					to
-					<input id="categories-end" type="number" min="1000" max="9999" step="1" placeholder="auto" aria-label="Last fiscal year">
-				</label>
-			</div>
-			<p id="categories-summary" class="summary"></p>
-			<ul id="categories-notes" class="notes"></ul>
-			<h3 id="categories-table-title">Categories</h3>
-			<div id="categories-table" class="table-wrap"></div>
-		</section>
+		<div id="categories-tab-panel" class="tab-panel" role="tabpanel" aria-labelledby="categories-tab" hidden>
+			<section id="categories-panel" class="panel" aria-labelledby="categories-title">
+				<div class="panel-head">
+					<h2 id="categories-title">NIH's Cancer Categories</h2>
+				</div>
+				<p class="lead">The dollars NIH itself counts for cancer: each award tagged with one of NIH's own cancer spending categories, counted in full.</p>
+				<div class="options">
+					<div class="filters">
+						<div class="field" role="group" aria-label="Years">
+							<span>Years</span>
+							<input id="categories-start" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Auto" aria-label="First fiscal year">
+							<span>to</span>
+							<input id="categories-end" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Auto" aria-label="Last fiscal year">
+						</div>
+					</div>
+				</div>
+				<p id="categories-year-error" class="field-error" role="alert"></p>
+				<div class="panel-body">
+					<p id="categories-summary" class="summary"></p>
+					<h3 id="categories-table-title">Categories</h3>
+					<div id="categories-table" class="table-wrap"></div>
+					<div id="categories-notes" class="notes"></div>
+				</div>
+			</section>
+		</div>
 	</main>
 
 	<footer class="page-footer">
 		Counts are papers indexed in PubMed with each MeSH term, narrower terms included.
-		<a id="api-docs" href="/docs">API documentation</a>
+		<a id="api-docs" href="/docs">API Documentation</a>
 	</footer>
 
 	<script src="vendor/d3/d3.min.js"></script>
 	<script src="config.js"></script>
 	<script src="js/api.js"></script>
 	<script src="js/util.js"></script>
+	<script src="js/layout.js"></script>
+	<script src="js/panel.js"></script>
 	<script src="js/nav.js"></script>
 	<script src="js/charts/shared.js"></script>
 	<script src="js/charts/scatter.js"></script>

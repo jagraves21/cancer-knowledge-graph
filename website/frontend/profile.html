@@ -12,213 +12,293 @@
 			<p class="site-name">Cancer Knowledge Graph</p>
 			<nav id="site-nav" class="site-nav" aria-label="Pages"></nav>
 		</div>
-		<h1>What kind of research a term has</h1>
-		<p class="lead">Pick a cancer term to see what its papers are (case reports, reviews, clinical trials by phase, or meta-analyses) which drugs and techniques they study, who funds them and where the money goes, and how each changes over time.</p>
+		<p class="page-name">Profile</p>
+		<h1 id="page-title">Neoplasms</h1>
+		<p class="lead">What its papers are, which drugs and techniques they study, and who funds them.</p>
 	</header>
 
 	<main>
 		<section class="controls" aria-label="Choose a term">
 			<div class="search">
-				<label for="term-search">Find a cancer term</label>
+				<label for="term-search">Find a Cancer Term</label>
 				<input id="term-search" type="search" autocomplete="off"
 					placeholder="e.g. lung, breast, leukemia" aria-controls="search-results">
 				<ul id="search-results" class="search-results" hidden></ul>
 			</div>
 
-			<ul id="selected-terms" class="selected-terms" aria-label="Chosen term"></ul>
-
 			<div class="options">
-				<label class="checkbox">
-					<input id="include-narrower" type="checkbox" checked>
-					Include narrower terms
-				</label>
-				<label class="checkbox" title="Count a paper only when the term is one of its main subjects, not a passing mention.">
-					<input id="major-only" type="checkbox">
-					Major topic only
-				</label>
-				<label>
-					From
-					<input id="start-year" type="number" min="1000" max="9999" step="1" placeholder="first">
-				</label>
-				<label>
-					To
-					<input id="end-year" type="number" min="1000" max="9999" step="1" placeholder="last">
-				</label>
-			</div>
-		</section>
-
-		<p id="message" class="message" role="status"></p>
-
-		<section class="evidence-section" aria-labelledby="evidence-title">
-			<h2 id="evidence-title">Evidence pipeline</h2>
-			<div class="options">
-				<label>
-					Show
-					<select id="measure">
-						<option value="papers">Papers</option>
-						<option value="share">% of the term's papers</option>
-					</select>
-				</label>
-				<label class="checkbox" title="Papers with none of the publication types in the groups, such as most original research articles.">
-					<input id="include-other" type="checkbox">
-					Include other papers
-				</label>
-			</div>
-			<ul id="legend" class="legend" aria-label="Kinds of research"></ul>
-			<div id="chart" class="chart"></div>
-			<ul id="notes" class="notes"></ul>
-			<h3 id="table-title">Kinds of research</h3>
-			<div id="table" class="table-wrap"></div>
-		</section>
-
-		<section class="topics-section" aria-labelledby="topics-title">
-			<h2 id="topics-title">Drugs and techniques</h2>
-			<div class="options">
-				<label>
-					Topics
-					<select id="branch">
-						<option value="D">Drugs and chemicals</option>
-						<option value="E">Techniques and equipment</option>
-					</select>
-				</label>
-				<label>
-					Show
-					<select id="topic-measure">
-						<option value="share">% of the term's papers</option>
-						<option value="papers">Papers</option>
-					</select>
-				</label>
-			</div>
-			<p id="topics-message" class="summary"></p>
-			<div id="topics-chart" class="heatmap"></div>
-			<ul id="topics-notes" class="notes"></ul>
-			<h3 id="topics-table-title">Topics</h3>
-			<div id="topics-table" class="table-wrap"></div>
-		</section>
-
-		<section class="funding-section" aria-labelledby="funding-title">
-			<h2 id="funding-title">Funding</h2>
-			<div class="options">
-				<label>
-					Funders
-					<select id="funders-by">
-						<option value="agency">By agency</option>
-						<option value="country">By country</option>
-					</select>
-				</label>
-				<label>
-					Show
-					<select id="funding-measure">
-						<option value="share">% of the term's papers</option>
-						<option value="papers">Papers</option>
-					</select>
-				</label>
-			</div>
-			<p id="funding-message" class="summary"></p>
-			<ul id="funding-legend" class="legend lines" aria-label="Funders"></ul>
-			<div id="funding-chart" class="chart"></div>
-			<ul id="funding-notes" class="notes"></ul>
-			<h3 id="funding-table-title">Funders</h3>
-			<div id="funding-table" class="table-wrap"></div>
-
-			<h3 id="dollars-title">NIH dollars</h3>
-			<div class="options">
-				<label>
-					Split by
-					<select id="dollars-by">
-						<option value="">Nothing</option>
-						<option value="institute">Institute</option>
-						<option value="kind">Kind of grant</option>
-						<option value="activity">Activity code</option>
-						<option value="award">New or continuing</option>
-					</select>
-				</label>
-				<label>
-					Show
-					<select id="dollars-measure">
-						<option value="dollars">Dollars</option>
-						<option value="share">% of NIH dollars</option>
-					</select>
-				</label>
-			</div>
-			<p id="dollars-message" class="summary"></p>
-			<ul id="dollars-legend" class="legend" aria-label="Groups of NIH dollars"></ul>
-			<div id="dollars-chart" class="chart"></div>
-			<ul id="dollars-notes" class="notes"></ul>
-			<h3 id="dollars-table-title">NIH dollars per fiscal year</h3>
-			<div id="dollars-table" class="table-wrap"></div>
-
-			<h3 id="places-title">Where NIH's dollars go</h3>
-			<div class="options">
-				<label>
-					Show
-					<select id="places-by">
-						<option value="organization">Organizations</option>
-						<option value="state">US states</option>
-						<option value="country">Countries</option>
-						<option value="investigator">Investigators</option>
-					</select>
-				</label>
-			</div>
-			<p id="places-message" class="summary"></p>
-			<div id="places-map" class="state-map"></div>
-			<div id="places-table" class="table-wrap"></div>
-			<ul id="places-notes" class="notes"></ul>
-
-			<h3 id="investigators-title">Investigators per fiscal year</h3>
-			<div class="options">
-				<label>
-					Show
-					<select id="investigators-measure">
-						<option value="all">All investigators</option>
-						<option value="new">New investigators</option>
-					</select>
-				</label>
-			</div>
-			<p id="investigators-message" class="summary"></p>
-			<div id="investigators-chart" class="chart"></div>
-			<ul id="investigators-notes" class="notes"></ul>
-
-			<h3 id="papers-title">Papers and their NIH grants</h3>
-			<p id="papers-message" class="summary"></p>
-			<div id="papers-table" class="table-wrap"></div>
-			<p class="pager">
-				<button id="papers-previous" class="link" type="button" hidden>Newer papers</button>
-				<span id="papers-page"></span>
-				<button id="papers-next" class="link" type="button" hidden>Older papers</button>
-			</p>
-			<ul id="papers-notes" class="notes"></ul>
-
-			<div id="grant-panel" class="grant-panel" role="region" aria-labelledby="grant-title" hidden>
-				<div class="grant-header">
-					<h3 id="grant-title">NIH grant</h3>
-					<button id="grant-close" class="link" type="button">Close</button>
+				<div class="filters">
+					<label class="checkbox">
+						<input id="include-narrower" type="checkbox" checked>
+						Include Narrower Terms
+					</label>
+					<label class="checkbox" title="Count a paper only when the term is one of its main subjects, not a passing mention.">
+						<input id="major-only" type="checkbox">
+						Major Topic Only
+					</label>
+					<div class="field">
+						<label for="start-year">From</label>
+						<input id="start-year" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="First">
+						<label for="end-year">to</label>
+						<input id="end-year" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Last">
+					</div>
 				</div>
-				<p id="grant-message" class="summary"></p>
-				<dl id="grant-details" class="grant-details-list"></dl>
-				<p id="grant-links" class="grant-links"></p>
-				<h4>Dollars per fiscal year</h4>
-				<div id="grant-years" class="table-wrap"></div>
-				<h4 id="grant-papers-title">Papers</h4>
-				<div id="grant-papers" class="table-wrap"></div>
-				<p class="pager">
-					<button id="grant-previous" class="link" type="button" hidden>Newer papers</button>
-					<span id="grant-page"></span>
-					<button id="grant-next" class="link" type="button" hidden>Older papers</button>
-				</p>
 			</div>
+
+			<p id="year-error" class="field-error" role="alert"></p>
+
+			<ul id="selected-terms" class="selected-terms" hidden aria-label="Chosen term"></ul>
 		</section>
+
+		<div id="message" class="page-message" aria-live="polite"></div>
+
+		<div class="tabs scroll-x" role="tablist" aria-label="Parts of the profile">
+			<button type="button" role="tab" id="research-tab" data-tab="research" aria-controls="research-tab-panel">Research Types</button>
+			<button type="button" role="tab" id="drugs-tab" data-tab="drugs" aria-controls="drugs-tab-panel">Drugs and Techniques</button>
+			<button type="button" role="tab" id="funding-tab" data-tab="funding" aria-controls="funding-tab-panel">Funding</button>
+			<button type="button" role="tab" id="papers-tab" data-tab="papers" aria-controls="papers-tab-panel">Papers and Grants</button>
+		</div>
+
+		<div id="research-tab-panel" class="tab-panel" role="tabpanel" aria-labelledby="research-tab" hidden>
+			<section id="evidence-panel" class="panel" aria-labelledby="evidence-title">
+				<div class="panel-head">
+					<h2 id="evidence-title">Evidence Pipeline</h2>
+				</div>
+				<div class="options">
+					<label class="field">
+						<span>Show</span>
+						<select id="measure">
+							<option value="papers">Papers</option>
+							<option value="share">% of the Term's Papers</option>
+						</select>
+					</label>
+					<label class="checkbox" title="Papers with none of the publication types in the groups, such as most original research articles.">
+						<input id="include-other" type="checkbox">
+						Include Other Papers
+					</label>
+				</div>
+				<div class="panel-body">
+					<div class="view-chart">
+						<ul id="legend" class="legend" aria-label="Kinds of research"></ul>
+						<div id="chart" class="chart"></div>
+					</div>
+					<div class="view-table">
+						<h3 id="table-title">Kinds of Research</h3>
+						<div id="table" class="table-wrap"></div>
+					</div>
+					<div id="notes" class="notes"></div>
+				</div>
+			</section>
+		</div>
+
+		<div id="drugs-tab-panel" class="tab-panel" role="tabpanel" aria-labelledby="drugs-tab" hidden>
+			<section id="topics-panel" class="panel" aria-labelledby="topics-title">
+				<div class="panel-head">
+					<h2 id="topics-title">Drugs and Techniques</h2>
+				</div>
+				<div class="options">
+					<label class="field">
+						<span>Topics</span>
+						<select id="branch">
+							<option value="D">Drugs and Chemicals</option>
+							<option value="E">Techniques and Equipment</option>
+						</select>
+					</label>
+					<label class="field">
+						<span>Show</span>
+						<select id="topic-measure">
+							<option value="share">% of the Term's Papers</option>
+							<option value="papers">Papers</option>
+						</select>
+					</label>
+				</div>
+				<div class="panel-body">
+					<p id="topics-message" class="summary"></p>
+					<div class="view-chart">
+						<div id="topics-chart" class="heatmap"></div>
+					</div>
+					<div class="view-table">
+						<h3 id="topics-table-title">Topics</h3>
+						<div id="topics-table" class="table-wrap"></div>
+					</div>
+					<div id="topics-notes" class="notes"></div>
+				</div>
+			</section>
+		</div>
+
+		<div id="funding-tab-panel" class="tab-panel" role="tabpanel" aria-labelledby="funding-tab" hidden>
+			<section id="funding-panel" class="panel" aria-labelledby="funding-title">
+				<div class="panel-head">
+					<h2 id="funding-title">Funders</h2>
+				</div>
+				<div class="options">
+					<label class="field">
+						<span>Funders</span>
+						<select id="funders-by">
+							<option value="agency">By Agency</option>
+							<option value="country">By Country</option>
+						</select>
+					</label>
+					<label class="field">
+						<span>Show</span>
+						<select id="funding-measure">
+							<option value="share">% of the Term's Papers</option>
+							<option value="papers">Papers</option>
+						</select>
+					</label>
+				</div>
+				<div class="panel-body">
+					<p id="funding-message" class="summary"></p>
+					<div class="view-chart">
+						<ul id="funding-legend" class="legend lines" aria-label="Funders"></ul>
+						<div id="funding-chart" class="chart"></div>
+					</div>
+					<div class="view-table">
+						<h3 id="funding-table-title">Funders</h3>
+						<div id="funding-table" class="table-wrap"></div>
+					</div>
+					<div id="funding-notes" class="notes"></div>
+				</div>
+			</section>
+
+			<div id="funding-nih" class="panel-group">
+				<section id="dollars-panel" class="panel" aria-labelledby="dollars-title">
+					<div class="panel-head">
+						<h2 id="dollars-title">NIH Dollars</h2>
+					</div>
+					<div class="options">
+						<label class="field">
+							<span>Split By</span>
+							<select id="dollars-by">
+								<option value="">Nothing</option>
+								<option value="institute">Institute</option>
+								<option value="kind">Kind of Grant</option>
+								<option value="activity">Activity Code</option>
+								<option value="award">New or Continuing</option>
+							</select>
+						</label>
+						<label class="field">
+							<span>Show</span>
+							<select id="dollars-measure">
+								<option value="dollars">Dollars</option>
+								<option value="share">% of NIH Dollars</option>
+							</select>
+						</label>
+					</div>
+					<div class="panel-body">
+						<p id="dollars-message" class="summary"></p>
+						<div class="view-chart">
+							<ul id="dollars-legend" class="legend" aria-label="Groups of NIH dollars"></ul>
+							<div id="dollars-chart" class="chart"></div>
+						</div>
+						<div class="view-table">
+							<h3 id="dollars-table-title">NIH Dollars per Fiscal Year</h3>
+							<div id="dollars-table" class="table-wrap"></div>
+						</div>
+						<div id="dollars-notes" class="notes"></div>
+					</div>
+				</section>
+
+				<section id="places-panel" class="panel" aria-labelledby="places-title">
+					<div class="panel-head">
+						<h2 id="places-title">Where NIH's Dollars Go</h2>
+					</div>
+					<div class="options">
+						<label class="field">
+							<span>Show</span>
+							<select id="places-by">
+								<option value="organization">Organizations</option>
+								<option value="state">US States</option>
+								<option value="country">Countries</option>
+								<option value="investigator">Investigators</option>
+							</select>
+						</label>
+					</div>
+					<div class="panel-body">
+						<p id="places-message" class="summary"></p>
+						<div class="view-chart">
+							<div id="places-map" class="state-map"></div>
+						</div>
+						<div class="view-table">
+							<div id="places-table" class="table-wrap"></div>
+						</div>
+						<div id="places-notes" class="notes"></div>
+					</div>
+				</section>
+
+				<section id="investigators-panel" class="panel" aria-labelledby="investigators-title">
+					<div class="panel-head">
+						<h2 id="investigators-title">Investigators per Fiscal Year</h2>
+					</div>
+					<div class="options">
+						<label class="field">
+							<span>Show</span>
+							<select id="investigators-measure">
+								<option value="all">All Investigators</option>
+								<option value="new">New Investigators</option>
+							</select>
+						</label>
+					</div>
+					<div class="panel-body">
+						<p id="investigators-message" class="summary"></p>
+						<div id="investigators-chart" class="chart"></div>
+						<div id="investigators-notes" class="notes"></div>
+					</div>
+				</section>
+			</div>
+		</div>
+
+		<div id="papers-tab-panel" class="tab-panel" role="tabpanel" aria-labelledby="papers-tab" hidden>
+			<section id="papers-panel" class="panel" aria-labelledby="papers-title">
+				<div class="panel-head">
+					<h2 id="papers-title">Papers and Their NIH Grants</h2>
+				</div>
+				<div class="panel-body">
+					<p id="papers-message" class="summary"></p>
+					<div id="papers-table" class="table-wrap"></div>
+					<p class="pager">
+						<button id="papers-previous" class="link" type="button" hidden>Newer Papers</button>
+						<span id="papers-page"></span>
+						<button id="papers-next" class="link" type="button" hidden>Older Papers</button>
+					</p>
+					<div id="papers-notes" class="notes"></div>
+				</div>
+			</section>
+
+			<section id="grant-panel" class="panel" hidden aria-labelledby="grant-title">
+				<div class="panel-head">
+					<h2 id="grant-title">NIH Grant</h2>
+					<button id="grant-close" class="button" type="button">Close</button>
+				</div>
+				<div class="panel-body">
+					<p id="grant-message" class="summary"></p>
+					<dl id="grant-details" class="grant-details-list"></dl>
+					<p id="grant-links" class="grant-links"></p>
+					<h3>Dollars per Fiscal Year</h3>
+					<div id="grant-years" class="table-wrap"></div>
+					<h3 id="grant-papers-title">Papers</h3>
+					<div id="grant-papers" class="table-wrap"></div>
+					<p class="pager">
+						<button id="grant-previous" class="link" type="button" hidden>Newer Papers</button>
+						<span id="grant-page"></span>
+						<button id="grant-next" class="link" type="button" hidden>Older Papers</button>
+					</p>
+				</div>
+			</section>
+		</div>
 	</main>
 
 	<footer class="page-footer">
 		Counts are papers indexed in PubMed with each MeSH term, grouped by their MeSH publication types.
-		<a id="api-docs" href="/docs">API documentation</a>
+		<a id="api-docs" href="/docs">API Documentation</a>
 	</footer>
 
 	<script src="vendor/d3/d3.min.js"></script>
 	<script src="config.js"></script>
 	<script src="js/api.js"></script>
 	<script src="js/util.js"></script>
+	<script src="js/layout.js"></script>
+	<script src="js/panel.js"></script>
 	<script src="js/nav.js"></script>
 	<script src="vendor/topojson-client/topojson-client.min.js"></script>
 	<script src="js/term-picker.js"></script>

@@ -38,8 +38,12 @@
  * its grant panel (reporter/projects): its title, people, organization,
  * dates, dollars per fiscal year, and papers, with a link to RePORTER.
  *
+ * The sections are in four tabs: research types, drugs and techniques,
+ * funding (with NIH's dollars), and papers and grants. A tab loads when it
+ * is first opened, and again only after the term or the filters change.
+ *
  * The view is kept in the address bar
- * (profile.html?term=D008175&measure=share&other=1&branch=E&tmeasure=papers&funders=country&fmeasure=papers&dby=institute&dmeasure=share&places=state&imeasure=new&narrower=0&major=1&from=2000&to=2020).
+ * (profile.html?term=D008175&tab=research&measure=share&other=1&branch=E&tmeasure=papers&funders=country&fmeasure=papers&dby=institute&dmeasure=share&places=state&imeasure=new&narrower=0&major=1&from=2000&to=2020).
  * Without a term, the page shows Neoplasms.
  */
 
@@ -48,7 +52,7 @@
 	var DOLLAR_SPLITS = {
 		institute: {
 			column: "Institute",
-			other: "Other institutes",
+			other: "Other Institutes",
 			note: "Each award's dollars are split among the institutes and centers that paid for it, by their shares. Other holds the institutes past the eight with the most dollars, and any part of an award NIH lists no institute for.",
 		},
 		kind: {
@@ -58,7 +62,7 @@
 		},
 		activity: {
 			column: "Activity Code",
-			other: "Other codes",
+			other: "Other Codes",
 			note: "Activity codes are NIH's names for kinds of award, such as R01 (a research project), P30 (a center core grant), or U10 (a cooperative clinical trials network). Other holds the codes past the eight with the most dollars.",
 		},
 		award: {
@@ -72,26 +76,26 @@
 	var PLACES = {
 		organization: {
 			column: "Organization",
-			other: "Other organizations",
-			unknown: "No organization recorded",
+			other: "Other Organizations",
+			unknown: "No Organization Recorded",
 			note: "Organizations are told apart by NIH's own ID for them, since their names change over the years, and each is shown with its most recent name. NIH recorded that ID from FY2006; an older award takes the ID recorded with its organization's name, or with its project in later years. NIH's own labs are listed by their division.",
 		},
 		state: {
 			column: "State",
 			other: "",
-			unknown: "US awards with no state (almost all NIH's own labs)",
+			unknown: "US Awards with No State (Almost All NIH's Own Labs)",
 			note: "States include DC and the territories, such as Puerto Rico and Guam, which the map does not show. NIH's own labs, in Maryland, North Carolina, Montana, and elsewhere, have no state in NIH's records.",
 		},
 		country: {
 			column: "Country",
-			other: "Other countries",
-			unknown: "No country recorded",
+			other: "Other Countries",
+			unknown: "No Country Recorded",
 			note: "The country is the receiving organization's. NIH's own labs are counted in the United States. A foreign award can still pay for work in the US, and a US award for work abroad.",
 		},
 		investigator: {
 			column: "Investigator",
-			other: "Other investigators",
-			unknown: "Awards with no investigator recorded",
+			other: "Other Investigators",
+			unknown: "Awards with No Investigator Recorded",
 			note: "An award led by several principal investigators shares its dollars among them equally. Each investigator is shown with the organization of their latest award for the term.",
 		},
 	};
@@ -126,8 +130,9 @@
 		endYear: document.getElementById("end-year"),
 		measure: document.getElementById("measure"),
 		includeOther: document.getElementById("include-other"),
+		yearError: document.getElementById("year-error"),
+		title: document.getElementById("page-title"),
 		message: document.getElementById("message"),
-		section: document.querySelector(".evidence-section"),
 		legend: document.getElementById("legend"),
 		chart: document.getElementById("chart"),
 		notes: document.getElementById("notes"),
@@ -135,7 +140,6 @@
 		tableTitle: document.getElementById("table-title"),
 		branch: document.getElementById("branch"),
 		topicMeasure: document.getElementById("topic-measure"),
-		topicsSection: document.querySelector(".topics-section"),
 		topicsMessage: document.getElementById("topics-message"),
 		topicsChart: document.getElementById("topics-chart"),
 		topicsNotes: document.getElementById("topics-notes"),
@@ -143,7 +147,6 @@
 		topicsTableTitle: document.getElementById("topics-table-title"),
 		fundersBy: document.getElementById("funders-by"),
 		fundingMeasure: document.getElementById("funding-measure"),
-		fundingSection: document.querySelector(".funding-section"),
 		fundingMessage: document.getElementById("funding-message"),
 		fundingLegend: document.getElementById("funding-legend"),
 		fundingChart: document.getElementById("funding-chart"),
@@ -204,15 +207,6 @@
 		grantBody: null, // the last projects response
 	};
 
-	var loadNumber = 0;
-	var topicsLoad = 0;
-	var fundingLoad = 0;
-	var dollarsLoad = 0;
-	var papersLoad = 0;
-	var placesLoad = 0;
-	var investigatorsLoad = 0;
-	var grantLoad = 0;
-
 	var REPORTER_URL = "https://reporter.nih.gov/project-details/";
 
 	// Papers per page of Papers and their NIH grants.
@@ -226,16 +220,47 @@
 		chips: document.getElementById("selected-terms"),
 		max: 1,
 		onChange: function (terms) {
-			if (terms.length) {
-				state.term = {ui: terms[0].ui, name: terms[0].name};
-				refresh();
-			} else {
-				// One term is always shown: removing the chip keeps it until another is chosen.
-				picker.setTerms([state.term]);
-			}
+			state.term = {ui: terms[0].ui, name: terms[0].name};
+			refresh();
 		},
-		onError: function (text) { showMessage(text, true); },
 	});
+
+	// ---- Sections, by tab ----
+
+	function section(id, options) {
+		options.onError = nameUnknown;
+		return panel.create(document.getElementById(id), options);
+	}
+
+	var nihGroup = panel.group(document.getElementById("funding-nih"));
+	var NIH_DATA = "NIH Funding Data";
+
+	var evidence = section("evidence-panel", {label: "Kinds of Research", data: "PubMed Data", render: render});
+	var topics = section("topics-panel", {label: "Drugs and Techniques", data: "PubMed Data", render: renderTopics});
+	var funding = section("funding-panel", {label: "Funders", data: "PubMed Data", render: renderFunding});
+	var dollars = section("dollars-panel", {label: "NIH Dollars", data: NIH_DATA, group: nihGroup, render: renderDollars});
+	var places = section("places-panel", {label: "Where NIH's Dollars Go", data: NIH_DATA, group: nihGroup, render: renderPlaces});
+	var investigators = section("investigators-panel", {label: "Investigators", data: NIH_DATA, group: nihGroup, render: renderInvestigators});
+	var papers = section("papers-panel", {label: "Papers and Grants", data: NIH_DATA, render: renderPapers});
+	var grant = section("grant-panel", {label: "the Grant", data: NIH_DATA, render: renderGrant});
+
+	// What each tab loads, what it shows, and the options in the address bar
+	// that belong to it: a link without a tab opens the one its options are for.
+	var TABS = {
+		research: {loads: [refreshEvidence], sections: [evidence], params: ["measure", "other"]},
+		drugs: {loads: [refreshTopics], sections: [topics], params: ["branch", "tmeasure"]},
+		funding: {
+			loads: [loadNihDollars, refreshFunding, refreshDollars, refreshPlaces, refreshInvestigators],
+			sections: [funding, dollars, places, investigators],
+			params: ["funders", "fmeasure", "dby", "dmeasure", "places", "imeasure"],
+		},
+		papers: {loads: [function () { refreshPapers(0); }], sections: [papers, grant], params: []},
+	};
+
+	var stale = new Set(Object.keys(TABS)); // tabs to load when next opened
+	var tabs = layout.tabs(document.querySelector(".tabs"), openTab);
+	var updateFilters = layout.filters();
+	var startTab = "research"; // from the address bar
 
 	// ---- Start up ----
 
@@ -243,22 +268,21 @@
 		elements.apiDocs.href = api.docsUrl;
 		readAddress();
 
-		elements.includeNarrower.addEventListener("change", refresh);
-		elements.majorOnly.addEventListener("change", refresh);
-		elements.startYear.addEventListener("change", refresh);
-		elements.endYear.addEventListener("change", refresh);
+		[elements.includeNarrower, elements.majorOnly, elements.startYear, elements.endYear].forEach(function (input) {
+			input.addEventListener("change", refresh);
+		});
 		elements.measure.addEventListener("change", redraw);
 		elements.includeOther.addEventListener("change", redraw);
 		elements.branch.addEventListener("change", refreshTopics);
 		elements.topicMeasure.addEventListener("change", function () {
 			writeAddress();
-			renderTopics();
+			topics.redraw();
 		});
 
 		elements.fundersBy.addEventListener("change", refreshFunding);
 		elements.fundingMeasure.addEventListener("change", function () {
 			writeAddress();
-			renderFunding();
+			funding.redraw();
 		});
 		elements.dollarsBy.addEventListener("change", function () {
 			writeAddress();
@@ -266,7 +290,7 @@
 		});
 		elements.dollarsMeasure.addEventListener("change", function () {
 			writeAddress();
-			renderDollars();
+			dollars.redraw();
 		});
 		elements.placesBy.addEventListener("change", function () {
 			writeAddress();
@@ -274,7 +298,7 @@
 		});
 		elements.investigatorsMeasure.addEventListener("change", function () {
 			writeAddress();
-			renderInvestigators();
+			investigators.redraw();
 		});
 		elements.papersPrevious.addEventListener("click", function () {
 			refreshPapers(Math.max(0, state.papersOffset - PAPERS_PER_PAGE));
@@ -290,25 +314,46 @@
 			openGrant(state.grant, state.grantBody.offset + PAPERS_PER_PAGE);
 		});
 
-		util.onRedraw(function () {
-			render();
-			renderTopics();
-			renderFunding();
-			renderDollars();
-			renderPlaces();
-			renderInvestigators();
-		});
-		checkStores();
+		util.onRedraw(redrawTab);
+		util.checkStores(elements.message);
 		loadProvisional();
-		loadNihDollars();
-		refresh();
+		tabs.show(startTab);
 	}
 
-	async function checkStores() {
-		var problem = await util.checkStores(["pubmed", "mesh"]);
+	function openTab(id) {
+		writeAddress();
 
-		if (problem) {
-			showMessage(problem, true);
+		if (stale.has(id)) {
+			if (yearsFit()) {
+				stale.delete(id);
+				TABS[id].loads.forEach(function (load) { load(); });
+			}
+		} else {
+			redrawTab(); // The window may have changed size since it was last shown.
+		}
+	}
+
+	function redrawTab() {
+		TABS[tabs.current()].sections.forEach(function (part) { part.redraw(); });
+	}
+
+	function yearsFit() {
+		return util.checkYears(elements.yearError, [[elements.startYear, elements.endYear]]);
+	}
+
+	// Every answer names the term, which matters for one read from the address bar.
+	function nameTerm(term) {
+		if (term.ui === state.term.ui) {
+			state.term = {ui: term.ui, name: term.name};
+			picker.setNames([term]);
+			util.showTerm(elements.title, state.term, "Profile");
+		}
+	}
+
+	// A term that could not be loaded is shown by its ID.
+	function nameUnknown() {
+		if (!state.term.name) {
+			nameTerm({ui: state.term.ui, name: state.term.ui});
 		}
 	}
 
@@ -317,17 +362,19 @@
 		try {
 			var body = await api.papersPerYear(false);
 		} catch (error) {
-			return; // The chart still works; the newest years are just not marked.
+			return; // The charts still work; the newest years are just not marked.
 		}
 
 		state.provisionalFrom = body.provisional_from;
-		render();
-		renderTopics();
-		renderFunding();
+		redrawTab();
 	}
 
 	// NIH's dollars per fiscal year, for the term's share of them; they do not depend on the term.
 	async function loadNihDollars() {
+		if (state.nihDollars) {
+			return;
+		}
+
 		try {
 			var body = await api.dollarsPerYear({limit: 1});
 		} catch (error) {
@@ -336,7 +383,7 @@
 
 		state.nihDollars = {};
 		body.dollars.forEach(function (item) { state.nihDollars[item.fiscal_year] = item.dollars; });
-		renderDollars();
+		dollars.redraw();
 	}
 
 	// ---- Loading ----
@@ -360,50 +407,32 @@
 		};
 	}
 
-	async function refresh() {
-		writeAddress();
+	// The term or the filters changed: load the open tab, and the others when they are opened.
+	function refresh() {
+		util.showTerm(elements.title, state.term, "Profile");
 
+		if (!yearsFit()) {
+			return;
+		}
+
+		stale = new Set(Object.keys(TABS));
+		openTab(tabs.current());
+	}
+
+	function refreshEvidence() {
+		var term = state.term.ui;
 		var chosen = options();
-		var number = ++loadNumber;
 
-		if (chosen.startYear && chosen.endYear && chosen.startYear > chosen.endYear) {
-			showMessage("The From year is after the To year.", true);
-			return;
-		}
-
-		refreshTopics();
-		refreshFunding();
-		refreshDollars();
-		refreshPlaces();
-		refreshInvestigators();
-		refreshPapers(0);
-		showMessage("Loading…");
-
-		try {
-			var body = await api.publicationTypesPerYear(state.term.ui, chosen);
-		} catch (error) {
-			if (number === loadNumber) {
-				showMessage("Could not load the kinds of research: " + error.message, true);
-			}
-
-			return;
-		}
-
-		// Ignore answers to older requests that arrive late.
-		if (number !== loadNumber) {
-			return;
-		}
-
-		state.term = body.term;
-		state.result = body;
-		picker.setNames([body.term]);
-		render();
+		evidence.load(function () { return api.publicationTypesPerYear(term, chosen); }, function (body) {
+			nameTerm(body.term);
+			state.result = body;
+		});
 	}
 
 	// The measure or Include other papers changed: same counts, another view.
 	function redraw() {
 		writeAddress();
-		render();
+		evidence.redraw();
 	}
 
 	// ---- Chart, legend, notes and table ----
@@ -429,20 +458,11 @@
 
 	function render() {
 		var result = state.result;
-		var empty = !result || !result.total;
 
-		elements.section.hidden = empty;
-
-		if (!result) {
+		if (!result.total) {
+			evidence.empty("No papers for " + result.term.name + " in this range.");
 			return;
 		}
-
-		if (empty) {
-			showMessage("No papers for " + result.term.name + " in this range.");
-			return;
-		}
-
-		showMessage("");
 
 		var chosen = options();
 		var share = chosen.measure === "share";
@@ -466,10 +486,10 @@
 				}),
 			};
 		}), {
-			yLabel: share ? "% of " + result.term.name + " papers" : "Papers per year",
+			yLabel: share ? "% of " + result.term.name + " Papers" : "Papers per Year",
 			formatAxis: share ? function (v) { return d3.format("~g")(v) + "%"; } : d3.format(",~g"),
 			formatValue: share ? util.formatPercent : d3.format(",d"),
-			totalName: chosen.includeOther ? "All " + result.term.name + " papers" : "These kinds together",
+			totalName: chosen.includeOther ? "All " + result.term.name + " Papers" : "These Kinds Together",
 			provisionalFrom: state.provisionalFrom,
 		});
 
@@ -488,7 +508,7 @@
 
 			var name = document.createElement("span");
 			name.textContent = group.name;
-			name.title = group.types.length ? "MeSH publication types: " + group.types.join("; ") : "";
+			name.title = group.types.length ? "MeSH Publication Types: " + group.types.join("; ") : "";
 			item.appendChild(name);
 
 			elements.legend.appendChild(item);
@@ -500,14 +520,14 @@
 		var other = result.groups.filter(function (group) { return group.id === "other"; })[0];
 		var notes = [
 			"Each paper counts once, in the strongest group it belongs to, in the order of the table: a randomized phase III trial counts as a phase III trial, and a meta-analysis that is also a review counts as a meta-analysis. So the groups never overlap and add up to the term's papers.",
-			"The groups come from the MeSH publication types NLM's indexers give each paper. A trial reported without a phase counts under Other randomized controlled trials or Other clinical trials.",
+			"The groups come from the MeSH publication types NLM's indexers give each paper. A trial reported without a phase counts under Other Randomized Controlled Trials or Other Clinical Trials.",
 		];
 
 		if (!chosen.includeOther && other && result.total) {
-			notes.push(
+			notes.unshift(
 				"Other papers are hidden: " + util.formatPercent((100 * other.total) / result.total) + " of " + name +
 				" papers (" + util.formatNumber(other.total) + ") have none of these types, mostly original research. " +
-				"Check Include other papers to stack them under the rest."
+				"Check Include Other Papers to stack them under the rest."
 			);
 		}
 
@@ -523,7 +543,7 @@
 		}
 
 		if (chosen.majorOnly) {
-			notes.push("Major topic only: a paper counts only when the term, or a narrower one, is one of its main subjects, as marked by NLM's indexers.");
+			notes.push("Major Topic Only: a paper counts only when the term, or a narrower one, is one of its main subjects, as marked by NLM's indexers.");
 		}
 
 		var years = result.counts.map(function (item) { return item.year; });
@@ -535,18 +555,12 @@
 			);
 		}
 
-		elements.notes.innerHTML = "";
-
-		notes.forEach(function (text) {
-			var item = document.createElement("li");
-			item.textContent = text;
-			elements.notes.appendChild(item);
-		});
+		panel.notes(elements.notes, notes);
 	}
 
 	// One row per group, strongest evidence first, over the whole range.
 	function renderTable(result) {
-		elements.tableTitle.textContent = "Kinds of research in " + result.term.name +
+		elements.tableTitle.textContent = "Kinds of Research in " + result.term.name +
 			(result.start_year !== null ? ", " + result.start_year + " to " + result.end_year : "");
 		elements.table.innerHTML = "";
 
@@ -567,7 +581,7 @@
 			name.appendChild(document.createTextNode(" " + group.name));
 			row.appendChild(name);
 
-			addCell(row, "td", group.types.length ? group.types.join("; ") : "None of these", "text");
+			addCell(row, "td", group.types.length ? group.types.join("; ") : "None of These", "text");
 			addCell(row, "td", util.formatNumber(group.total));
 			addCell(row, "td", result.total ? util.formatPercent((100 * group.total) / result.total) : "–");
 		});
@@ -596,23 +610,22 @@
 		cell.textContent = text;
 		cell.className = className || "";
 		row.appendChild(cell);
+
+		return cell;
 	}
 
 	// ---- Papers and their NIH grants ----
 
-	async function refreshPapers(offset) {
-		var chosen = options();
-		var number = ++papersLoad;
-
-		if (chosen.startYear && chosen.endYear && chosen.startYear > chosen.endYear) {
-			return; // refresh() says so.
+	function refreshPapers(offset) {
+		if (!yearsFit()) {
+			return;
 		}
 
-		elements.papersMessage.textContent = "Loading…";
-		elements.papersMessage.classList.remove("error");
+		var term = state.term.ui;
+		var chosen = options();
 
-		try {
-			var body = await api.termPapers(state.term.ui, {
+		papers.load(function () {
+			return api.termPapers(term, {
 				includeNarrower: chosen.includeNarrower,
 				majorOnly: chosen.majorOnly,
 				startYear: chosen.startYear,
@@ -620,38 +633,20 @@
 				limit: PAPERS_PER_PAGE,
 				offset: offset,
 			});
-		} catch (error) {
-			if (number === papersLoad) {
-				state.papers = null;
-				renderPapers();
-				elements.papersMessage.textContent = "Could not load the papers: " + error.message;
-				elements.papersMessage.classList.add("error");
-			}
-
-			return;
-		}
-
-		if (number !== papersLoad) {
-			return;
-		}
-
-		state.papers = body;
-		state.papersOffset = body.offset;
-		renderPapers();
+		}, function (body) {
+			nameTerm(body.term);
+			state.papers = body;
+			state.papersOffset = body.offset;
+		});
 	}
 
 	function renderPapers() {
 		var body = state.papers;
 
 		elements.papersTable.innerHTML = "";
-		elements.papersNotes.innerHTML = "";
 		elements.papersPage.textContent = "";
 		elements.papersPrevious.hidden = true;
 		elements.papersNext.hidden = true;
-
-		if (!body) {
-			return;
-		}
 
 		var years = "";
 
@@ -664,7 +659,7 @@
 		}
 
 		if (!body.total) {
-			elements.papersMessage.textContent = "No NIH project lists a paper on " + body.term.name + years + ".";
+			papers.empty("No NIH project lists a paper on " + body.term.name + years + ".");
 			return;
 		}
 
@@ -688,12 +683,12 @@
 
 			link.href = PUBMED_URL + paper.pmid + "/";
 			link.textContent = "PMID " + paper.pmid;
-			link.title = "Open the paper on PubMed";
+			link.title = "Open the Paper on PubMed";
 			cell.appendChild(link);
 			row.appendChild(cell);
 
-			addCell(row, "td", paper.year === null ? "–" : String(paper.year));
-			addCell(row, "td", paper.journal || "–");
+			addCell(row, "td", paper.year === null ? "–" : String(paper.year)).dataset.label = "Year";
+			addCell(row, "td", paper.journal || "–").dataset.label = "Journal";
 
 			var grants = document.createElement("td");
 			grants.className = "grants-cell";
@@ -717,14 +712,10 @@
 		elements.papersPrevious.hidden = body.offset === 0;
 		elements.papersNext.hidden = last >= body.total;
 
-		[
+		panel.notes(elements.papersNotes, [
 			"A paper is listed when an NIH project names it in RePORTER, with the projects that name it, most dollars first. Years are the papers' publication years.",
 			"A project's dollars are all its dollars over every fiscal year, not only the part traced to this term. Its institute is the one that paid the most for it.",
-		].forEach(function (text) {
-			var item = document.createElement("li");
-			item.textContent = text;
-			elements.papersNotes.appendChild(item);
-		});
+		]);
 	}
 
 	// One project: its number and title, then its activity code, institute, organization, years, and dollars.
@@ -735,7 +726,7 @@
 		number.type = "button";
 		number.className = "link";
 		number.textContent = grant.core_project_num;
-		number.title = "Show this grant's years, dollars, and papers";
+		number.title = "Show This Grant's Years, Dollars, and Papers";
 		number.addEventListener("click", function () { openGrant(grant.core_project_num, 0); });
 		item.appendChild(number);
 
@@ -762,43 +753,25 @@
 
 	// ---- Grant panel ----
 
-	async function openGrant(number, offset) {
-		var load = ++grantLoad;
-		var scroll = state.grant !== number;
+	function openGrant(number, offset) {
+		var opened = state.grant !== number;
 
 		state.grant = number;
 		elements.grantPanel.hidden = false;
 		elements.grantTitle.textContent = number;
-		elements.grantMessage.textContent = "Loading…";
-		elements.grantMessage.classList.remove("error");
 
-		if (scroll) {
-			clearGrant();
+		grant.load(function () {
+			return api.project(number, {limit: PAPERS_PER_PAGE, offset: offset});
+		}, function (body) {
+			state.grantBody = body;
+		});
+
+		if (opened) {
 			elements.grantPanel.scrollIntoView({behavior: "smooth", block: "start"});
 		}
-
-		try {
-			var body = await api.project(number, {limit: PAPERS_PER_PAGE, offset: offset});
-		} catch (error) {
-			if (load === grantLoad) {
-				clearGrant();
-				elements.grantMessage.textContent = "Could not load the grant: " + error.message;
-				elements.grantMessage.classList.add("error");
-			}
-
-			return;
-		}
-
-		if (load !== grantLoad) {
-			return;
-		}
-
-		state.grantBody = body;
-		renderGrant();
 	}
 
 	function closeGrant() {
-		++grantLoad;
 		state.grant = null;
 		state.grantBody = null;
 		elements.grantPanel.hidden = true;
@@ -817,6 +790,10 @@
 	function renderGrant() {
 		var body = state.grantBody;
 
+		if (!body) {
+			return; // Closed while it was loading.
+		}
+
 		clearGrant();
 		elements.grantTitle.textContent = body.core_project_num + (body.title ? ": " + body.title : "");
 
@@ -834,11 +811,11 @@
 			: null;
 
 		[
-			["Activity code", body.activity],
+			["Activity Code", body.activity],
 			["Institute", body.institute],
 			["Organization", body.organization ? body.organization + (place ? " (" + place + ")" : "") : null],
 			["Investigators", body.investigators.length ? body.investigators.join("; ") : null],
-			["Project dates", dates],
+			["Project Dates", dates],
 		].forEach(function (pair) {
 			if (!pair[1]) {
 				return;
@@ -915,12 +892,12 @@
 
 			link.href = PUBMED_URL + paper.pmid + "/";
 			link.textContent = "PMID " + paper.pmid;
-			link.title = "Open the paper on PubMed";
+			link.title = "Open the Paper on PubMed";
 			cell.appendChild(link);
 			row.appendChild(cell);
 
-			addCell(row, "td", paper.year === null ? "–" : String(paper.year));
-			addCell(row, "td", paper.journal || "–");
+			addCell(row, "td", paper.year === null ? "–" : String(paper.year)).dataset.label = "Year";
+			addCell(row, "td", paper.journal || "–").dataset.label = "Journal";
 		});
 
 		elements.grantPapers.appendChild(table);
@@ -934,21 +911,18 @@
 
 	// ---- Drugs and techniques ----
 
-	async function refreshTopics() {
+	function refreshTopics() {
 		writeAddress();
 
-		var chosen = options();
-		var number = ++topicsLoad;
-
-		if (chosen.startYear && chosen.endYear && chosen.startYear > chosen.endYear) {
-			return; // refresh() says so.
+		if (!yearsFit()) {
+			return;
 		}
 
-		elements.topicsMessage.textContent = "Loading…";
-		elements.topicsMessage.classList.remove("error");
+		var term = state.term.ui;
+		var chosen = options();
 
-		try {
-			var body = await api.coTopics(state.term.ui, {
+		topics.load(function () {
+			return api.coTopics(term, {
 				branch: chosen.branch,
 				includeNarrower: chosen.includeNarrower,
 				majorOnly: chosen.majorOnly,
@@ -956,35 +930,20 @@
 				endYear: chosen.endYear,
 				limit: TOPIC_LIMIT,
 			});
-		} catch (error) {
-			if (number === topicsLoad) {
-				state.topics = null;
-				renderTopics();
-				elements.topicsMessage.textContent = "Could not load the drugs and techniques: " + error.message;
-				elements.topicsMessage.classList.add("error");
-			}
-
-			return;
-		}
-
-		if (number !== topicsLoad) {
-			return;
-		}
-
-		state.topics = body;
-		renderTopics();
+		}, function (body) {
+			nameTerm(body.term);
+			state.topics = body;
+		});
 	}
 
 	function renderTopics() {
 		var result = state.topics;
 
 		elements.topicsChart.innerHTML = "";
-		elements.topicsChart.style.height = "";
-		elements.topicsNotes.innerHTML = "";
 		elements.topicsTable.innerHTML = "";
-		elements.topicsSection.hidden = !result || !result.total;
 
-		if (!result || !result.total) {
+		if (!result.total) {
+			topics.empty("No papers for " + result.term.name + " in this range.");
 			return;
 		}
 
@@ -995,7 +954,7 @@
 		var years = result.counts.map(function (item) { return item.year; });
 
 		if (!result.topics.length) {
-			elements.topicsMessage.textContent = "None of the " + name + " papers in this range are indexed with " + kind + ".";
+			topics.empty("None of the " + name + " papers in this range are indexed with " + kind + ".");
 			return;
 		}
 
@@ -1021,48 +980,44 @@
 
 		heatmapChart.draw(elements.topicsChart, years, rows, {
 			formatValue: share ? util.formatPercent : d3.format(",d"),
-			legendLabel: share ? "of the term's papers that year" : "papers that year",
+			legendLabel: share ? "of the Term's Papers That Year" : "Papers That Year",
 			provisionalFrom: state.provisionalFrom,
 			details: function (row, index) {
 				return [
 					{name: share ? "Papers" : "Share", value: share
 						? util.formatNumber(row.topic.counts[index].papers)
 						: (result.counts[index].papers ? util.formatPercent((100 * row.topic.counts[index].papers) / result.counts[index].papers) : "–")},
-					{name: name + " papers", value: util.formatNumber(result.counts[index].papers)},
+					{name: name + " Papers", value: util.formatNumber(result.counts[index].papers)},
 				];
 			},
 			label: (share ? "Share" : "Papers") + " of " + name + " papers indexed with each of the top " + kind + ", by year",
 		});
 
 		var notes = [
-			"A topic is a MeSH descriptor from the " + result.branch_name + " branch indexed on the same paper as " + name + ". Topics count as indexed, not rolled up: " +
-				(result.branch === "E" ? "Radiotherapy and Radiotherapy, Intensity-Modulated" : "Cisplatin and Platinum Compounds") +
-				" are separate rows, and a paper with several topics counts in each.",
 			share
 				? "Each cell is the share of that year's " + name + " papers indexed with the topic, so rows can be compared across years even as papers grow. Years with fewer than " + MIN_SHARE_PAPERS + " " + name + " papers are left blank, since one paper would swing them."
 				: "Each cell is papers that year. Counts grow with PubMed, so recent years are darker for most topics; switch Show to a share to compare years fairly.",
+			"A topic is a MeSH descriptor from the " + result.branch_name + " branch indexed on the same paper as " + name + ". Topics count as indexed, not rolled up: " +
+				(result.branch === "E" ? "Radiotherapy and Radiotherapy, Intensity-Modulated" : "Cisplatin and Platinum Compounds") +
+				" are separate rows, and a paper with several topics counts in each.",
 			"Shading runs on a square-root scale, so a few dark cells do not wash out the rest.",
 		];
 
 		if (chosen.majorOnly) {
-			notes.push("Major topic only applies to " + name + ": a paper counts when the term is one of its main subjects, whatever the topic's place on the paper.");
+			notes.push("Major Topic Only applies to " + name + ": a paper counts when the term is one of its main subjects, whatever the topic's place on the paper.");
 		}
 
 		if (chartParts.hasProvisional(years, state.provisionalFrom)) {
 			notes.push("From " + state.provisionalFrom + " on, the numbers are provisional (marked above the chart): many recent papers are not indexed yet.");
 		}
 
-		notes.forEach(function (text) {
-			var item = document.createElement("li");
-			item.textContent = text;
-			elements.topicsNotes.appendChild(item);
-		});
+		panel.notes(elements.topicsNotes, notes);
 
 		renderTopicsTable(result);
 	}
 
 	function renderTopicsTable(result) {
-		elements.topicsTableTitle.textContent = (result.branch === "E" ? "Techniques" : "Drugs and chemicals") + " studied with " +
+		elements.topicsTableTitle.textContent = (result.branch === "E" ? "Techniques" : "Drugs and Chemicals") + " Studied with " +
 			result.term.name + ", " + result.start_year + " to " + result.end_year;
 
 		var table = document.createElement("table");
@@ -1091,44 +1046,28 @@
 
 	// ---- Funding ----
 
-	async function refreshFunding() {
+	function refreshFunding() {
 		writeAddress();
 
-		var chosen = options();
-		var number = ++fundingLoad;
-
-		if (chosen.startYear && chosen.endYear && chosen.startYear > chosen.endYear) {
-			return; // refresh() says so.
+		if (!yearsFit()) {
+			return;
 		}
 
-		elements.fundingMessage.textContent = "Loading…";
-		elements.fundingMessage.classList.remove("error");
+		var term = state.term.ui;
+		var chosen = options();
 
-		try {
-			var body = await api.funding(state.term.ui, {
+		funding.load(function () {
+			return api.funding(term, {
 				by: chosen.fundersBy,
 				includeNarrower: chosen.includeNarrower,
 				majorOnly: chosen.majorOnly,
 				startYear: chosen.startYear,
 				endYear: chosen.endYear,
 			});
-		} catch (error) {
-			if (number === fundingLoad) {
-				state.funding = null;
-				renderFunding();
-				elements.fundingMessage.textContent = "Could not load the funding: " + error.message;
-				elements.fundingMessage.classList.add("error");
-			}
-
-			return;
-		}
-
-		if (number !== fundingLoad) {
-			return;
-		}
-
-		state.funding = body;
-		renderFunding();
+		}, function (body) {
+			nameTerm(body.term);
+			state.funding = body;
+		});
 	}
 
 	function renderFunding() {
@@ -1136,11 +1075,10 @@
 
 		elements.fundingChart.innerHTML = "";
 		elements.fundingLegend.innerHTML = "";
-		elements.fundingNotes.innerHTML = "";
 		elements.fundingTable.innerHTML = "";
-		elements.fundingSection.hidden = !result || !result.total;
 
-		if (!result || !result.total) {
+		if (!result.total) {
+			funding.empty("No papers for " + result.term.name + " in this range.");
 			return;
 		}
 
@@ -1173,17 +1111,17 @@
 		});
 
 		lineChart.draw(elements.fundingChart, lines, {
-			yLabel: share ? "% of " + name + " papers" : "Papers per year",
+			yLabel: share ? "% of " + name + " Papers" : "Papers per Year",
 			formatAxis: share ? function (v) { return d3.format("~g")(v) + "%"; } : d3.format(",~g"),
 			formatValue: share ? util.formatPercent : d3.format(",d"),
 			provisionalFrom: state.provisionalFrom,
 			reference: {
-				name: "Any grant",
+				name: "Any Grant",
 				values: result.counts.map(function (item, i) { return {year: item.year, value: valueOf(item.with_grant, i)}; }),
 			},
 		});
 
-		var legend = [{name: "Any grant", color: null}].concat(lines);
+		var legend = [{name: "Any Grant", color: null}].concat(lines);
 
 		legend.forEach(function (line) {
 			var item = document.createElement("li");
@@ -1206,24 +1144,20 @@
 		}
 
 		if (chosen.majorOnly) {
-			notes.push("Major topic only applies to " + name + ": a paper counts when the term is one of its main subjects.");
+			notes.push("Major Topic Only applies to " + name + ": a paper counts when the term is one of its main subjects.");
 		}
 
 		if (chartParts.hasProvisional(result.counts.map(function (item) { return item.year; }), state.provisionalFrom)) {
 			notes.push("From " + state.provisionalFrom + " on, the numbers are provisional (shaded): grants and MeSH terms are still being added to recent papers.");
 		}
 
-		notes.forEach(function (text) {
-			var item = document.createElement("li");
-			item.textContent = text;
-			elements.fundingNotes.appendChild(item);
-		});
+		panel.notes(elements.fundingNotes, notes);
 
 		renderFundingTable(result, lines);
 	}
 
 	function renderFundingTable(result, lines) {
-		elements.fundingTableTitle.textContent = (result.by === "country" ? "Funding countries" : "Funding agencies") + " for " +
+		elements.fundingTableTitle.textContent = (result.by === "country" ? "Funding Countries" : "Funding Agencies") + " for " +
 			result.term.name + ", " + result.start_year + " to " + result.end_year;
 
 		var table = document.createElement("table");
@@ -1251,7 +1185,7 @@
 		});
 
 		var total = table.createTFoot().insertRow();
-		addCell(total, "td", "Any grant");
+		addCell(total, "td", "Any Grant");
 		addCell(total, "td", util.formatNumber(result.with_grant));
 		addCell(total, "td", util.formatPercent((100 * result.with_grant) / result.total));
 
@@ -1260,41 +1194,24 @@
 
 	// ---- NIH dollars ----
 
-	async function refreshDollars() {
+	function refreshDollars() {
+		if (!yearsFit()) {
+			return;
+		}
+
+		var term = state.term.ui;
 		var chosen = options();
-		var number = ++dollarsLoad;
 
-		if (chosen.startYear && chosen.endYear && chosen.startYear > chosen.endYear) {
-			return; // refresh() says so.
-		}
-
-		elements.dollarsMessage.textContent = "Loading…";
-		elements.dollarsMessage.classList.remove("error");
-
-		try {
-			var answers = await Promise.all([
-				api.termDollars(state.term.ui, chosen),
-				chosen.dollarsBy ? api.termDollarsBy(state.term.ui, chosen.dollarsBy, chosen) : null,
+		dollars.load(function () {
+			return Promise.all([
+				api.termDollars(term, chosen),
+				chosen.dollarsBy ? api.termDollarsBy(term, chosen.dollarsBy, chosen) : null,
 			]);
-		} catch (error) {
-			if (number === dollarsLoad) {
-				state.dollars = null;
-				state.dollarsBy = null;
-				renderDollars();
-				elements.dollarsMessage.textContent = "Could not load NIH dollars: " + error.message;
-				elements.dollarsMessage.classList.add("error");
-			}
-
-			return;
-		}
-
-		if (number !== dollarsLoad) {
-			return;
-		}
-
-		state.dollars = answers[0];
-		state.dollarsBy = answers[1];
-		renderDollars();
+		}, function (answers) {
+			nameTerm(answers[0].term);
+			state.dollars = answers[0];
+			state.dollarsBy = answers[1];
+		});
 	}
 
 	// The term's share of NIH's dollars in a fiscal year, or null when NIH's are not known.
@@ -1308,17 +1225,12 @@
 
 		elements.dollarsChart.innerHTML = "";
 		elements.dollarsLegend.innerHTML = "";
-		elements.dollarsNotes.innerHTML = "";
 		elements.dollarsTable.innerHTML = "";
-
-		if (!result) {
-			return;
-		}
 
 		var name = result.term.name;
 
 		if (!result.total) {
-			elements.dollarsMessage.textContent = "No NIH project lists a " + name + " paper in these years.";
+			dollars.empty("No NIH project lists a " + name + " paper in these years.");
 			return;
 		}
 
@@ -1337,7 +1249,7 @@
 
 		var split = state.dollarsBy && state.dollarsBy.by === chosen.dollarsBy ? state.dollarsBy : null;
 		var chartOptions = {
-			yLabel: share ? "% of NIH dollars" : "NIH dollars per fiscal year",
+			yLabel: share ? "% of NIH Dollars" : "NIH Dollars per Fiscal Year",
 			formatAxis: share ? function (v) { return d3.format("~g")(v) + "%"; } : util.formatDollars,
 			formatValue: share ? util.formatPercent : util.formatDollars,
 			provisionalFrom: state.provisionalFrom,
@@ -1358,14 +1270,14 @@
 		}
 
 		var notes = [
-			"A project has no MeSH terms of its own, so its dollars are traced through its papers. Each fiscal year, a project's dollars are shared equally among the papers it lists, whatever their year, and each paper's share among its cancer terms. " + name + " gets the part that falls on it" + (chosen.includeNarrower ? " and its narrower terms." : ", not on its narrower terms."),
 			"Dollars reach a term only through papers, so a project that has not published yet adds nothing, and the newest fiscal years show less than they will." +
-				(state.provisionalFrom ? " From FY" + state.provisionalFrom + " on they are shaded, as the papers' provisional years are above." : ""),
+				(state.provisionalFrom ? " From FY" + state.provisionalFrom + " on they are shaded, as papers' provisional years are on the other charts." : ""),
+			"A project has no MeSH terms of its own, so its dollars are traced through its papers. Each fiscal year, a project's dollars are shared equally among the papers it lists, whatever their year, and each paper's share among its cancer terms. " + name + " gets the part that falls on it" + (chosen.includeNarrower ? " and its narrower terms." : ", not on its narrower terms."),
 			"Dollars are NIH's alone, in the dollars of each year (not adjusted for inflation). Years are NIH fiscal years, October to September: FY2024 began in October 2023.",
 		];
 
 		if (split) {
-			notes.splice(1, 0, DOLLAR_SPLITS[split.by].note + " The layers add up to the dollars for " + name + " each year.");
+			notes.unshift(DOLLAR_SPLITS[split.by].note + " The layers add up to the dollars for " + name + " each year.");
 		}
 
 		if (chosen.dollarsMeasure === "share" && state.nihDollars === null) {
@@ -1373,14 +1285,10 @@
 		}
 
 		if (chosen.majorOnly) {
-			notes.push("Major topic only takes a paper's cancer terms to be its major topics, for " + name + " and for the split alike.");
+			notes.push("Major Topic Only takes a paper's cancer terms to be its major topics, for " + name + " and for the split alike.");
 		}
 
-		notes.forEach(function (text) {
-			var item = document.createElement("li");
-			item.textContent = text;
-			elements.dollarsNotes.appendChild(item);
-		});
+		panel.notes(elements.dollarsNotes, notes);
 
 		if (split) {
 			renderSplitTable(split, layers);
@@ -1422,8 +1330,8 @@
 	}
 
 	function renderSplitTable(split, layers) {
-		elements.dollarsTableTitle.textContent = "NIH dollars for " + split.term.name + " by " +
-			DOLLAR_SPLITS[split.by].column.toLowerCase() + ", FY" + split.start_year + " to FY" + split.end_year;
+		elements.dollarsTableTitle.textContent = "NIH Dollars for " + split.term.name + " by " +
+			DOLLAR_SPLITS[split.by].column + ", FY" + split.start_year + " to FY" + split.end_year;
 
 		var table = document.createElement("table");
 		var head = table.createTHead().insertRow();
@@ -1458,7 +1366,7 @@
 	}
 
 	function renderDollarsTable(result) {
-		elements.dollarsTableTitle.textContent = "NIH dollars for " + result.term.name + ", FY" + result.start_year + " to FY" + result.end_year;
+		elements.dollarsTableTitle.textContent = "NIH Dollars for " + result.term.name + ", FY" + result.start_year + " to FY" + result.end_year;
 
 		var table = document.createElement("table");
 		var head = table.createTHead().insertRow();
@@ -1484,34 +1392,20 @@
 
 	// ---- Where NIH's dollars go ----
 
-	async function refreshPlaces() {
-		var chosen = options();
-		var number = ++placesLoad;
-
-		if (chosen.startYear && chosen.endYear && chosen.startYear > chosen.endYear) {
-			return; // refresh() says so.
-		}
-
-		elements.placesMessage.textContent = "Loading…";
-		elements.placesMessage.classList.remove("error");
-
-		try {
-			var body = await api.termRecipients(state.term.ui, chosen.placesBy, Object.assign({limit: PLACE_LIMIT}, chosen));
-		} catch (error) {
-			if (number === placesLoad) {
-				state.places = null;
-				renderPlaces();
-				elements.placesMessage.textContent = "Could not load where NIH's dollars go: " + error.message;
-				elements.placesMessage.classList.add("error");
-			}
-
+	function refreshPlaces() {
+		if (!yearsFit()) {
 			return;
 		}
 
-		if (number === placesLoad) {
+		var term = state.term.ui;
+		var chosen = options();
+
+		places.load(function () {
+			return api.termRecipients(term, chosen.placesBy, Object.assign({limit: PLACE_LIMIT}, chosen));
+		}, function (body) {
+			nameTerm(body.term);
 			state.places = body;
-			renderPlaces();
-		}
+		});
 	}
 
 	function renderPlaces() {
@@ -1519,17 +1413,12 @@
 
 		elements.placesMap.innerHTML = "";
 		elements.placesTable.innerHTML = "";
-		elements.placesNotes.innerHTML = "";
-
-		if (!result) {
-			return;
-		}
 
 		var name = result.term.name;
 		var kind = PLACES[result.by];
 
 		if (!result.total) {
-			elements.placesMessage.textContent = "No NIH project lists a " + name + " paper in these years.";
+			places.empty("No NIH project lists a " + name + " paper in these years.");
 			return;
 		}
 
@@ -1550,6 +1439,9 @@
 				util.formatDollars(top.dollars) + " (" + share(top.dollars) + "), went to " + displayName(result.by, top) + "."
 			: "None of NIH's dollars for " + name + years + " have a " + kind.column.toLowerCase() + " recorded.";
 
+		// Only the states have a map to switch to.
+		places.setChart(result.by === "state");
+
 		if (result.by === "state") {
 			var values = {};
 			var byName = {};
@@ -1561,17 +1453,22 @@
 
 			stateMap.draw(elements.placesMap, values, {
 				formatValue: util.formatDollars,
-				legendLabel: "NIH dollars for " + name + years,
+				legendLabel: "NIH Dollars for " + name + years,
 				label: "Map of NIH dollars for " + name + " by US state",
 				details: function (stateName) {
 					var item = byName[stateName];
 					return item ? [
-						{name: "Share of the term", value: share(item.dollars)},
+						{name: "Share of the Term", value: share(item.dollars)},
 						{name: "Projects", value: util.formatNumber(item.projects)},
 					] : [];
 				},
 			}).catch(function (error) {
-				elements.placesMap.textContent = "Could not draw the map: " + error.message;
+				panel.show(elements.placesMap, {
+					kind: "error",
+					title: "Could Not Draw the Map",
+					text: "Switch to Table to see the states.",
+					details: error.message,
+				});
 			});
 		}
 
@@ -1582,11 +1479,7 @@
 			"Dollars are traced through papers, as above: each award's part for " + name + " goes to its " + kind.column.toLowerCase() + ".",
 		];
 
-		notes.forEach(function (text) {
-			var item = document.createElement("li");
-			item.textContent = text;
-			elements.placesNotes.appendChild(item);
-		});
+		panel.notes(elements.placesNotes, notes);
 	}
 
 	// How a recipient reads in a sentence: an organization's or investigator's name as NIH writes it.
@@ -1677,50 +1570,25 @@
 
 	// ---- Investigators per fiscal year ----
 
-	async function refreshInvestigators() {
+	function refreshInvestigators() {
+		var term = state.term.ui;
 		var chosen = options();
-		var number = ++investigatorsLoad;
 
-		if (chosen.startYear && chosen.endYear && chosen.startYear > chosen.endYear) {
-			return; // refresh() says so.
-		}
-
-		elements.investigatorsMessage.textContent = "Loading…";
-		elements.investigatorsMessage.classList.remove("error");
-
-		try {
-			var body = await api.termInvestigators(state.term.ui, chosen);
-		} catch (error) {
-			if (number === investigatorsLoad) {
-				state.investigators = null;
-				renderInvestigators();
-				elements.investigatorsMessage.textContent = "Could not load investigators: " + error.message;
-				elements.investigatorsMessage.classList.add("error");
-			}
-
-			return;
-		}
-
-		if (number === investigatorsLoad) {
+		investigators.load(function () { return api.termInvestigators(term, chosen); }, function (body) {
+			nameTerm(body.term);
 			state.investigators = body;
-			renderInvestigators();
-		}
+		});
 	}
 
 	function renderInvestigators() {
 		var result = state.investigators;
 
 		elements.investigatorsChart.innerHTML = "";
-		elements.investigatorsNotes.innerHTML = "";
-
-		if (!result) {
-			return;
-		}
 
 		var name = result.term.name;
 
 		if (!result.investigators) {
-			elements.investigatorsMessage.textContent = "No NIH award with dollars for " + name + " lists an investigator in these years.";
+			investigators.empty("No NIH award with dollars for " + name + " lists an investigator in these years.");
 			return;
 		}
 
@@ -1733,13 +1601,13 @@
 			" (" + util.formatNumber(busiest.investigators) + ").";
 
 		lineChart.draw(elements.investigatorsChart, [{
-			name: showNew ? "New investigators" : "Investigators",
+			name: showNew ? "New Investigators" : "Investigators",
 			color: util.colorFor(showNew ? 3 : 1),
 			values: result.years.map(function (item) {
 				return {year: item.fiscal_year, value: showNew ? item.new_investigators : item.investigators};
 			}),
 		}], {
-			yLabel: showNew ? "New investigators per fiscal year" : "Investigators per fiscal year",
+			yLabel: showNew ? "New Investigators per Fiscal Year" : "Investigators per Fiscal Year",
 			formatAxis: d3.format(",d"),
 			provisionalFrom: state.provisionalFrom,
 		});
@@ -1753,11 +1621,7 @@
 				(result.new_from - 5) + ", so new investigators are counted from FY" + result.new_from + ": before then, a first year in the records is often not a first award.");
 		}
 
-		notes.forEach(function (text) {
-			var item = document.createElement("li");
-			item.textContent = text;
-			elements.investigatorsNotes.appendChild(item);
-		});
+		panel.notes(elements.investigatorsNotes, notes);
 	}
 
 	// ---- Address bar ----
@@ -1767,8 +1631,9 @@
 		var ui = params.getAll("term").filter(function (value) { return /^D\d+$/.test(value); })[0];
 
 		// The name arrives with the first answer.
-		state.term = ui ? {ui: ui, name: ui} : TOP_TERM;
+		state.term = ui ? {ui: ui, name: null} : TOP_TERM;
 		picker.setTerms([state.term]);
+		util.showTerm(elements.title, state.term, "Profile");
 
 		elements.measure.value = params.get("measure") === "share" ? "share" : "papers";
 		elements.includeOther.checked = params.get("other") === "1";
@@ -1784,6 +1649,11 @@
 		elements.majorOnly.checked = params.get("major") === "1";
 		elements.startYear.value = params.get("from") || "";
 		elements.endYear.value = params.get("to") || "";
+		updateFilters();
+
+		startTab = TABS[params.get("tab")] ? params.get("tab") : Object.keys(TABS).find(function (id) {
+			return TABS[id].params.some(function (name) { return params.has(name); });
+		}) || "research";
 	}
 
 	function writeAddress() {
@@ -1791,6 +1661,7 @@
 		var chosen = options();
 
 		params.set("term", state.term.ui);
+		params.set("tab", tabs.current() || startTab);
 
 		if (chosen.measure !== "papers") {
 			params.set("measure", chosen.measure);
@@ -1852,10 +1723,6 @@
 
 		// The navigation links carry the term to the other pages.
 		nav.render(elements.nav, "profile");
-	}
-
-	function showMessage(text, isError) {
-		util.showMessage(elements.message, text, isError);
 	}
 
 	start();

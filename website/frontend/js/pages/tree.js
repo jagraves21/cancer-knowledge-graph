@@ -48,17 +48,19 @@
 				showTerm({ui: terms[0].ui, name: terms[0].name});
 			} else {
 				state.term = null;
+				panel.show(elements.message, null);
 				state.highlight = new Set();
 				writeAddress();
 				render();
 			}
 		},
-		onError: function (text) { showMessage(text, true); },
 	});
+
+	var outline = panel.create(document.getElementById("tree-panel"), {label: "the MeSH Tree", data: "MeSH Data", render: render});
 
 	// ---- Start up ----
 
-	async function start() {
+	function start() {
 		elements.apiDocs.href = api.docsUrl;
 		renderNotes();
 
@@ -67,22 +69,20 @@
 			render();
 		});
 
-		var problem = await util.checkStores(["pubmed", "mesh"]);
+		util.checkStores(elements.message);
+		nav.render(elements.nav, "tree");
+		outline.load(function () { return load(ROOT); }, openAddress);
+	}
 
-		if (problem) {
-			showMessage(problem, true);
-		}
-
+	// The term and the place in the address bar, once there is a tree to show them in.
+	async function openAddress() {
 		var params = new URLSearchParams(window.location.search);
 		var ui = params.getAll("term").filter(function (value) { return /^D\d+$/.test(value); })[0];
 		var at = params.get("at");
 
-		await load(ROOT);
-		render();
-
 		if (ui) {
-			picker.setTerms([{ui: ui, name: ui}]);
-			await showTerm({ui: ui, name: ui}, {quiet: true});
+			picker.setTerms([{ui: ui, name: null}]);
+			await showTerm({ui: ui, name: null});
 		}
 
 		if (at && /^[A-Z]\d{2}(\.\d{3})*$/.test(at)) {
@@ -151,7 +151,7 @@
 			// The top of a branch needs its own name, from its children's answer.
 			await load(top);
 		} catch (error) {
-			showMessage("Could not open the tree at " + number + ": " + error.message, true);
+			showFailure(error, "the Tree at " + number, function () { reveal(number, options); });
 			return;
 		}
 
@@ -168,17 +168,14 @@
 	}
 
 	// Opens the tree at every place a term sits.
-	async function showTerm(term, options) {
-		options = options || {};
-
-		if (!options.quiet) {
-			showMessage("Finding " + term.name + "…");
-		}
+	async function showTerm(term) {
+		showMessage("loading", "Finding " + (term.name || "the Term") + "…");
 
 		try {
 			var body = await api.treeLocations(term.ui);
 		} catch (error) {
-			showMessage("Could not find " + term.ui + " in the tree: " + error.message, true);
+			picker.setNames([{ui: term.ui, name: term.name || term.ui}]);
+			showFailure(error, "the Term's Places in the Tree", function () { showTerm(term); });
 			return;
 		}
 
@@ -194,6 +191,7 @@
 		var count = body.locations.length;
 
 		showMessage(
+			"info",
 			count === 0
 				? body.name + " has no place in the MeSH tree."
 				: body.name + " sits in " + (count === 1 ? "one place" : count + " places") + " in the tree, highlighted below."
@@ -280,22 +278,20 @@
 		if (others.length) {
 			var also = document.createElement("span");
 			also.className = "also";
-			also.appendChild(document.createTextNode("also at"));
-
-			others.forEach(function (other) {
-				var jump = document.createElement("button");
-				jump.type = "button";
-				jump.className = "link";
-				jump.textContent = other;
-				jump.title = "Show " + node.name + " at " + other;
-				jump.addEventListener("click", function () { reveal(other); });
-				also.appendChild(jump);
-			});
+			// One other place is a link; more are a menu, since tree numbers are long.
+			if (others.length === 1) {
+				also.appendChild(document.createTextNode("Also at"));
+				also.appendChild(jumpTo(node, others[0]));
+			} else {
+				also.appendChild(layout.menuButton("Also in " + others.length + " Other Places", "Other places of " + node.name, function () {
+					return others.map(function (other) { return jumpTo(node, other); });
+				}));
+			}
 
 			row.appendChild(also);
 		}
 
-		row.appendChild(termLinks(node));
+		row.appendChild(nav.termMenu(node, {pages: ["trends", "breakdown", "profile"]}));
 		li.appendChild(row);
 
 		if (open) {
@@ -311,26 +307,23 @@
 
 				li.appendChild(list);
 			} else {
-				var wait = document.createElement("div");
-				wait.className = "loading";
-				wait.textContent = "Loading…";
-				li.appendChild(wait);
+				li.appendChild(panel.spinner("Loading " + node.name + "…"));
 			}
 		}
 
 		return li;
 	}
 
-	// Links to the pages that show one term.
-	function termLinks(node) {
-		var links = document.createElement("span");
-		links.className = "term-links";
+	// A button that opens the tree at another place of the same term.
+	function jumpTo(node, other) {
+		var jump = document.createElement("button");
+		jump.type = "button";
+		jump.className = "link";
+		jump.textContent = other;
+		jump.title = "Show " + node.name + " at " + other;
+		jump.addEventListener("click", function () { reveal(other); });
 
-		nav.termLinks(node, {pages: ["trends", "breakdown", "profile"]}).forEach(function (link) {
-			links.appendChild(link);
-		});
-
-		return links;
+		return jump;
 	}
 
 	async function flip(number) {
@@ -347,7 +340,7 @@
 			await load(number);
 		} catch (error) {
 			state.expanded.delete(number);
-			showMessage("Could not open " + number + ": " + error.message, true);
+			showFailure(error, "What Is Under " + number, function () { flip(number); });
 		}
 
 		render();
@@ -362,15 +355,11 @@
 	}
 
 	function renderNotes() {
-		[
-			"A tree number is one place in the MeSH tree: C04 is Neoplasms, C04.588 is Neoplasms by Site under it, and so on, one part per level. Rows are in tree number order.",
-			"A term can sit in more than one place, even in another branch: Lung Neoplasms is under both C04 Neoplasms and C08 Respiratory Tract Diseases. \"Also at\" lists its other places; click one to open the tree there.",
+		panel.notes(elements.notes, [
 			"Papers count every paper indexed with the term or anything below any of its places, as on Trends, over all years. So a term has the same count in every place it sits, and the counts under a place can add up to more or less than its own.",
-		].forEach(function (text) {
-			var item = document.createElement("li");
-			item.textContent = text;
-			elements.notes.appendChild(item);
-		});
+			"A tree number is one place in the MeSH tree: C04 is Neoplasms, C04.588 is Neoplasms by Site under it, and so on, one part per level. Rows are in tree number order.",
+			"A term can sit in more than one place, even in another branch: Lung Neoplasms is under both C04 Neoplasms and C08 Respiratory Tract Diseases. \"Also at\" gives its other places; choose one to open the tree there.",
+		]);
 	}
 
 	// ---- Address bar ----
@@ -391,10 +380,22 @@
 		nav.render(elements.nav, "tree");
 	}
 
-	function showMessage(text, isError) {
-		util.showMessage(elements.message, text, isError);
+	function showMessage(kind, text) {
+		panel.show(elements.message, {kind: kind, text: text});
 	}
 
-	nav.render(elements.nav, "tree");
+	function showFailure(error, label, retry) {
+		var message = panel.describe(error, {label: label, data: "MeSH Data"});
+
+		if (message.canRetry) {
+			message.action = {label: "Try Again", run: function () {
+				panel.show(elements.message, null);
+				retry();
+			}};
+		}
+
+		panel.show(elements.message, message);
+	}
+
 	start();
 })();

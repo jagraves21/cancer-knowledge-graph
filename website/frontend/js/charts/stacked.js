@@ -26,7 +26,7 @@ var stackedChart = (function () {
 		options = options || {};
 		container.innerHTML = "";
 
-		if (!layers.length || !layers[0].values.length) {
+		if (!layers.length || !layers[0].values.length || !container.clientWidth) {
 			return;
 		}
 
@@ -125,12 +125,13 @@ var stackedChart = (function () {
 			tooltip.show(title, rows, px);
 		}
 
-		plot.append("rect")
+		var cover = plot.append("rect")
+			.attr("class", "hover-cover")
 			.attr("width", frame.plotWidth)
 			.attr("height", frame.plotHeight)
-			.attr("fill", "transparent")
-			.on("pointermove", show)
-			.on("pointerleave", hide);
+			.attr("fill", "transparent");
+
+		chartParts.hover(cover, frame.container, show, hide);
 	}
 
 	return {

@@ -39,7 +39,7 @@ var treemapChart = (function () {
 
 		boxes = boxes.filter(function (box) { return box.value > 0; });
 
-		if (!boxes.length) {
+		if (!boxes.length || !container.clientWidth) {
 			return;
 		}
 
@@ -113,13 +113,15 @@ var treemapChart = (function () {
 			});
 		});
 
-		leaves
-			.on("pointerenter focus", function (event, d) {
-				var rows = (d.data.rows || []).map(function (r) { return {name: r.name, color: null, value: r.value}; });
-				var py = Math.min(d.y0, height - 140);
-				tooltip.show(d.data.name, rows, Math.min(d.x1, width - 10) - frame.margin.left, py);
-			})
-			.on("pointerleave blur", function () { tooltip.hide(); })
+		function show(event, d) {
+			var rows = (d.data.rows || []).map(function (r) { return {name: r.name, color: null, value: r.value}; });
+			var py = Math.min(d.y0, height - 140);
+			tooltip.show(d.data.name, rows, Math.min(d.x1, width - 10) - frame.margin.left, py);
+		}
+
+		chartParts.hover(leaves, container, show, tooltip.hide)
+			.on("focus", show)
+			.on("blur", tooltip.hide)
 			.on("click", function (event, d) {
 				if (options.onSelect) {
 					options.onSelect(d.data);

@@ -6,11 +6,12 @@
  *       search, results, chips,  // the <input>, the suggestions <ul>, the chips <ul>
  *       max,                     // how many terms can be chosen; 1 replaces the term
  *       onChange(terms),         // after a term is added or removed
- *       onError(text),           // a message to show, such as a failed search
+ *       onError(text),           // a message to show, such as too many terms
  *   });
  *
  *   picker.terms()          [{ui, name, slot}], in the order chosen
  *   picker.setTerms(list)   choose [{ui, name}] at once, such as from the address bar
+ *                           (a term without a name reads "Loading Term…" until setNames)
  *   picker.setNames(list)   update names from [{ui, name}], such as an API answer
  *
  * Each chosen term keeps its color slot (1 to max) until it is removed,
@@ -29,10 +30,16 @@ var termPicker = (function () {
 		var search = options.search;
 		var results = options.results;
 		var chips = options.chips;
+		var box = search.parentElement;
 
 		var terms = [];
 		var searchTimer = null;
 		var searchNumber = 0;
+
+		var wheel = document.createElement("span");
+		wheel.className = "spinner";
+		wheel.setAttribute("aria-hidden", "true");
+		box.appendChild(wheel);
 
 		// ---- Search ----
 
@@ -91,11 +98,16 @@ var termPicker = (function () {
 			}
 
 			var number = ++searchNumber;
+			box.classList.add("searching");
 
 			try {
 				var body = await api.searchTerms(text, SEARCH_LIMIT);
 			} catch (error) {
-				onError("Search failed: " + error.message);
+				if (number === searchNumber) {
+					box.classList.remove("searching");
+					showFailure(error);
+				}
+
 				return;
 			}
 
@@ -104,7 +116,23 @@ var termPicker = (function () {
 				return;
 			}
 
+			box.classList.remove("searching");
 			showResults(body.terms);
+		}
+
+		function showFailure(error) {
+			var item = document.createElement("li");
+			var message = panel.describe(error, {label: "Matching Terms", data: "Term Search"});
+
+			if (message.canRetry) {
+				message.action = {label: "Try Again", run: runSearch};
+			}
+
+			item.className = "failed";
+			panel.show(item, message);
+			results.innerHTML = "";
+			results.appendChild(item);
+			results.hidden = false;
 		}
 
 		function showResults(found) {
@@ -144,6 +172,8 @@ var termPicker = (function () {
 		}
 
 		function hideResults() {
+			++searchNumber; // A search still running must not open the list again.
+			box.classList.remove("searching");
 			results.hidden = true;
 		}
 
@@ -213,11 +243,11 @@ var termPicker = (function () {
 					item.appendChild(swatch);
 				}
 
-				name.textContent = term.name;
+				name.textContent = term.name || "Loading Term…";
 				button.type = "button";
 				button.textContent = "×";
-				button.title = "Remove " + term.name;
-				button.setAttribute("aria-label", "Remove " + term.name);
+				button.title = "Remove " + (term.name || term.ui);
+				button.setAttribute("aria-label", button.title);
 				button.addEventListener("click", function () {
 					remove(term.ui);
 				});
@@ -235,7 +265,7 @@ var termPicker = (function () {
 
 			list.slice(0, max).forEach(function (term, index) {
 				if (!isChosen(term.ui)) {
-					terms.push({ui: term.ui, name: term.name || term.ui, slot: index + 1});
+					terms.push({ui: term.ui, name: term.name || null, slot: index + 1});
 				}
 			});
 

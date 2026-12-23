@@ -345,12 +345,12 @@ SPLITS = ("institute", "kind", "activity", "award")
 
 # Kinds of grant, from the activity code's first letters, in the order shown.
 GRANT_KINDS = (
-	("research", "Research projects"),
-	("centers", "Centers and program projects"),
-	("cooperative", "Cooperative agreements"),
-	("small_business", "Small business"),
-	("training", "Training and careers"),
-	("intramural", "Intramural research"),
+	("research", "Research Projects"),
+	("centers", "Centers and Program Projects"),
+	("cooperative", "Cooperative Agreements"),
+	("small_business", "Small Business"),
+	("training", "Training and Careers"),
+	("intramural", "Intramural Research"),
 	("contracts", "Contracts"),
 	("other", "Other"),
 )
@@ -370,10 +370,10 @@ GRANT_KIND_SQL = """
 
 # Award types, from RePORTER's application type, in the order shown.
 AWARD_TYPES = (
-	("new", "New awards"),
+	("new", "New Awards"),
 	("renewal", "Renewals"),
-	("continuing", "Continuing years"),
-	("other", "Supplements and other changes"),
+	("continuing", "Continuing Years"),
+	("other", "Supplements and Other Changes"),
 )
 
 AWARD_TYPE_SQL = """

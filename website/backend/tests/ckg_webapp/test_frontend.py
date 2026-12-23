@@ -16,6 +16,8 @@ SHARED_SCRIPTS = [
 	"config.js",
 	"js/api.js",
 	"js/util.js",
+	"js/layout.js",
+	"js/panel.js",
 	"js/nav.js",
 ]
 
@@ -30,7 +32,7 @@ def test_serves_the_trends_page_and_its_files(stores, client_for):
 	page = client.get("/")
 
 	assert page.status_code == 200
-	assert "PubMed publications over time" in page.text
+	assert "PubMed Publications Over Time" in page.text
 
 	for path in ["css/style.css"] + [path for path in scripts(FRONTEND / "index.html") if path != "config.js"]:
 		response = client.get("/" + path)

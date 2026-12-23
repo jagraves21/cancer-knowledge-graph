@@ -17,7 +17,7 @@ class EvidenceGroupModel(BaseModel):
 
 	name: str = Field(
 		description="Display name of the group.",
-		examples=["Phase III trials"],
+		examples=["Phase III Trials"],
 	)
 
 	types: list[str] = Field(

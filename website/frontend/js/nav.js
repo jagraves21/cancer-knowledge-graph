@@ -13,19 +13,20 @@
  *
  *   nav.treeHref({ui: "D008175"})        the Tree page at every place of a term
  *   nav.treeHref({at: "C04.588.894"})    the Tree page at one place
- *   nav.treeLink(where, text)            a "View in tree" link to treeHref
+ *   nav.treeLink(where, text)            a "View in Tree" link to treeHref
  *   nav.termLinks(term, {at, pages})     links to a term on Trends, Breakdown,
  *                                        Profile, and Tree, or only the page
  *                                        ids listed in pages
+ *   nav.termMenu(term, {at, pages})      the same links in a menu, for a row of a table
  */
 
 var nav = (function () {
 	var PAGES = [
-		{id: "trends", title: "Trends", href: "./", description: "Compare terms over time"},
-		{id: "breakdown", title: "Breakdown", href: "breakdown.html", description: "Which subterms drive a term's trend"},
-		{id: "profile", title: "Profile", href: "profile.html", description: "What kind of research a term has"},
-		{id: "landscape", title: "Landscape", href: "landscape.html", description: "Where cancer research is moving"},
-		{id: "tree", title: "Tree", href: "tree.html", description: "Where terms sit in the MeSH tree"},
+		{id: "trends", title: "Trends", href: "./", description: "Compare Terms Over Time"},
+		{id: "breakdown", title: "Breakdown", href: "breakdown.html", description: "Which Subterms Drive a Term's Trend"},
+		{id: "profile", title: "Profile", href: "profile.html", description: "What Kind of Research a Term Has"},
+		{id: "landscape", title: "Landscape", href: "landscape.html", description: "Where Cancer Research Is Moving"},
+		{id: "tree", title: "Tree", href: "tree.html", description: "Where Terms Sit in the MeSH Tree"},
 	];
 
 	function render(container, currentId) {
@@ -53,8 +54,16 @@ var nav = (function () {
 			list.appendChild(item);
 		});
 
+		list.className = "scroll-x";
 		container.innerHTML = "";
 		container.appendChild(list);
+		layout.watchEdges(list);
+
+		var current = list.querySelector('[aria-current="page"]');
+
+		if (current) {
+			layout.keepInView(list, current);
+		}
 	}
 
 	// The Tree page, opened at one place (at) or at every place of a term (ui).
@@ -75,8 +84,8 @@ var nav = (function () {
 		var link = document.createElement("a");
 		link.className = "tree-link";
 		link.href = treeHref(where);
-		link.textContent = text || "View in tree";
-		link.title = where.at ? "Open the tree at " + where.at : "Open the tree at every place this term sits";
+		link.textContent = text || "View in Tree";
+		link.title = where.at ? "Open the Tree at " + where.at : "Open the Tree at Every Place This Term Sits";
 		return link;
 	}
 
@@ -103,11 +112,18 @@ var nav = (function () {
 			});
 	}
 
+	function termMenu(term, options) {
+		return layout.menuButton("Open In", "Open " + term.name + " on another page", function () {
+			return termLinks(term, options);
+		});
+	}
+
 	return {
 		pages: PAGES,
 		render: render,
 		treeHref: treeHref,
 		treeLink: treeLink,
 		termLinks: termLinks,
+		termMenu: termMenu,
 	};
 })();

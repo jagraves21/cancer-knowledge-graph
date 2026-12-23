@@ -12,78 +12,104 @@
 			<p class="site-name">Cancer Knowledge Graph</p>
 			<nav id="site-nav" class="site-nav" aria-label="Pages"></nav>
 		</div>
-		<h1>PubMed publications over time</h1>
-		<p class="lead">Pick one or more cancer terms to see how many papers are published about each one per year, and whether that grows faster or slower than research as a whole.</p>
+		<h1>PubMed Publications Over Time</h1>
+		<p class="lead">Compare how much is published about up to eight cancers, and whether each grows faster than research as a whole.</p>
 	</header>
 
 	<main>
 		<section class="controls" aria-label="Choose terms">
 			<div class="search">
-				<label for="term-search">Find a cancer term</label>
+				<label for="term-search">Find a Cancer Term</label>
 				<input id="term-search" type="search" autocomplete="off"
 					placeholder="e.g. lung, breast, leukemia" aria-controls="search-results">
 				<ul id="search-results" class="search-results" hidden></ul>
 			</div>
 
+			<ul id="selected-terms" class="selected-terms" aria-label="Chosen terms"></ul>
+
 			<div class="options">
-				<label>
-					Show
+				<label class="field">
+					<span>Show</span>
 					<select id="measure">
 						<option value="papers">Papers</option>
-						<option value="share-all">% of all papers</option>
-						<option value="share-cancer">% of cancer papers</option>
-						<option value="index">Growth index</option>
-						<option value="dollars">NIH dollars</option>
-						<option value="share-nih">% of NIH dollars</option>
+						<option value="share-all">% of All Papers</option>
+						<option value="share-cancer">% of Cancer Papers</option>
+						<option value="index">Growth Index</option>
+						<option value="dollars">NIH Dollars</option>
+						<option value="share-nih">% of NIH Dollars</option>
 					</select>
 				</label>
-				<label id="base-year-label" hidden>
-					Base year
-					<input id="base-year" type="number" min="1000" max="9999" step="1" placeholder="auto">
+				<label id="base-year-label" class="field" hidden>
+					<span>Base Year</span>
+					<input id="base-year" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Auto">
 				</label>
-				<label class="checkbox">
-					<input id="include-narrower" type="checkbox" checked>
-					Include narrower terms
-				</label>
-				<label class="checkbox" title="Count a paper only when the term is one of its main subjects, not a passing mention.">
-					<input id="major-only" type="checkbox">
-					Major topic only
-				</label>
-				<label>
-					From
-					<input id="start-year" type="number" min="1000" max="9999" step="1" placeholder="first">
-				</label>
-				<label>
-					To
-					<input id="end-year" type="number" min="1000" max="9999" step="1" placeholder="last">
-				</label>
+				<div class="filters">
+					<label class="checkbox">
+						<input id="include-narrower" type="checkbox" checked>
+						Include Narrower Terms
+					</label>
+					<label class="checkbox" title="Count a paper only when the term is one of its main subjects, not a passing mention.">
+						<input id="major-only" type="checkbox">
+						Major Topic Only
+					</label>
+					<div class="field">
+						<label for="start-year">From</label>
+						<input id="start-year" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="First">
+						<label for="end-year">to</label>
+						<input id="end-year" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Last">
+					</div>
+				</div>
 			</div>
 
-			<ul id="selected-terms" class="selected-terms" aria-label="Chosen terms"></ul>
+			<p id="year-error" class="field-error" role="alert"></p>
 		</section>
 
-		<p id="message" class="message" role="status"></p>
+		<div id="message" class="page-message" aria-live="polite"></div>
 
-		<section class="chart-section" aria-label="Chart">
-			<div id="chart" class="chart"></div>
-			<ul id="notes" class="notes"></ul>
+		<section id="trends-panel" class="panel" aria-labelledby="panel-title">
+			<div class="panel-head">
+				<h2 id="panel-title">Papers per Year</h2>
+			</div>
+			<div class="panel-body">
+				<div class="view-chart">
+					<div id="chart" class="chart"></div>
+				</div>
+				<div class="view-table">
+					<div id="table" class="table-wrap"></div>
+				</div>
+				<div id="notes" class="notes"></div>
+			</div>
 		</section>
 
-		<section class="table-section" aria-label="Table">
-			<h2 id="table-title">Papers per year</h2>
-			<div id="table" class="table-wrap"></div>
+		<section id="start" class="start" hidden>
+			<h2>Try a Comparison</h2>
+			<ul class="examples">
+				<li><a class="button" href="./?term=D008175&amp;term=D001943">Lung vs. Breast</a></li>
+				<li><a class="button" href="./?term=D010190&amp;term=D011471&amp;measure=share-cancer">Pancreatic vs. Prostate, as a Share of Cancer Papers</a></li>
+				<li><a class="button" href="./?term=D013274&amp;term=D008113&amp;term=D015179&amp;measure=index">Growth of Stomach, Liver, and Colorectal</a></li>
+			</ul>
+
+			<h2>Or Start with a Question</h2>
+			<ul class="page-cards">
+				<li><a href="landscape.html"><strong>Where is cancer research moving?</strong> <span>Landscape shows every cancer term at once: what is rising, what is falling, and where NIH's dollars go.</span></a></li>
+				<li><a href="profile.html"><strong>What kind of research does a cancer get?</strong> <span>Profile shows one term's trials, drugs, funders, and grants.</span></a></li>
+				<li><a href="breakdown.html"><strong>What is behind a trend?</strong> <span>Breakdown splits one term's papers by its subterms.</span></a></li>
+				<li><a href="tree.html"><strong>Which terms are there?</strong> <span>Tree lets you browse every cancer term in MeSH.</span></a></li>
+			</ul>
 		</section>
 	</main>
 
 	<footer class="page-footer">
 		Counts are papers indexed in PubMed with each MeSH term.
-		<a id="api-docs" href="/docs">API documentation</a>
+		<a id="api-docs" href="/docs">API Documentation</a>
 	</footer>
 
 	<script src="vendor/d3/d3.min.js"></script>
 	<script src="config.js"></script>
 	<script src="js/api.js"></script>
 	<script src="js/util.js"></script>
+	<script src="js/layout.js"></script>
+	<script src="js/panel.js"></script>
 	<script src="js/nav.js"></script>
 	<script src="js/term-picker.js"></script>
 	<script src="js/charts/shared.js"></script>

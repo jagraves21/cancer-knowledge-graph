@@ -12,14 +12,15 @@
 			<p class="site-name">Cancer Knowledge Graph</p>
 			<nav id="site-nav" class="site-nav" aria-label="Pages"></nav>
 		</div>
-		<h1>Which subterms drive a term's trend</h1>
-		<p class="lead">Pick a cancer term to see its papers per year split by its subterms in the MeSH tree. Click a subterm to break it down in turn.</p>
+		<p class="page-name">Breakdown</p>
+		<h1 id="page-title">Neoplasms</h1>
+		<p class="lead">Which subterms drive this term's trend. Choose a subterm to break it down in turn.</p>
 	</header>
 
 	<main>
 		<section class="controls" aria-label="Choose a term">
 			<div class="search">
-				<label for="term-search">Find a cancer term</label>
+				<label for="term-search">Find a Cancer Term</label>
 				<input id="term-search" type="search" autocomplete="off"
 					placeholder="e.g. lung, breast, leukemia" aria-controls="search-results">
 				<ul id="search-results" class="search-results" hidden></ul>
@@ -28,81 +29,98 @@
 			<nav id="breadcrumb" class="breadcrumb" aria-label="Where the term sits in the tree"></nav>
 
 			<div class="options">
-				<label>
-					Counting
-					<select id="counting">
-						<option value="fractional">Fractional: adds up to the term</option>
-						<option value="full">Full: every subterm a paper is in</option>
-					</select>
-				</label>
-				<label>
-					Show
+				<label class="field">
+					<span>Show</span>
 					<select id="measure">
 						<option value="papers">Papers</option>
-						<option value="share">% of the term's papers</option>
+						<option value="share">% of the Term's Papers</option>
 					</select>
 				</label>
-				<label class="checkbox" title="Count a paper only when the term is one of its main subjects, not a passing mention.">
-					<input id="major-only" type="checkbox">
-					Major topic only
-				</label>
-				<label>
-					From
-					<input id="start-year" type="number" min="1000" max="9999" step="1" placeholder="first">
-				</label>
-				<label>
-					To
-					<input id="end-year" type="number" min="1000" max="9999" step="1" placeholder="last">
-				</label>
+				<div class="filters">
+					<label class="field">
+						<span>Counting</span>
+						<select id="counting">
+							<option value="fractional">Fractional: Adds Up to the Term</option>
+							<option value="full">Full: Every Subterm a Paper Is In</option>
+						</select>
+					</label>
+					<label class="checkbox" title="Count a paper only when the term is one of its main subjects, not a passing mention.">
+						<input id="major-only" type="checkbox">
+						Major Topic Only
+					</label>
+					<div class="field">
+						<label for="start-year">From</label>
+						<input id="start-year" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="First">
+						<label for="end-year">to</label>
+						<input id="end-year" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Last">
+					</div>
+				</div>
 			</div>
+
+			<p id="year-error" class="field-error" role="alert"></p>
 
 			<ul id="selected-terms" class="selected-terms" hidden aria-label="Chosen term"></ul>
 		</section>
 
-		<p id="message" class="message" role="status"></p>
+		<div id="message" class="page-message" aria-live="polite"></div>
 
-		<section class="chart-section" aria-label="Chart">
-			<ul id="legend" class="legend" aria-label="Subterms"></ul>
-			<div id="chart" class="chart"></div>
-			<ul id="notes" class="notes"></ul>
-		</section>
-
-		<section class="drivers-section" aria-labelledby="drivers-title">
-			<h2 id="drivers-title">What drove the change</h2>
-			<div class="options">
-				<label>
-					Earlier
-					<input id="earlier-start" type="number" min="1000" max="9999" step="1" placeholder="auto" aria-label="Earlier period, first year">
-					to
-					<input id="earlier-end" type="number" min="1000" max="9999" step="1" placeholder="auto" aria-label="Earlier period, last year">
-				</label>
-				<label>
-					Recent
-					<input id="recent-start" type="number" min="1000" max="9999" step="1" placeholder="auto" aria-label="Recent period, first year">
-					to
-					<input id="recent-end" type="number" min="1000" max="9999" step="1" placeholder="auto" aria-label="Recent period, last year">
-				</label>
+		<section id="breakdown-panel" class="panel" aria-labelledby="panel-title">
+			<div class="panel-head">
+				<h2 id="panel-title">Papers by Subterm</h2>
 			</div>
-			<p id="drivers-summary" class="summary"></p>
-			<div id="drivers-chart" class="bar-chart"></div>
-			<ul id="drivers-notes" class="notes"></ul>
+			<div class="panel-body">
+				<div class="view-chart">
+					<ul id="legend" class="legend" aria-label="Subterms"></ul>
+					<div id="chart" class="chart"></div>
+				</div>
+				<div class="view-table">
+					<h3 id="table-title">Subterms</h3>
+					<div id="table" class="table-wrap"></div>
+				</div>
+				<div id="notes" class="notes"></div>
+			</div>
 		</section>
 
-		<section class="table-section" aria-label="Table">
-			<h2 id="table-title">Subterms</h2>
-			<div id="table" class="table-wrap"></div>
+		<section id="drivers-panel" class="panel" aria-labelledby="drivers-title">
+			<div class="panel-head">
+				<h2 id="drivers-title">What Drove the Change</h2>
+			</div>
+			<div class="options">
+				<div class="filters">
+					<div class="field" role="group" aria-label="Earlier">
+						<span>Earlier</span>
+						<input id="earlier-start" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Auto" aria-label="Earlier period, first year">
+						<span>to</span>
+						<input id="earlier-end" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Auto" aria-label="Earlier period, last year">
+					</div>
+					<div class="field" role="group" aria-label="Recent">
+						<span>Recent</span>
+						<input id="recent-start" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Auto" aria-label="Recent period, first year">
+						<span>to</span>
+						<input id="recent-end" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="Auto" aria-label="Recent period, last year">
+					</div>
+				</div>
+			</div>
+			<p id="drivers-year-error" class="field-error" role="alert"></p>
+			<div class="panel-body">
+				<p id="drivers-summary" class="summary"></p>
+				<div id="drivers-chart" class="bar-chart"></div>
+				<div id="drivers-notes" class="notes"></div>
+			</div>
 		</section>
 	</main>
 
 	<footer class="page-footer">
 		Counts are papers indexed in PubMed with each MeSH term.
-		<a id="api-docs" href="/docs">API documentation</a>
+		<a id="api-docs" href="/docs">API Documentation</a>
 	</footer>
 
 	<script src="vendor/d3/d3.min.js"></script>
 	<script src="config.js"></script>
 	<script src="js/api.js"></script>
 	<script src="js/util.js"></script>
+	<script src="js/layout.js"></script>
+	<script src="js/panel.js"></script>
 	<script src="js/nav.js"></script>
 	<script src="js/term-picker.js"></script>
 	<script src="js/charts/shared.js"></script>

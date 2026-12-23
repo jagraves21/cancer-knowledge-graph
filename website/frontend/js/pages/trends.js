@@ -12,6 +12,9 @@
  * per term), and their share of all of NIH's dollars (dollars-per-year,
  * loaded once).
  *
+ * Until a term is chosen the page offers examples and links to the other
+ * pages instead of a chart.
+ *
  * The chosen terms and options are kept in the address bar
  * (?term=D008175&term=D001943&narrower=0&major=1&from=2000&to=2020&measure=index&base=2000),
  * so a view can be bookmarked or shared and survives a reload.
@@ -24,28 +27,28 @@
 	// What each measure shows, and how to read it.
 	var MEASURES = {
 		"papers": {
-			label: "Papers per year",
-			note: "Papers indexed with each term per year. PubMed itself grows every year, so a rising count alone does not mean a term is gaining attention: compare it with % of all papers or the growth index.",
+			label: "Papers per Year",
+			note: "Papers indexed with each term per year. PubMed itself grows every year, so a rising count alone does not mean a term is gaining attention: compare it with % of All Papers or the Growth Index.",
 		},
 		"share-all": {
-			label: "% of all papers",
+			label: "% of All Papers",
 			note: "Each term's papers as a percentage of all papers indexed with MeSH terms that year. A count that rises while its share falls is growing more slowly than PubMed as a whole.",
 		},
 		"share-cancer": {
-			label: "% of cancer papers",
+			label: "% of Cancer Papers",
 			note: "Each term's papers as a percentage of all cancer papers that year: papers indexed with any term under Neoplasms, or a narrower one. This shows whether a term is gaining ground within cancer research.",
 		},
 		"index": {
-			label: "Growth index (base year = 100)",
+			label: "Growth Index (Base Year = 100)",
 			note: "Each term's papers relative to the base year, which is 100: 250 means two and a half times as many papers as in the base year. The gray line is all papers indexed with MeSH terms on the same scale, so a term above it is growing faster than PubMed as a whole.",
 		},
 		"dollars": {
-			label: "NIH dollars per fiscal year",
+			label: "NIH Dollars per Fiscal Year",
 			dollars: true,
 			note: "Each term's NIH dollars per fiscal year, traced through papers: a project's dollars each year are shared equally among the papers it lists, whatever their year, and each paper's share among its cancer terms. A term gets the part that falls on it" ,
 		},
 		"share-nih": {
-			label: "% of NIH dollars",
+			label: "% of NIH Dollars",
 			dollars: true,
 			note: "Each term's NIH dollars as a percentage of all of NIH's dollars that fiscal year, traced through papers: a project's dollars each year are shared equally among the papers it lists, whatever their year, and each paper's share among its cancer terms. A term gets the part that falls on it",
 		},
@@ -53,7 +56,7 @@
 
 	var DOLLARS_NOTE = "Dollars reach a term only through papers, so projects that have not published yet add nothing, and the newest fiscal years show less than they will. Dollars are NIH's alone, not adjusted for inflation. Years are NIH fiscal years, October to September: FY2024 began in October 2023.";
 
-	var REFERENCE_NAME = "All indexed papers";
+	var REFERENCE_NAME = "All Indexed Papers";
 
 	var elements = {
 		apiDocs: document.getElementById("api-docs"),
@@ -70,27 +73,23 @@
 		endYear: document.getElementById("end-year"),
 		message: document.getElementById("message"),
 		chart: document.getElementById("chart"),
-		chartSection: document.querySelector(".chart-section"),
+		start: document.getElementById("start"),
+		section: document.getElementById("trends-panel"),
+		yearError: document.getElementById("year-error"),
 		notes: document.getElementById("notes"),
 		table: document.getElementById("table"),
-		tableTitle: document.getElementById("table-title"),
-		tableSection: document.querySelector(".table-section"),
+		title: document.getElementById("panel-title"),
 	};
 
 	var state = {
 		result: null, // the last publications-per-year response
+		counts: null, // {key, body}: the last counts loaded, and the terms and options they are for
 		totals: null, // year -> {papers, indexed_papers, cancer_papers}, from papers-per-year, for the current major-topic setting
 		totalsCache: {}, // "true" / "false" (major topics only) -> totals, so switching back needs no request
-		totalsError: null, // why the totals could not be loaded
 		provisionalFrom: null, // first provisional year in the database
 		dollars: {}, // "ui|narrower|major|from|to" -> term-dollars response
-		dollarsError: null, // why the dollars could not be loaded
 		nihDollars: null, // fiscal year -> NIH's dollars, from dollars-per-year
-		nihDollarsError: null,
 	};
-
-	var loadNumber = 0;
-	var dollarsLoad = 0;
 
 	// The search box and the chosen terms, which keep their colors (term-picker.js).
 	var picker = termPicker.create({
@@ -99,8 +98,17 @@
 		chips: document.getElementById("selected-terms"),
 		max: MAX_TERMS,
 		onChange: refresh,
-		onError: function (text) { showMessage(text, true); },
+		onError: function (text) { panel.show(elements.message, {kind: "warning", text: text}); },
 	});
+
+	// What the panel loads depends on the measure: NIH dollars come from another database.
+	var sources = {
+		papers: {label: "Papers", data: "PubMed Data"},
+		dollars: {label: "NIH Dollars", data: "NIH Funding Data"},
+	};
+	var source = {render: render, onError: nameUnknown};
+	var chart = panel.create(elements.section, source);
+	var updateFilters = layout.filters();
 
 	// ---- Start up ----
 
@@ -108,76 +116,35 @@
 		elements.apiDocs.href = api.docsUrl;
 		readAddress();
 		bindEvents();
-		util.onRedraw(render);
-		checkStores();
-		loadTotals(options().majorOnly);
+		util.onRedraw(chart.redraw);
+		util.checkStores(elements.message);
 		refresh();
 	}
 
 	function bindEvents() {
-		elements.measure.addEventListener("change", function () {
-			redraw();
-			loadDollars();
+		[elements.measure, elements.includeNarrower, elements.majorOnly, elements.startYear, elements.endYear].forEach(function (input) {
+			input.addEventListener("change", refresh);
 		});
-		elements.baseYear.addEventListener("change", redraw);
-		elements.includeNarrower.addEventListener("change", refresh);
-		elements.majorOnly.addEventListener("change", function () {
-			// The totals must be counted the same way as the terms.
-			state.totals = state.totalsCache[elements.majorOnly.checked] || null;
-
-			if (!state.totals) {
-				loadTotals(elements.majorOnly.checked);
-			}
-
-			refresh();
+		elements.baseYear.addEventListener("change", function () {
+			writeAddress();
+			chart.redraw();
 		});
-		elements.startYear.addEventListener("change", refresh);
-		elements.endYear.addEventListener("change", refresh);
-	}
-
-	// ---- Check that the server has its data ----
-
-	async function checkStores() {
-		var problem = await util.checkStores(["pubmed", "mesh"]);
-
-		if (problem) {
-			showMessage(problem, true);
-			return;
-		}
-
-		render();
 	}
 
 	// ---- Totals per year: the denominators for shares and the index ----
 
+	// Counted the same way as the terms: major topics only, or all.
 	async function loadTotals(majorOnly) {
-		state.totalsError = null;
-
-		try {
+		if (!state.totalsCache[majorOnly]) {
 			var body = await api.papersPerYear(majorOnly);
-		} catch (error) {
-			if (majorOnly === options().majorOnly) {
-				state.totalsError = error.message;
-				render();
-			}
+			var totals = {};
 
-			return;
+			body.counts.forEach(function (item) { totals[item.year] = item; });
+			state.totalsCache[majorOnly] = totals;
+			state.provisionalFrom = body.provisional_from;
 		}
 
-		var totals = {};
-		body.counts.forEach(function (item) {
-			totals[item.year] = item;
-		});
-
-		state.totalsCache[majorOnly] = totals;
-		state.provisionalFrom = body.provisional_from;
-
-		// The switch may have changed while this was loading.
-		if (majorOnly === options().majorOnly) {
-			state.totals = totals;
-		}
-
-		render();
+		return state.totalsCache[majorOnly];
 	}
 
 	// ---- Loading counts ----
@@ -193,56 +160,63 @@
 		};
 	}
 
-	async function refresh() {
+	// Loads what the terms and options need: anything already loaded is kept, so
+	// going from one measure to another is quick.
+	function refresh() {
 		writeAddress();
+		panel.show(elements.message, null);
 
 		var terms = picker.terms();
 
-		if (!terms.length) {
-			loadNumber++;
-			state.result = null;
-			render();
-			showMessage("Search for a cancer term above to start.");
+		elements.start.hidden = terms.length > 0;
+		elements.section.hidden = terms.length === 0;
+
+		if (!terms.length || !util.checkYears(elements.yearError, [[elements.startYear, elements.endYear]])) {
 			return;
 		}
 
 		var chosen = options();
+		var measure = MEASURES[chosen.measure];
 
-		// Counting every refresh means an older request that is still loading
-		// can never overwrite what this one shows.
-		var number = ++loadNumber;
+		elements.baseYearLabel.hidden = chosen.measure !== "index";
+		Object.assign(source, measure.dollars ? sources.dollars : sources.papers);
 
-		if (chosen.startYear && chosen.endYear && chosen.startYear > chosen.endYear) {
-			showMessage("The From year is after the To year.", true);
+		if (measure.dollars) {
+			chart.load(function () { return loadDollars(terms, chosen); }, function () {});
 			return;
 		}
 
-		showMessage("Loading…");
+		chart.load(function () { return loadPapers(terms, chosen); }, function (answers) {
+			// Names come from the server, which matters for terms read from the address bar.
+			picker.setNames(answers[0].series);
+			state.result = answers[0];
+			state.totals = answers[1];
+		});
+	}
 
-		try {
-			var body = await api.publicationsPerYear(
-				terms.map(function (term) { return term.ui; }),
-				chosen
-			);
-		} catch (error) {
-			if (number === loadNumber) {
-				showMessage("Could not load counts: " + error.message, true);
-			}
+	function papersKey(terms, chosen) {
+		return terms.map(function (term) { return dollarsKey(term.ui, chosen); }).join(" ");
+	}
 
-			return;
-		}
+	// The last counts are kept, since a change of measure needs the same ones.
+	function loadPapers(terms, chosen) {
+		var key = papersKey(terms, chosen);
+		var counts = state.counts && state.counts.key === key ? state.counts.body : api.publicationsPerYear(
+			terms.map(function (term) { return term.ui; }),
+			chosen
+		).then(function (body) {
+			state.counts = {key: key, body: body};
+			return body;
+		});
 
-		// Ignore answers to older requests that arrive late.
-		if (number !== loadNumber) {
-			return;
-		}
+		return Promise.all([counts, loadTotals(chosen.majorOnly)]);
+	}
 
-		// Names come from the server, which matters for terms read from the address bar.
-		picker.setNames(body.series);
-
-		state.result = body;
-		render();
-		loadDollars();
+	// A term that could not be loaded is shown by its ID.
+	function nameUnknown() {
+		picker.setNames(picker.terms().filter(function (term) { return !term.name; }).map(function (term) {
+			return {ui: term.ui, name: term.ui};
+		}));
 	}
 
 	// ---- NIH dollars, for the dollar measures ----
@@ -251,65 +225,22 @@
 		return [ui, chosen.includeNarrower, chosen.majorOnly, chosen.startYear || "", chosen.endYear || ""].join("|");
 	}
 
-	// Load the dollars of every chosen term not loaded yet, when a dollar measure is shown.
-	async function loadDollars() {
-		var chosen = options();
+	// The dollars of every chosen term, and all of NIH's when a share is shown.
+	async function loadDollars(terms, chosen) {
+		var missing = terms.filter(function (term) { return !state.dollars[dollarsKey(term.ui, chosen)]; });
 
-		if (!MEASURES[chosen.measure].dollars) {
-			return;
-		}
+		await Promise.all(missing.map(async function (term) {
+			state.dollars[dollarsKey(term.ui, chosen)] = await api.termDollars(term.ui, chosen);
+		}));
 
-		if (chosen.measure === "share-nih" && state.nihDollars === null) {
-			loadNihDollars();
-		}
+		picker.setNames(terms.map(function (term) { return state.dollars[dollarsKey(term.ui, chosen)].term; }));
 
-		var missing = picker.terms().filter(function (term) { return !state.dollars[dollarsKey(term.ui, chosen)]; });
-
-		if (!missing.length) {
-			return;
-		}
-
-		var number = ++dollarsLoad;
-		state.dollarsError = null;
-
-		try {
-			var answers = await Promise.all(missing.map(function (term) { return api.termDollars(term.ui, chosen); }));
-		} catch (error) {
-			if (number === dollarsLoad) {
-				state.dollarsError = error.message;
-				render();
-			}
-
-			return;
-		}
-
-		answers.forEach(function (body, index) {
-			state.dollars[dollarsKey(missing[index].ui, chosen)] = body;
-		});
-
-		render();
-	}
-
-	async function loadNihDollars() {
-		state.nihDollarsError = null;
-
-		try {
+		if (chosen.measure === "share-nih" && !state.nihDollars) {
 			var body = await api.dollarsPerYear({limit: 1});
-		} catch (error) {
-			state.nihDollarsError = error.message;
-			render();
-			return;
+
+			state.nihDollars = {};
+			body.dollars.forEach(function (item) { state.nihDollars[item.fiscal_year] = item.dollars; });
 		}
-
-		state.nihDollars = {};
-		body.dollars.forEach(function (item) { state.nihDollars[item.fiscal_year] = item.dollars; });
-		render();
-	}
-
-	// The measure or base year changed: the counts are the same, only the view changes.
-	function redraw() {
-		writeAddress();
-		render();
 	}
 
 	// ---- Chart and table ----
@@ -319,22 +250,15 @@
 		var measure = MEASURES[chosen.measure];
 		var view = buildView(chosen);
 
-		elements.baseYearLabel.hidden = chosen.measure !== "index";
-		elements.tableTitle.textContent = measure.label;
+		elements.title.textContent = measure.label;
 
-		// Nothing to show yet: hide the empty chart and table.
-		var empty = !view.series.length || !view.series[0].values.length;
-		elements.chartSection.hidden = empty;
-		elements.tableSection.hidden = empty;
+		if (view.message && !view.series.length) {
+			chart.empty(view.message);
+			return;
+		}
 
-		if (state.result) {
-			var noCounts = !state.result.series.length || !state.result.series[0].counts.length;
-
-			if (noCounts) {
-				showMessage("No papers for these terms in this range.");
-			} else {
-				showMessage(view.message || "", view.isError);
-			}
+		if (view.message) {
+			chart.warn(view.message);
 		}
 
 		lineChart.draw(elements.chart, view.series, {
@@ -356,25 +280,15 @@
 			baseYear: null,
 			formatAxis: d3.format(",d"),
 			formatValue: d3.format(",d"),
-			message: "",
-			isError: false,
+			message: "", // why there is nothing to show, or what is missing from it
 		};
-
-		if (!state.result) {
-			return view;
-		}
 
 		if (MEASURES[chosen.measure].dollars) {
 			return buildDollarsView(chosen, view);
 		}
 
-		var needsTotals = chosen.measure !== "papers";
-
-		if (needsTotals && !state.totals) {
-			view.message = state.totalsError
-				? "Could not load the totals this measure needs: " + state.totalsError
-				: "Loading totals…";
-			view.isError = Boolean(state.totalsError);
+		if (!state.result.series.length || !state.result.series[0].counts.length) {
+			view.message = "No papers for these terms in this range.";
 			return view;
 		}
 
@@ -394,7 +308,6 @@
 
 			if (base.message) {
 				view.message = base.message;
-				view.isError = true;
 				return view;
 			}
 
@@ -424,7 +337,6 @@
 				view.message = "No papers in " + base.year + " for " +
 					missing.map(function (s) { return s.name; }).join(", ") +
 					", so there is no index for them. Choose another base year.";
-				view.isError = true;
 			}
 		}
 
@@ -452,17 +364,6 @@
 		var answers = picker.terms().map(function (term) { return state.dollars[dollarsKey(term.ui, chosen)]; });
 
 		view.fiscal = true;
-
-		if (state.dollarsError || (share && state.nihDollarsError)) {
-			view.message = "Could not load NIH dollars: " + (state.dollarsError || state.nihDollarsError);
-			view.isError = true;
-			return view;
-		}
-
-		if (answers.some(function (body) { return !body; }) || (share && state.nihDollars === null)) {
-			view.message = "Loading NIH dollars…";
-			return view;
-		}
 
 		var years = [];
 
@@ -534,17 +435,15 @@
 	}
 
 	function renderNotes(measure, view) {
-		elements.notes.innerHTML = "";
-
 		var notes = [measure.dollars ? measure.note + (options().includeNarrower ? " and its narrower terms." : ", not on its narrower terms.") : measure.note];
 
 		if (measure.dollars) {
-			notes.push(DOLLARS_NOTE);
+			notes.unshift(DOLLARS_NOTE);
 		}
 
 		if (options().majorOnly) {
 			notes.push(
-				"Major topic only: a paper counts only when the term, or a narrower one, is one of its main subjects as marked by NLM's indexers, " +
+				"Major Topic Only: a paper counts only when the term, or a narrower one, is one of its main subjects as marked by NLM's indexers, " +
 				(measure.dollars
 					? "not when it is only mentioned. For dollars, a paper's cancer terms are only its major topics, for the term and for the split alike."
 					: "not when it is only mentioned. The totals behind the shares and the growth index are counted the same way.")
@@ -558,18 +457,15 @@
 		var years = view.series.length ? view.series[0].values.map(function (d) { return d.year; }) : [];
 
 		if (!measure.dollars && state.provisionalFrom !== null && years.length && state.provisionalFrom <= years[years.length - 1]) {
-			notes.push(
+			// The drop at the end of every line is the easiest thing to misread.
+			notes.unshift(
 				"From " + state.provisionalFrom + " on, the numbers are provisional (dashed lines): " +
 				"many recent papers are not indexed with MeSH terms yet, so their counts will still rise. " +
 				"Shares are affected less, since they are taken of indexed papers only."
 			);
 		}
 
-		notes.forEach(function (text) {
-			var item = document.createElement("li");
-			item.textContent = text;
-			elements.notes.appendChild(item);
-		});
+		panel.notes(elements.notes, notes);
 	}
 
 	function renderTable(view) {
@@ -601,7 +497,7 @@
 			var year = series[0].values[i].year;
 			var provisional = state.provisionalFrom !== null && year >= state.provisionalFrom;
 
-			addCell(row, "td", view.fiscal ? "FY" + year : year + (provisional ? " (provisional)" : ""));
+			addCell(row, "td", view.fiscal ? "FY" + year : year + (provisional ? " (Provisional)" : ""));
 
 			series.forEach(function (s) {
 				addCell(row, "td", formatCell(s.values[i].value, view));
@@ -615,7 +511,7 @@
 		// Totals: dollars over the range, or their share of NIH's.
 		if (measure === "dollars" || measure === "share-nih") {
 			var footer = table.createTFoot().insertRow();
-			addCell(footer, "td", measure === "dollars" ? "Total" : "All years");
+			addCell(footer, "td", measure === "dollars" ? "Total" : "All Years");
 
 			series.forEach(function (s) {
 				if (measure === "dollars") {
@@ -631,7 +527,7 @@
 		// Totals: papers over the range, or the share over the whole range.
 		if (measure === "papers" || measure === "share-all" || measure === "share-cancer") {
 			var total = table.createTFoot().insertRow();
-			addCell(total, "td", measure === "papers" ? "Total" : "All years");
+			addCell(total, "td", measure === "papers" ? "Total" : "All Years");
 
 			series.forEach(function (s) {
 				if (measure === "papers") {
@@ -669,7 +565,7 @@
 		picker.setTerms(
 			params.getAll("term")
 				.filter(function (ui) { return /^D\d+$/.test(ui); })
-				.map(function (ui) { return {ui: ui, name: ui}; })
+				.map(function (ui) { return {ui: ui, name: null}; })
 		);
 
 		elements.measure.value = MEASURES[params.get("measure")] ? params.get("measure") : "papers";
@@ -678,6 +574,7 @@
 		elements.majorOnly.checked = params.get("major") === "1";
 		elements.startYear.value = params.get("from") || "";
 		elements.endYear.value = params.get("to") || "";
+		updateFilters();
 	}
 
 	function writeAddress() {
@@ -718,12 +615,6 @@
 
 		// The navigation links carry the chosen terms to the other pages.
 		nav.render(elements.nav, "trends");
-	}
-
-	// ---- Helpers ----
-
-	function showMessage(text, isError) {
-		util.showMessage(elements.message, text, isError);
 	}
 
 	start();

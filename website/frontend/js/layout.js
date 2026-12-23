@@ -1,0 +1,244 @@
+/*
+ * Parts of the page layout that need a script.
+ *
+ *   layout.tabs(list, onChange)       the buttons of a role="tablist" element, each with
+ *                                     data-tab and aria-controls: {current(), show(id)};
+ *                                     onChange(id) is called when another tab is opened
+ *   layout.filters()                  folds every .filters element behind a Filters button
+ *                                     on a small screen; returns update(), to call after the
+ *                                     page sets its controls
+ *   layout.menuButton(text, name, build)  a button that opens a small menu; build() returns
+ *                                     its links and buttons, and name is for screen readers
+ *
+ * Every .table-wrap and .scroll-x element also gets the class more-right
+ * while there is more of it to scroll to, which style.css fades out.
+ */
+
+var layout = (function () {
+	// ---- Tabs ----
+
+	function tabs(list, onChange) {
+		var buttons = Array.from(list.querySelectorAll('[role="tab"]'));
+		var current = null;
+
+		function show(id) {
+			var known = buttons.some(function (button) { return button.dataset.tab === id; });
+			id = known ? id : buttons[0].dataset.tab;
+
+			buttons.forEach(function (button) {
+				var chosen = button.dataset.tab === id;
+
+				button.setAttribute("aria-selected", chosen ? "true" : "false");
+				button.tabIndex = chosen ? 0 : -1;
+				document.getElementById(button.getAttribute("aria-controls")).hidden = !chosen;
+
+				if (chosen) {
+					keepInView(list, button);
+				}
+			});
+
+			if (id !== current) {
+				current = id;
+				onChange(id);
+			}
+		}
+
+		buttons.forEach(function (button, index) {
+			button.addEventListener("click", function () { show(button.dataset.tab); });
+
+			button.addEventListener("keydown", function (event) {
+				var step = {ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: buttons.length - 1}[event.key];
+
+				if (step === undefined) {
+					return;
+				}
+
+				event.preventDefault();
+				var next = buttons[(step + buttons.length) % buttons.length];
+				show(next.dataset.tab);
+				next.focus();
+			});
+		});
+
+		return {
+			current: function () { return current; },
+			show: show,
+		};
+	}
+
+	// Scrolls a sideways list, and only it, until the item is in the middle.
+	function keepInView(list, item) {
+		list.scrollLeft = item.offsetLeft - list.offsetLeft - (list.clientWidth - item.offsetWidth) / 2;
+	}
+
+	// ---- Filters ----
+
+	function isChanged(control) {
+		if (control.closest("[hidden]")) {
+			return false;
+		}
+
+		if (control.type === "checkbox") {
+			return control.checked !== control.defaultChecked;
+		}
+
+		if (control.tagName === "SELECT") {
+			return control.selectedIndex !== 0;
+		}
+
+		return control.value !== "";
+	}
+
+	function filters() {
+		var updates = Array.from(document.querySelectorAll(".filters")).map(function (box, index) {
+			var button = document.createElement("button");
+
+			box.id = box.id || "filters-" + index;
+			button.type = "button";
+			button.className = "button filters-button";
+			button.setAttribute("aria-controls", box.id);
+			button.setAttribute("aria-expanded", "false");
+			box.parentNode.insertBefore(button, box);
+
+			function update() {
+				var changed = Array.from(box.querySelectorAll("input, select")).filter(isChanged).length;
+				button.textContent = "Filters" + (changed ? " (" + changed + ")" : "");
+			}
+
+			button.addEventListener("click", function () {
+				var open = box.classList.toggle("open");
+				button.setAttribute("aria-expanded", open ? "true" : "false");
+			});
+			box.addEventListener("change", update);
+			update();
+
+			return update;
+		});
+
+		return function () {
+			updates.forEach(function (update) { update(); });
+		};
+	}
+
+	// ---- Menus ----
+
+	// One menu for the page, outside the tables, whose scrolling would cut it off.
+	var menu = null;
+	var opener = null;
+
+	function closeMenu(returnFocus) {
+		if (!opener) {
+			return;
+		}
+
+		var button = opener;
+
+		opener = null;
+		menu.hidden = true;
+		button.setAttribute("aria-expanded", "false");
+
+		if (returnFocus) {
+			button.focus();
+		}
+	}
+
+	function makeMenu() {
+		menu = document.createElement("div");
+		menu.className = "menu";
+		menu.hidden = true;
+		document.body.appendChild(menu);
+
+		menu.addEventListener("click", function () { closeMenu(false); });
+
+		menu.addEventListener("keydown", function (event) {
+			var items = Array.from(menu.children);
+			var index = items.indexOf(document.activeElement);
+
+			if (event.key === "Escape" || event.key === "Tab") {
+				event.preventDefault();
+				closeMenu(true);
+			} else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+				event.preventDefault();
+				items[(index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length].focus();
+			}
+		});
+
+		document.addEventListener("pointerdown", function (event) {
+			if (opener && !menu.contains(event.target) && !opener.contains(event.target)) {
+				closeMenu(false);
+			}
+		});
+
+		// The menu does not move with what is under it.
+		window.addEventListener("scroll", function (event) {
+			if (event.target !== menu) {
+				closeMenu(false);
+			}
+		}, true);
+		window.addEventListener("resize", function () { closeMenu(false); });
+	}
+
+	function openMenu(button, items) {
+		if (!menu) {
+			makeMenu();
+		}
+
+		closeMenu(false);
+		menu.innerHTML = "";
+		items.forEach(function (item) { menu.appendChild(item); });
+		menu.hidden = false;
+
+		var place = button.getBoundingClientRect();
+		var below = place.bottom + 4 + menu.offsetHeight <= window.innerHeight;
+
+		menu.style.top = Math.max(8, below ? place.bottom + 4 : place.top - 4 - menu.offsetHeight) + "px";
+		menu.style.left = Math.max(8, Math.min(place.left, window.innerWidth - menu.offsetWidth - 8)) + "px";
+
+		opener = button;
+		button.setAttribute("aria-expanded", "true");
+		items[0].focus({preventScroll: true});
+	}
+
+	function menuButton(text, name, build) {
+		var button = document.createElement("button");
+
+		button.type = "button";
+		button.className = "menu-button";
+		button.textContent = text;
+		button.setAttribute("aria-label", name);
+		button.setAttribute("aria-haspopup", "true");
+		button.setAttribute("aria-expanded", "false");
+		button.addEventListener("click", function () {
+			if (opener === button) {
+				closeMenu(false);
+			} else {
+				openMenu(button, build());
+			}
+		});
+
+		return button;
+	}
+
+	// ---- Edges of what scrolls sideways ----
+
+	function watchEdges(element) {
+		function update() {
+			element.classList.toggle("more-right", element.scrollLeft + element.clientWidth < element.scrollWidth - 2);
+		}
+
+		element.addEventListener("scroll", update, {passive: true});
+		new ResizeObserver(update).observe(element);
+		new MutationObserver(update).observe(element, {childList: true});
+		update();
+	}
+
+	document.querySelectorAll(".table-wrap, .scroll-x").forEach(watchEdges);
+
+	return {
+		filters: filters,
+		keepInView: keepInView,
+		menuButton: menuButton,
+		tabs: tabs,
+		watchEdges: watchEdges,
+	};
+})();

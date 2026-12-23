@@ -30,22 +30,22 @@ class Group:
 
 # In order of priority: a paper counts in the first group it belongs to.
 GROUPS = (
-	Group("meta-analyses", "Meta-analyses and systematic reviews", ("Meta-Analysis", "Network Meta-Analysis", "Systematic Review")),
-	Group("phase-4", "Phase IV trials", ("Clinical Trial, Phase IV",)),
-	Group("phase-3", "Phase III trials", ("Clinical Trial, Phase III",)),
-	Group("phase-2", "Phase II trials", ("Clinical Trial, Phase II",)),
-	Group("phase-1", "Phase I trials", ("Clinical Trial, Phase I",)),
-	Group("randomized", "Other randomized controlled trials", ("Randomized Controlled Trial", "Equivalence Trial")),
+	Group("meta-analyses", "Meta-Analyses and Systematic Reviews", ("Meta-Analysis", "Network Meta-Analysis", "Systematic Review")),
+	Group("phase-4", "Phase IV Trials", ("Clinical Trial, Phase IV",)),
+	Group("phase-3", "Phase III Trials", ("Clinical Trial, Phase III",)),
+	Group("phase-2", "Phase II Trials", ("Clinical Trial, Phase II",)),
+	Group("phase-1", "Phase I Trials", ("Clinical Trial, Phase I",)),
+	Group("randomized", "Other Randomized Controlled Trials", ("Randomized Controlled Trial", "Equivalence Trial")),
 	Group(
 		"other-trials",
-		"Other clinical trials",
+		"Other Clinical Trials",
 		("Clinical Trial", "Controlled Clinical Trial", "Pragmatic Clinical Trial", "Adaptive Clinical Trial"),
 	),
 	Group("reviews", "Reviews", ("Review", "Scoping Review")),
-	Group("case-reports", "Case reports", ("Case Reports",)),
+	Group("case-reports", "Case Reports", ("Case Reports",)),
 )
 
-OTHER = Group("other", "Other papers", ())
+OTHER = Group("other", "Other Papers", ())
 
 
 @dataclass(frozen=True)

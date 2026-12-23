@@ -11,6 +11,9 @@
  * whether to write the name beside the dot, and rows are the tooltip rows
  * [{name, value}].
  *
+ * On a phone fewer names are written, and a tap picks the nearest dot,
+ * since the dots are smaller than a finger.
+ *
  * options:
  *   xLabel, yLabel   axis titles
  *   formatX(v)       x axis tick text (default: whole numbers with commas)
@@ -23,6 +26,8 @@
 var scatterChart = (function () {
 	var RADIUS = 4.5;
 	var LABEL_HEIGHT = 14;
+	var NARROW_LABELS = 5;
+	var TAP_DISTANCE = 24;
 
 	// Percent change for a ratio: 2 is "+100%", 0.5 is "-50%", 1 is "0%".
 	function formatRatio(ratio) {
@@ -50,7 +55,7 @@ var scatterChart = (function () {
 		options = options || {};
 		container.innerHTML = "";
 
-		if (!points.length) {
+		if (!points.length || !container.clientWidth) {
 			return;
 		}
 
@@ -113,12 +118,6 @@ var scatterChart = (function () {
 				.attr("x2", frame.plotWidth)
 				.attr("y1", y(reference.y))
 				.attr("y2", y(reference.y));
-
-			plot.append("text")
-				.attr("class", "reference-label")
-				.attr("x", 4)
-				.attr("y", y(reference.y) - 5)
-				.text(reference.name);
 		});
 
 		var tooltip = chartParts.tooltip(frame);
@@ -126,7 +125,11 @@ var scatterChart = (function () {
 		// Biggest first, so small dots are drawn on top and stay clickable.
 		var ordered = points.slice().sort(function (a, b) { return b.x - a.x; });
 
-		plot.append("g")
+		function show(event, p) {
+			tooltip.show(p.name, p.rows.map(function (r) { return {name: r.name, color: p.color, value: r.value}; }), x(p.x), y(p.y));
+		}
+
+		var dots = plot.append("g")
 			.selectAll("circle")
 			.data(ordered)
 			.join("circle")
@@ -138,21 +141,37 @@ var scatterChart = (function () {
 			.attr("tabindex", options.onSelect ? 0 : null)
 			.attr("role", options.onSelect ? "button" : null)
 			.attr("aria-label", function (p) { return p.name; })
-			.on("pointerenter focus", function (event, p) {
-				tooltip.show(p.name, p.rows.map(function (r) { return {name: r.name, color: p.color, value: r.value}; }), x(p.x), y(p.y));
-			})
-			.on("pointerleave blur", function () { tooltip.hide(); })
-			.on("click", function (event, p) {
-				if (options.onSelect) {
-					options.onSelect(p);
-				}
-			})
+			.on("focus", show)
+			.on("blur", tooltip.hide)
 			.on("keydown", function (event, p) {
 				if (options.onSelect && (event.key === "Enter" || event.key === " ")) {
 					event.preventDefault();
 					options.onSelect(p);
 				}
 			});
+
+		chartParts.hover(dots, container, show, tooltip.hide);
+
+		if (options.onSelect) {
+			frame.svg.on("click", function (event) {
+				var at = d3.pointer(event, plot.node());
+				var distance = function (p) { return Math.hypot(x(p.x) - at[0], y(p.y) - at[1]); };
+				var nearest = d3.least(points, distance);
+
+				if (distance(nearest) <= (event.pointerType === "mouse" ? RADIUS + 2 : TAP_DISTANCE)) {
+					options.onSelect(nearest);
+				}
+			});
+		}
+
+		// Over the dots, so a crowd of them does not hide the name.
+		references.forEach(function (reference) {
+			plot.append("text")
+				.attr("class", "reference-label")
+				.attr("x", 4)
+				.attr("y", y(reference.y) - 5)
+				.text(reference.name);
+		});
 
 		addLabels(plot, points, x, y, frame, placed);
 	}
@@ -161,7 +180,15 @@ var scatterChart = (function () {
 	function addLabels(plot, points, x, y, frame, placed) {
 		var group = plot.append("g").attr("class", "point-labels");
 
-		points.filter(function (p) { return p.label; }).forEach(function (p) {
+		var narrow = chartParts.isNarrow(frame.container);
+		var written = 0;
+
+		// The biggest first, so a phone names the terms people look for.
+		points.filter(function (p) { return p.label; }).sort(function (a, b) { return b.x - a.x; }).forEach(function (p) {
+			if (narrow && written === NARROW_LABELS) {
+				return;
+			}
+
 			var text = chartParts.truncate(p.name, 28);
 			var width = text.length * 6.2;
 			var px = x(p.x);
@@ -174,11 +201,12 @@ var scatterChart = (function () {
 				return box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top;
 			});
 
-			if (overlaps || box.top < 0 || box.bottom > frame.plotHeight) {
+			if (overlaps || box.left < 0 || box.right > frame.plotWidth || box.top < 0 || box.bottom > frame.plotHeight) {
 				return;
 			}
 
 			placed.push(box);
+			written++;
 
 			group.append("text")
 				.attr("x", left)

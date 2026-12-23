@@ -5,17 +5,32 @@
  *   chartParts.frame(container, options)       the svg, sizes, and plot group
  *   chartParts.yearAxis(plot, x, years, frame) years along the bottom, as whole numbers
  *   chartParts.valueAxis(plot, y, format, frame) values up the left, with grid lines
- *   chartParts.axisTitle(frame, text)           the rotated y axis title
+ *   chartParts.axisTitle(frame, text)           the y axis title: rotated, or on a phone above the plot
  *   chartParts.provisionalBand(plot, x, years, from, frame)
  *   chartParts.endLabels(plot, labels, frame)   names at the right of the plot
  *   chartParts.tooltip(frame)                   a hover box: {show(title, rows, px, py), hide()}
+ *   chartParts.hover(marks, container, show, hide)
+ *                                               show on hover, and on a tap until the next tap elsewhere
+ *   chartParts.rampLegend(container, shade, max, format, label)
+ *                                               a shaded bar from 0 to max, above a chart
+ *   chartParts.isNarrow(container)              whether to draw the phone version
  *   chartParts.truncate(text, length)
+ *   chartParts.fit(texts, width)                shortens drawn names to a width in pixels
+ *
+ * A chart in a hidden tab or view has no width, so every chart draws
+ * nothing then; the page draws it again once it is shown.
  */
 
 var chartParts = (function () {
 	var MARGIN = {top: 24, right: 16, bottom: 36, left: 64};
+	var NARROW_MARGIN = {top: 40, right: 8, bottom: 36, left: 46};
+	var NARROW = 560;
 	var END_LABEL_WIDTH = 170;
 	var LABEL_GAP = 14;
+
+	function isNarrow(container) {
+		return container.clientWidth < NARROW;
+	}
 
 	// The svg and plot area. options.endLabels leaves room on the right for names.
 	function frame(container, options) {
@@ -23,7 +38,8 @@ var chartParts = (function () {
 
 		var width = container.clientWidth;
 		var height = container.clientHeight;
-		var right = MARGIN.right + (options.endLabels ? END_LABEL_WIDTH : 0);
+		var margin = isNarrow(container) ? NARROW_MARGIN : MARGIN;
+		var right = margin.right + (options.endLabels ? END_LABEL_WIDTH : 0);
 
 		var svg = d3.select(container)
 			.append("svg")
@@ -35,11 +51,11 @@ var chartParts = (function () {
 		return {
 			container: container,
 			svg: svg,
-			plot: svg.append("g").attr("transform", "translate(" + MARGIN.left + "," + MARGIN.top + ")"),
-			margin: MARGIN,
+			plot: svg.append("g").attr("transform", "translate(" + margin.left + "," + margin.top + ")"),
+			margin: margin,
 			width: width,
-			plotWidth: Math.max(100, width - MARGIN.left - right),
-			plotHeight: Math.max(100, height - MARGIN.top - MARGIN.bottom),
+			plotWidth: Math.max(100, width - margin.left - right),
+			plotHeight: Math.max(100, height - margin.top - margin.bottom),
 		};
 	}
 
@@ -63,7 +79,7 @@ var chartParts = (function () {
 
 	// Years are whole numbers, so no "2,020" or "2020.5".
 	function yearAxis(plot, x, years, frameInfo) {
-		var ticks = Math.min(years.length, Math.floor(frameInfo.plotWidth / 70));
+		var ticks = Math.min(years.length, Math.floor(frameInfo.plotWidth / 56));
 
 		plot.append("g")
 			.attr("class", "axis")
@@ -84,6 +100,16 @@ var chartParts = (function () {
 
 	function axisTitle(frameInfo, text) {
 		if (!text) {
+			return;
+		}
+
+		// A phone's narrow margin holds only the values.
+		if (isNarrow(frameInfo.container)) {
+			frameInfo.svg.append("text")
+				.attr("class", "axis-title")
+				.attr("y", 12)
+				.text(text)
+				.call(fit, frameInfo.width);
 			return;
 		}
 
@@ -198,6 +224,9 @@ var chartParts = (function () {
 				top = Math.max(0, Math.min(frameInfo.margin.top + py - size.height / 2, frameInfo.svg.attr("height") - size.height));
 			}
 
+			// On a phone the box can be wider than either side of the point.
+			left = Math.max(0, Math.min(left, frameInfo.width - size.width));
+
 			box
 				.style("left", left + "px")
 				.style("top", top + "px");
@@ -210,17 +239,76 @@ var chartParts = (function () {
 		return {show: show, hide: hide};
 	}
 
+	// The chart whose details a tap has opened: the next tap outside it closes them.
+	var tapped = null;
+
+	document.addEventListener("pointerdown", function (event) {
+		if (tapped && !tapped.container.contains(event.target)) {
+			tapped.hide();
+			tapped = null;
+		}
+	});
+
+	// A mouse shows details while it is over a mark. A finger leaves as soon as
+	// it lifts, so what a tap shows stays.
+	function hover(marks, container, show, hide) {
+		function open(event) {
+			if (event.pointerType !== "mouse") {
+				tapped = {container: container, hide: hide};
+			}
+
+			show.apply(this, arguments);
+		}
+
+		return marks
+			.on("pointerenter", open)
+			.on("pointerdown", open)
+			.on("pointermove", open)
+			.on("pointerleave", function (event) {
+				if (event.pointerType === "mouse") {
+					hide.apply(this, arguments);
+				}
+			});
+	}
+
+	function rampLegend(container, shade, max, format, label) {
+		var legend = d3.select(container).append("div").attr("class", "ramp-legend");
+		// The scales are square roots, so even steps along the bar are squares of the values.
+		var stops = d3.range(0, 1.01, 0.1).map(function (t) { return shade(t * t * max); });
+
+		legend.append("span").text(format(0));
+		legend.append("span").attr("class", "ramp").style("background", "linear-gradient(to right, " + stops.join(", ") + ")");
+		legend.append("span").text(format(max) + (label ? " " + label : ""));
+	}
+
 	function truncate(text, length) {
 		return text.length > length ? text.slice(0, length - 1) + "…" : text;
+	}
+
+	// Letters differ in width, so a name that has to fit is measured, not counted.
+	function fit(texts, width) {
+		texts.each(function () {
+			var name = this.textContent;
+			var length = name.length;
+
+			while (length > 1 && this.getComputedTextLength() > width) {
+				length--;
+				this.textContent = name.slice(0, length).trimEnd() + "…";
+			}
+		});
 	}
 
 	return {
 		axisTitle: axisTitle,
 		endLabels: endLabels,
 		fitsEndLabels: fitsEndLabels,
+		fit: fit,
 		frame: frame,
 		hasProvisional: hasProvisional,
+		hover: hover,
+		isNarrow: isNarrow,
 		provisionalBand: provisionalBand,
+		rampLegend: rampLegend,
 		tooltip: tooltip,
 		truncate: truncate,
 		valueAxis: valueAxis,
