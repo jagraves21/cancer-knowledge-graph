@@ -161,7 +161,19 @@ Press Ctrl+C in each terminal to stop the servers. To go back to Example 1, copy
 
 ### 4. Check the Result
 
-Run the check from Example 1, but open the page at <http://127.0.0.1:8000/>. The page comes from Python's server, and its data comes from Uvicorn on port 8080.
+In a third terminal, ask the API which databases it opened:
+
+```bash
+curl http://127.0.0.1:8080/api/v1/status
+```
+
+All three should say `"available":true`:
+
+```json
+{"stores":[{"name":"pubmed","available":true},{"name":"mesh","available":true},{"name":"reporter","available":true}]}
+```
+
+Then open <http://127.0.0.1:8000/>, type `lung` in the search box, and pick **Lung Neoplasms**. A chart of papers per year appears with a table under it. The page comes from Python's server, and its data comes from Uvicorn on port 8080.
 
 ### Summary
 

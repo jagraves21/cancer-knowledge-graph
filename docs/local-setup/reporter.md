@@ -132,7 +132,17 @@ uv run libs/ckg_duckdb/scripts/load.py data/reporter/build \
 
 ### 5. Check the Result
 
-Run the check from the quick build with `build-quick` changed to `build`. It shows about 3 million projects from FY1985 through the current fiscal year, the same clinical studies and patents, and $6 billion to $7 billion of cancer research a year since FY2020.
+```bash
+uv run python -c "
+import duckdb
+db = duckdb.connect('data/reporter/build/reporter.duckdb', read_only=True)
+print(db.sql('SELECT projects, min_fiscal_year, max_fiscal_year, publications FROM database_info'))
+print(db.sql('SELECT nct_ids AS clinical_studies, patent_ids AS patents FROM database_info'))
+print(db.sql('SELECT fiscal_year, round(sum(total_cost) / 1e9, 2) AS cancer_billions FROM projects WHERE list_contains(spending_categories, ?) GROUP BY ALL ORDER BY ALL', params=['Cancer']))
+"
+```
+
+The first table shows about 3 million projects from FY1985 through the current fiscal year. The second shows about 35,000 clinical studies and 51,000 patents. The third shows $6 billion to $7 billion of cancer research a year since FY2020. The numbers can change a little when NIH updates its files.
 
 ### Summary
 
