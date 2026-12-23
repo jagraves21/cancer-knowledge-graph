@@ -19,20 +19,19 @@
 			<p class="site-name"><a href="./" title="Home"><img src="icons/favicon.svg" alt=""> Cancer Knowledge Graph</a></p>
 			<nav id="site-nav" class="site-nav" aria-label="Pages"></nav>
 		</div>
+		<div class="search">
+			<label for="term-search">Find a Cancer Term</label>
+			<input id="term-search" type="search" autocomplete="off"
+				placeholder="e.g. lung, breast, leukemia" aria-controls="search-results">
+			<ul id="search-results" class="search-results" hidden></ul>
+		</div>
 		<p class="page-name">Breakdown</p>
 		<h1 id="page-title">Neoplasms</h1>
 		<p class="lead">Which subterms drive this term's trend. Choose a subterm to break it down in turn.</p>
 	</header>
 
 	<main>
-		<section class="controls" aria-label="Choose a term">
-			<div class="search">
-				<label for="term-search">Find a Cancer Term</label>
-				<input id="term-search" type="search" autocomplete="off"
-					placeholder="e.g. lung, breast, leukemia" aria-controls="search-results">
-				<ul id="search-results" class="search-results" hidden></ul>
-			</div>
-
+		<section class="controls" aria-label="Options">
 			<nav id="breadcrumb" class="breadcrumb" aria-label="Where the term sits in the tree"></nav>
 
 			<div class="options">
