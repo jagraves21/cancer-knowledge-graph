@@ -23,7 +23,7 @@ from .pubmed import MAX_TERMS, PROVISIONAL_YEARS, TermSeries, narrower_terms_sql
 STORES = ("clinicaltrials", "mesh")
 
 # The trials that count, with the year each started.
-_STARTED_SQL = """
+STARTED_SQL = """
 	SELECT nct_id, year(start_date) AS year, phases, status, lead_sponsor_class
 	FROM clinicaltrials.trials
 	WHERE study_type = 'INTERVENTIONAL'
@@ -181,7 +181,7 @@ def trial_totals(cursor, descriptors):
 	rows = cursor.execute(
 		f"""
 		SELECT s.year, count(*)
-		FROM ({_STARTED_SQL}) AS s
+		FROM ({STARTED_SQL}) AS s
 		WHERE s.nct_id IN (
 			SELECT nct_id FROM clinicaltrials.trial_mesh
 			WHERE kind = 'condition' AND ui IN (SELECT unnest($descriptors))
@@ -216,7 +216,7 @@ def trials_per_year(cursor, uis, totals, *, include_narrower=True, start_year=No
 	if len(uis) > MAX_TERMS:
 		raise InvalidRequestError(f"Give at most {MAX_TERMS} terms, not {len(uis)}")
 
-	_check_years(start_year, end_year)
+	check_years(start_year, end_year)
 
 	names = dict(
 		cursor.execute("SELECT ui, name FROM mesh.descriptors WHERE ui IN (SELECT unnest($uis))", {"uis": uis}).fetchall()
@@ -232,7 +232,7 @@ def trials_per_year(cursor, uis, totals, *, include_narrower=True, start_year=No
 		SELECT e.term, s.year, count(DISTINCT s.nct_id)
 		FROM expanded AS e
 		JOIN clinicaltrials.trial_mesh AS m ON m.ui = e.narrower AND m.kind = 'condition'
-		JOIN ({_STARTED_SQL}) AS s ON s.nct_id = m.nct_id
+		JOIN ({STARTED_SQL}) AS s ON s.nct_id = m.nct_id
 		WHERE ($start::INTEGER IS NULL OR s.year >= $start)
 			AND ($end::INTEGER IS NULL OR s.year <= $end)
 		GROUP BY e.term, s.year
@@ -281,15 +281,15 @@ def term_trials_by(cursor, ui, by, totals, *, include_narrower=True, start_year=
 	if by not in SPLITS:
 		raise InvalidRequestError(f"by must be one of {', '.join(SPLITS)}, not {by!r}")
 
-	_check_years(start_year, end_year)
+	check_years(start_year, end_year)
 
-	name = _term_name(cursor, ui)
+	name = term_name(cursor, ui)
 	group_sql, names = SPLITS[by]
 	rows = cursor.execute(
 		f"""
 		WITH expanded AS ({narrower_terms_sql(include_narrower)})
 		SELECT {group_sql} AS trial_group, s.year, count(*)
-		FROM ({_STARTED_SQL}) AS s
+		FROM ({STARTED_SQL}) AS s
 		WHERE s.nct_id IN (
 				SELECT nct_id FROM clinicaltrials.trial_mesh
 				WHERE kind = 'condition' AND ui IN (SELECT narrower FROM expanded)
@@ -358,15 +358,15 @@ def term_treatments(
 	if branch not in TREATMENT_BRANCHES:
 		raise InvalidRequestError(f"Not a treatment branch: {branch!r}")
 
-	_check_years(start_year, end_year)
-	name = _term_name(cursor, ui)
+	check_years(start_year, end_year)
+	name = term_name(cursor, ui)
 
 	cursor.execute(
 		f"""
 		CREATE OR REPLACE TEMP TABLE term_trials AS
 		WITH expanded AS ({narrower_terms_sql(include_narrower)})
 		SELECT s.nct_id, s.year
-		FROM ({_STARTED_SQL}) AS s
+		FROM ({STARTED_SQL}) AS s
 		WHERE s.nct_id IN (
 				SELECT nct_id FROM clinicaltrials.trial_mesh
 				WHERE kind = 'condition' AND ui IN (SELECT narrower FROM expanded)
@@ -445,12 +445,12 @@ def term_treatments(
 	)
 
 
-def _check_years(start_year, end_year):
+def check_years(start_year, end_year):
 	if start_year is not None and end_year is not None and start_year > end_year:
 		raise InvalidRequestError(f"start_year ({start_year}) is after end_year ({end_year})")
 
 
-def _term_name(cursor, ui):
+def term_name(cursor, ui):
 	found = cursor.execute("SELECT name FROM mesh.descriptors WHERE ui = $ui", {"ui": ui}).fetchone()
 
 	if found is None:

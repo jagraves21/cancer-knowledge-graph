@@ -1,10 +1,12 @@
 import logging
+import re
 from typing import Annotated, Literal
 
 from fastapi import (
 	APIRouter,
 	Depends,
 	HTTPException,
+	Path,
 	Query,
 )
 
@@ -13,15 +15,23 @@ from ..models import (
 	NamedTermModel,
 	TermTreatmentsResponse,
 	TermTrialsByResponse,
+	TermTrialsListResponse,
 	TermTrialsModel,
 	TreatmentSeriesModel,
+	TrialDateModel,
+	TrialGrantModel,
 	TrialGroupModel,
+	TrialPaperModel,
+	TrialResponse,
 	TrialsPerYearResponse,
+	TrialSummaryModel,
+	TrialTreatmentModel,
 	YearTrialsModel,
 )
-from ..services import term_treatments, term_trials_by, trial_totals, trials_per_year
+from ..services import term_treatments, term_trials, term_trials_by, trial, trial_totals, trials_per_year
 from ..services.pubmed import MAX_TERMS
 from ..services.reporter import cancer_descriptors
+from ..services.trial_records import DEFAULT_TRIAL_PAPERS, DEFAULT_TRIALS, MAX_TRIAL_PAPERS, MAX_TRIALS
 from ..services.trials import DEFAULT_TREATMENTS, MAX_TREATMENTS, STORES, TREATMENT_BRANCHES
 from ..stores import Database
 from .dependencies import get_database
@@ -341,6 +351,233 @@ def term_treatments_endpoint(
 			for item in result.treatments
 		],
 	)
+
+
+@router.get(
+	"/term-trials",
+	response_model=TermTrialsListResponse,
+	summary="List a term's clinical trials",
+	description=(
+		"Returns one page of the trials trials-per-year counts for one term, "
+		"latest start first: title, phase, status, start, lead sponsor, and "
+		"enrollment."
+	),
+	operation_id="get_clinicaltrials_term_trials",
+	response_description="A page of the term's trials.",
+	responses={
+		404: {
+			"description": "The term is not a MeSH descriptor.",
+			"content": {"application/json": {"example": {"detail": "Not a MeSH descriptor: D999999"}}},
+		},
+		422: {
+			"description": "A malformed UI, a limit or offset out of range, or start_year after end_year.",
+			"content": {"application/json": {"example": {"detail": "start_year (2020) is after end_year (2010)"}}},
+		},
+		503: {
+			"description": "The clinicaltrials or mesh store is not configured or could not be opened.",
+			"content": {
+				"application/json": {
+					"example": {
+						"detail": "Store 'clinicaltrials' is unavailable: No file at data/clinicaltrials/build/clinicaltrials.duckdb"
+					},
+				},
+			},
+		},
+	},
+)
+def term_trials_endpoint(
+	database: Annotated[Database, Depends(get_database)],
+	term: Annotated[
+		str,
+		Query(
+			description="MeSH descriptor UI of the term.",
+			examples=["D008175"],
+		),
+	],
+	include_narrower: Annotated[
+		bool,
+		Query(description="Also list trials of terms below the term in the MeSH tree."),
+	] = True,
+	start_year: Annotated[
+		int | None,
+		Query(ge=1000, le=9999, description="First start year to list."),
+	] = None,
+	end_year: Annotated[
+		int | None,
+		Query(ge=1000, le=9999, description="Last start year to list."),
+	] = None,
+	limit: Annotated[
+		int,
+		Query(ge=1, le=MAX_TRIALS, description="Most trials to return."),
+	] = DEFAULT_TRIALS,
+	offset: Annotated[
+		int,
+		Query(ge=0, description="Trials to skip, for the next page."),
+	] = 0,
+) -> TermTrialsListResponse:
+	if not term.startswith("D") or not term[1:].isdigit():
+		raise HTTPException(status_code=422, detail=f"Not a MeSH descriptor UI: {term!r}")
+
+	database.require(*STORES)
+
+	try:
+		result = term_trials(
+			database.cursor(),
+			term,
+			include_narrower=include_narrower,
+			start_year=start_year,
+			end_year=end_year,
+			limit=limit,
+			offset=offset,
+		)
+	except NotFoundError as exc:
+		logger.warning("Unknown term: term=%s, error=%s", term, exc)
+		raise HTTPException(status_code=404, detail=str(exc)) from exc
+	except InvalidRequestError as exc:
+		logger.warning("Invalid request: term=%s, start_year=%s, end_year=%s, error=%s", term, start_year, end_year, exc)
+		raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+	return TermTrialsListResponse(
+		term=NamedTermModel(ui=result.ui, name=result.name),
+		include_narrower=result.include_narrower,
+		start_year=result.start_year,
+		end_year=result.end_year,
+		total=result.total,
+		offset=result.offset,
+		trials=[
+			TrialSummaryModel(
+				nct_id=item.nct_id,
+				title=item.title,
+				phase=item.phase,
+				status=item.status,
+				start=_date(item.start),
+				sponsor=item.sponsor,
+				enrollment=item.enrollment,
+				enrollment_estimated=item.enrollment_estimated,
+				has_results=item.has_results,
+			)
+			for item in result.trials
+		],
+	)
+
+
+@router.get(
+	"/trials/{nct_id}",
+	response_model=TrialResponse,
+	summary="Describe one clinical trial, with its treatments, papers, and grants",
+	description=(
+		"Returns one trial by NCT ID, of any study type; an older or duplicate "
+		"ID leads to the trial it became. Papers are those the sponsor lists as "
+		"reporting results and those whose PubMed records name the trial, not "
+		"the ones cited as background. They have a year and journal when the "
+		"PubMed store has them, and grants a title when the RePORTER store has "
+		"the project; the route works without either store."
+	),
+	operation_id="get_clinicaltrials_trial",
+	response_description="The trial, with a page of its papers.",
+	responses={
+		404: {
+			"description": "The ClinicalTrials.gov store has no such trial.",
+			"content": {"application/json": {"example": {"detail": "Not a trial in the ClinicalTrials.gov store: NCT99999999"}}},
+		},
+		422: {
+			"description": "A malformed NCT ID, or a limit or offset out of range.",
+			"content": {"application/json": {"example": {"detail": "Not an NCT ID: 'lung'"}}},
+		},
+		503: {
+			"description": "The clinicaltrials store is not configured or could not be opened.",
+			"content": {
+				"application/json": {
+					"example": {
+						"detail": "Store 'clinicaltrials' is unavailable: No file at data/clinicaltrials/build/clinicaltrials.duckdb"
+					},
+				},
+			},
+		},
+	},
+)
+def trial_endpoint(
+	database: Annotated[Database, Depends(get_database)],
+	nct_id: Annotated[
+		str,
+		Path(description="The trial's NCT ID.", examples=["NCT02220894"]),
+	],
+	limit: Annotated[
+		int,
+		Query(ge=1, le=MAX_TRIAL_PAPERS, description="Most papers to return."),
+	] = DEFAULT_TRIAL_PAPERS,
+	offset: Annotated[
+		int,
+		Query(ge=0, description="Papers to skip, for the next page."),
+	] = 0,
+) -> TrialResponse:
+	nct_id = nct_id.upper()
+
+	if not re.fullmatch(r"NCT[0-9]{8}", nct_id):
+		raise HTTPException(status_code=422, detail=f"Not an NCT ID: {nct_id!r}")
+
+	database.require("clinicaltrials")
+	open_stores = {name for name, status in database.statuses().items() if status.available}
+
+	try:
+		result = trial(
+			database.cursor(),
+			nct_id,
+			pubmed="pubmed" in open_stores,
+			reporter="reporter" in open_stores,
+			limit=limit,
+			offset=offset,
+		)
+	except NotFoundError as exc:
+		logger.warning("Unknown trial: nct_id=%s, error=%s", nct_id, exc)
+		raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+	return TrialResponse(
+		nct_id=result.nct_id,
+		title=result.title,
+		official_title=result.official_title,
+		acronym=result.acronym,
+		study_type=result.study_type,
+		phase=result.phase,
+		purpose=result.purpose,
+		status=result.status,
+		why_stopped=result.why_stopped,
+		start=_date(result.start),
+		primary_completion=_date(result.primary_completion),
+		completion=_date(result.completion),
+		sponsor=result.sponsor,
+		collaborators=result.collaborators,
+		enrollment=result.enrollment,
+		enrollment_estimated=result.enrollment_estimated,
+		conditions=result.conditions,
+		countries=result.countries,
+		sites=result.sites,
+		has_results=result.has_results,
+		treatments=[TrialTreatmentModel(type=item.type, name=item.name) for item in result.treatments],
+		grants=[
+			TrialGrantModel(
+				grant_id=item.grant_id,
+				agency=item.agency,
+				core_project_num=item.core_project_num,
+				in_reporter=item.in_reporter,
+				title=item.title,
+			)
+			for item in result.grants
+		],
+		papers_total=result.papers_total,
+		offset=result.offset,
+		papers=[
+			TrialPaperModel(pmid=item.pmid, reports_results=item.reports_results, year=item.year, journal=item.journal)
+			for item in result.papers
+		],
+	)
+
+
+def _date(value):
+	if value is None:
+		return None
+
+	return TrialDateModel(date=value.day.strftime("%Y-%m" if value.month_only else "%Y-%m-%d"), estimated=value.estimated)
 
 
 def _totals(database):

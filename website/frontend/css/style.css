@@ -1217,6 +1217,21 @@ tfoot td:first-child {
 	background: var(--surface-2);
 }
 
+/* Long titles and sponsors wrap, so the list of trials fits and its first column need not stay in place. */
+.trial-list td:first-child {
+	position: static;
+	min-width: 36ch;
+}
+
+.trial-list .sponsor-cell {
+	min-width: 18ch;
+	white-space: normal;
+}
+
+#trial-panel h3:not(:first-child) {
+	margin-top: 20px;
+}
+
 /* What scrolls sideways fades at the right while there is more to see. */
 
 .scroll-x {
@@ -1844,7 +1859,9 @@ tfoot td:first-child {
 		color: var(--text-secondary);
 	}
 
-	.papers .grants-cell {
+	.papers .grants-cell,
+	.trial-list td:first-child,
+	.trial-list .sponsor-cell {
 		min-width: 0;
 	}
 
