@@ -182,7 +182,20 @@ FUSEKI_BASE=data/pubmed/build2026-10/run \
 
 ### 6. Check the Result
 
-Run the check from the quick build with `build2026-quick` changed to `build2026-10`.
+In another terminal:
+
+```bash
+uv run python -c "
+import duckdb
+db = duckdb.connect('data/pubmed/build2026-10/pubmed.duckdb', read_only=True)
+print(db.sql('SELECT articles, min_year, max_year, sample FROM database_info'))
+print(db.sql('SELECT count(*) AS article_mesh FROM article_mesh'))
+"
+curl -s http://localhost:3030/pubmed/sparql -H 'Accept: text/csv' \
+	--data-urlencode 'query=SELECT (COUNT(*) AS ?articles) WHERE { ?a a <http://purl.org/spar/fabio/JournalArticle> }'
+```
+
+The first table shows about 4 million articles and the sample settings; the `curl`, which needs Fuseki running, prints how many of them are cancer papers in the graph. If you skipped the graph, leave out the `curl`.
 
 ### Summary
 
