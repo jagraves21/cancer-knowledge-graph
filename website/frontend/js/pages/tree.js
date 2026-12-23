@@ -15,8 +15,9 @@
  * The Radial Tree tab draws one branch (tree/branch) as a radial tidy
  * tree: a place in the middle and a few levels under it. Clicking a place
  * with more under it puts it in the middle, and clicking the middle goes
- * back up. Finding a term shows the branch its first place is in. Outside
- * Neoplasms, going up never leads there, so a button does.
+ * back up. Finding a term shows the branch its first place is in. A button
+ * goes back to Neoplasms from anywhere, since going up from another branch
+ * never leads there.
  *
  * The address bar holds the term, the place in view, and on the Radial
  * Tree tab the place in the middle
@@ -503,7 +504,7 @@
 		var body = state.branchBody;
 		var above = body.ancestors[body.ancestors.length - 1];
 
-		elements.radialHome.hidden = topOf(body.root.tree_number) === ROOT;
+		elements.radialHome.hidden = body.root.tree_number === ROOT;
 		renderBreadcrumb(body);
 		renderRadialPicked(body);
 
