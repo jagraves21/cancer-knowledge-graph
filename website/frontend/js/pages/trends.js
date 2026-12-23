@@ -90,7 +90,6 @@
 		baseYearLabel: document.getElementById("base-year-label"),
 		includeNarrower: document.getElementById("include-narrower"),
 		majorOnly: document.getElementById("major-only"),
-		majorOnlyLabel: document.getElementById("major-only-label"),
 		startYear: document.getElementById("start-year"),
 		endYear: document.getElementById("end-year"),
 		message: document.getElementById("message"),
@@ -133,7 +132,6 @@
 	var source = {render: render, onError: showFailure};
 	var chart = panel.create(elements.section, source);
 	var updateFilters = layout.filters();
-	var majorOnlyTitle = elements.majorOnlyLabel.title;
 
 	// ---- Start up ----
 
@@ -230,10 +228,7 @@
 
 	// Major Topic Only keeps its setting while a trial measure has no use for it.
 	function updateMajorOnly() {
-		var unused = Boolean(MEASURES[options().measure].trials);
-
-		elements.majorOnly.disabled = unused;
-		elements.majorOnlyLabel.title = unused ? "Trials have no major topics, so this does not apply to them." : majorOnlyTitle;
+		layout.turnOff(elements.majorOnly, MEASURES[options().measure].trials ? "Trials have no major topics, so this does not apply to them." : "");
 		updateFilters();
 	}
 

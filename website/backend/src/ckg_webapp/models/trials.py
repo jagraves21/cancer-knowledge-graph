@@ -3,6 +3,8 @@ from pydantic import (
 	Field,
 )
 
+from .breakdown import NamedTermModel
+
 
 class YearTrialsModel(BaseModel):
 	year: int = Field(
@@ -73,4 +75,75 @@ class TrialsPerYearResponse(BaseModel):
 			"Trials of any cancer term started each year, over the same years. "
 			"A term's share of cancer trials is taken of these."
 		),
+	)
+
+
+class TrialGroupModel(BaseModel):
+	id: str = Field(
+		description="Group ID.",
+		examples=["phase-3"],
+	)
+
+	name: str = Field(
+		description="Group name.",
+		examples=["Phase 3"],
+	)
+
+	total: int = Field(
+		ge=0,
+		description="The group's trials over the whole year range.",
+		examples=[1210],
+	)
+
+	counts: list[YearTrialsModel] = Field(
+		description="One entry per year from start_year to end_year, zeros included.",
+	)
+
+
+class TermTrialsByResponse(BaseModel):
+	term: NamedTermModel = Field(
+		description="The term.",
+	)
+
+	by: str = Field(
+		description="How the trials are split: phase, status, or sponsor.",
+		examples=["phase"],
+	)
+
+	start_year: int | None = Field(
+		description="First year counted; null when the term has no trials.",
+		examples=[1990],
+	)
+
+	end_year: int | None = Field(
+		description="Last year counted; null when the term has no trials.",
+		examples=[2026],
+	)
+
+	include_narrower: bool = Field(
+		description="Whether trials of narrower terms were counted.",
+		examples=[True],
+	)
+
+	provisional_from: int | None = Field(
+		description=(
+			"First of the newest years in the data. Many trials are registered "
+			"after they start, so these years' counts will still rise. Null when "
+			"the store has no trials."
+		),
+		examples=[2025],
+	)
+
+	total: int = Field(
+		ge=0,
+		description="The term's trials over the whole year range.",
+		examples=[9290],
+	)
+
+	counts: list[YearTrialsModel] = Field(
+		description="The term's trials started each year.",
+	)
+
+	groups: list[TrialGroupModel] = Field(
+		description="Every group of the split, zeros included. Each trial is in one group, so they add up to counts.",
 	)

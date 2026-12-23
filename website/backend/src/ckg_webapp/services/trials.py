@@ -24,11 +24,87 @@ STORES = ("clinicaltrials", "mesh")
 
 # The trials that count, with the year each started.
 _STARTED_SQL = """
-	SELECT nct_id, year(start_date) AS year
+	SELECT nct_id, year(start_date) AS year, phases, status, lead_sponsor_class
 	FROM clinicaltrials.trials
 	WHERE study_type = 'INTERVENTIONAL'
 		AND start_date <= (SELECT max(last_updated) FROM clinicaltrials.trials)
 """
+
+# How trials can be split: the group each trial falls in, and every group's name.
+# Each trial is in exactly one group of a split, so the groups add up to the trials.
+SPLITS = {
+	"phase": (
+		"""
+		CASE
+			WHEN list_contains(phases, 'PHASE2') AND list_contains(phases, 'PHASE3') THEN 'phase-2-3'
+			WHEN list_contains(phases, 'PHASE1') AND list_contains(phases, 'PHASE2') THEN 'phase-1-2'
+			WHEN list_contains(phases, 'PHASE4') THEN 'phase-4'
+			WHEN list_contains(phases, 'PHASE3') THEN 'phase-3'
+			WHEN list_contains(phases, 'PHASE2') THEN 'phase-2'
+			WHEN list_contains(phases, 'PHASE1') THEN 'phase-1'
+			WHEN list_contains(phases, 'EARLY_PHASE1') THEN 'early-phase-1'
+			ELSE 'none'
+		END
+		""",
+		{
+			"phase-4": "Phase 4",
+			"phase-3": "Phase 3",
+			"phase-2-3": "Phase 2/3",
+			"phase-2": "Phase 2",
+			"phase-1-2": "Phase 1/2",
+			"phase-1": "Phase 1",
+			"early-phase-1": "Early Phase 1",
+			"none": "No Phase",
+		},
+	),
+	"status": (
+		"""
+		CASE status
+			WHEN 'COMPLETED' THEN 'completed'
+			WHEN 'ACTIVE_NOT_RECRUITING' THEN 'active'
+			WHEN 'RECRUITING' THEN 'recruiting'
+			WHEN 'ENROLLING_BY_INVITATION' THEN 'recruiting'
+			WHEN 'NOT_YET_RECRUITING' THEN 'not-yet-recruiting'
+			WHEN 'SUSPENDED' THEN 'suspended'
+			WHEN 'TERMINATED' THEN 'terminated'
+			WHEN 'WITHDRAWN' THEN 'withdrawn'
+			ELSE 'unknown'
+		END
+		""",
+		{
+			"completed": "Completed",
+			"active": "Active, Not Recruiting",
+			"recruiting": "Recruiting",
+			"not-yet-recruiting": "Not Yet Recruiting",
+			"suspended": "Suspended",
+			"terminated": "Terminated",
+			"withdrawn": "Withdrawn",
+			"unknown": "Unknown",
+		},
+	),
+	"sponsor": (
+		"""
+		CASE lead_sponsor_class
+			WHEN 'INDUSTRY' THEN 'industry'
+			WHEN 'NIH' THEN 'nih'
+			WHEN 'FED' THEN 'federal'
+			WHEN 'OTHER_GOV' THEN 'other-government'
+			WHEN 'NETWORK' THEN 'network'
+			WHEN 'OTHER' THEN 'institution'
+			ELSE 'unknown'
+		END
+		""",
+		{
+			"industry": "Industry",
+			"nih": "NIH",
+			"federal": "Other US Federal Agencies",
+			"other-government": "Other Governments",
+			"network": "Research Networks",
+			"institution": "Universities, Hospitals, and Foundations",
+			"unknown": "Individuals and Unknown",
+		},
+	),
+}
 
 
 @dataclass(frozen=True)
@@ -47,6 +123,28 @@ class TrialsPerYear:
 	provisional_from: int | None
 	series: list[TermSeries]
 	cancer_trials: list[tuple[int, int]]
+
+
+@dataclass(frozen=True)
+class TrialGroup:
+	id: str
+	name: str
+	total: int
+	counts: list[tuple[int, int]]
+
+
+@dataclass(frozen=True)
+class TermTrialsBy:
+	ui: str
+	name: str
+	by: str
+	start_year: int | None
+	end_year: int | None
+	include_narrower: bool
+	provisional_from: int | None
+	total: int
+	counts: list[tuple[int, int]]
+	groups: list[TrialGroup]
 
 
 def trial_totals(cursor, descriptors):
@@ -132,7 +230,7 @@ def trials_per_year(cursor, uis, totals, *, include_narrower=True, start_year=No
 		start_year=first,
 		end_year=last,
 		include_narrower=include_narrower,
-		provisional_from=totals.newest_year - PROVISIONAL_YEARS + 1 if totals.newest_year is not None else None,
+		provisional_from=_provisional_from(totals.newest_year),
 		series=[
 			TermSeries(
 				ui=ui,
@@ -145,3 +243,79 @@ def trials_per_year(cursor, uis, totals, *, include_narrower=True, start_year=No
 		],
 		cancer_trials=[(year, totals.cancer_trials.get(year, 0)) for year in span],
 	)
+
+
+def term_trials_by(cursor, ui, by, totals, *, include_narrower=True, start_year=None, end_year=None):
+	"""A term's trials started per year, split by phase, status, or sponsor (``SPLITS``).
+
+	Every group of the split is returned, in its order there and zeros
+	included, and the groups add up to the term's trials each year. The
+	trials, years, and ``provisional_from`` are those of ``trials_per_year``.
+
+	Raises:
+		InvalidRequestError: ``by`` is not a split, or ``start_year`` is after ``end_year``.
+		NotFoundError: The UI is not a MeSH descriptor.
+	"""
+	if by not in SPLITS:
+		raise InvalidRequestError(f"by must be one of {', '.join(SPLITS)}, not {by!r}")
+
+	if start_year is not None and end_year is not None and start_year > end_year:
+		raise InvalidRequestError(f"start_year ({start_year}) is after end_year ({end_year})")
+
+	found = cursor.execute("SELECT name FROM mesh.descriptors WHERE ui = $ui", {"ui": ui}).fetchone()
+
+	if found is None:
+		raise NotFoundError(f"Not a MeSH descriptor: {ui}")
+
+	group_sql, names = SPLITS[by]
+	rows = cursor.execute(
+		f"""
+		WITH expanded AS ({narrower_terms_sql(include_narrower)})
+		SELECT {group_sql} AS trial_group, s.year, count(*)
+		FROM ({_STARTED_SQL}) AS s
+		WHERE s.nct_id IN (
+				SELECT nct_id FROM clinicaltrials.trial_mesh
+				WHERE kind = 'condition' AND ui IN (SELECT narrower FROM expanded)
+			)
+			AND ($start::INTEGER IS NULL OR s.year >= $start)
+			AND ($end::INTEGER IS NULL OR s.year <= $end)
+		GROUP BY trial_group, s.year
+		""",
+		{"uis": [ui], "start": start_year, "end": end_year},
+	).fetchall()
+
+	by_group = {group: {} for group in names}
+
+	for group, year, trials in rows:
+		by_group[group][year] = trials
+
+	years = [year for counts in by_group.values() for year in counts]
+	first = start_year if start_year is not None else (min(years) if years else None)
+	last = end_year if end_year is not None else (max(years) if years else None)
+	span = range(first, last + 1) if first is not None and last is not None else range(0)
+	groups = [
+		TrialGroup(
+			id=group,
+			name=names[group],
+			total=sum(counts.values()),
+			counts=[(year, counts.get(year, 0)) for year in span],
+		)
+		for group, counts in by_group.items()
+	]
+
+	return TermTrialsBy(
+		ui=ui,
+		name=found[0],
+		by=by,
+		start_year=first,
+		end_year=last,
+		include_narrower=include_narrower,
+		provisional_from=_provisional_from(totals.newest_year),
+		total=sum(group.total for group in groups),
+		counts=[(year, sum(counts.get(year, 0) for counts in by_group.values())) for year in span],
+		groups=groups,
+	)
+
+
+def _provisional_from(newest_year):
+	return newest_year - PROVISIONAL_YEARS + 1 if newest_year is not None else None

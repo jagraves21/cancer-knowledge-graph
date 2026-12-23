@@ -1,5 +1,5 @@
 import logging
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import (
 	APIRouter,
@@ -10,11 +10,14 @@ from fastapi import (
 
 from ..exceptions import InvalidRequestError, NotFoundError
 from ..models import (
+	NamedTermModel,
+	TermTrialsByResponse,
 	TermTrialsModel,
+	TrialGroupModel,
 	TrialsPerYearResponse,
 	YearTrialsModel,
 )
-from ..services import trial_totals, trials_per_year
+from ..services import term_trials_by, trial_totals, trials_per_year
 from ..services.pubmed import MAX_TERMS
 from ..services.reporter import cancer_descriptors
 from ..services.trials import STORES
@@ -96,8 +99,7 @@ def trials_per_year_endpoint(
 
 	database.require(*STORES)
 
-	descriptors = database.memo(("cancer_descriptors",), lambda: cancer_descriptors(database.cursor()))
-	totals = database.memo(("trial_totals",), lambda: trial_totals(database.cursor(), descriptors))
+	totals = _totals(database)
 
 	try:
 		result = trials_per_year(
@@ -125,9 +127,118 @@ def trials_per_year_endpoint(
 				ui=item.ui,
 				name=item.name,
 				total=item.total,
-				counts=[YearTrialsModel(year=year, trials=trials) for year, trials in item.counts],
+				counts=_counts(item.counts),
 			)
 			for item in result.series
 		],
-		cancer_trials=[YearTrialsModel(year=year, trials=trials) for year, trials in result.cancer_trials],
+		cancer_trials=_counts(result.cancer_trials),
 	)
+
+
+@router.get(
+	"/term-trials-by",
+	response_model=TermTrialsByResponse,
+	summary="Split a term's clinical trials by phase, status, or sponsor",
+	description=(
+		"Returns the trials trials-per-year counts for one term, split into "
+		"groups that never overlap and add up to them. phase keeps Phase 1/2 "
+		"and Phase 2/3 as groups of their own, and trials without a phase, "
+		"such as those of a device or a procedure, as No Phase. status is each "
+		"trial's status on the day of the data, not the year it started. "
+		"sponsor is the site's class for the lead sponsor, which puts "
+		"universities, hospitals, and foundations together."
+	),
+	operation_id="get_clinicaltrials_term_trials_by",
+	response_description="The term's trials started per year, by group.",
+	responses={
+		404: {
+			"description": "The term is not a MeSH descriptor.",
+			"content": {"application/json": {"example": {"detail": "Not a MeSH descriptor: D999999"}}},
+		},
+		422: {
+			"description": "A malformed UI, an unknown split, or start_year after end_year.",
+			"content": {"application/json": {"example": {"detail": "start_year (2020) is after end_year (2010)"}}},
+		},
+		503: {
+			"description": "The clinicaltrials or mesh store is not configured or could not be opened.",
+			"content": {
+				"application/json": {
+					"example": {
+						"detail": "Store 'clinicaltrials' is unavailable: No file at data/clinicaltrials/build/clinicaltrials.duckdb"
+					},
+				},
+			},
+		},
+	},
+)
+def term_trials_by_endpoint(
+	database: Annotated[Database, Depends(get_database)],
+	term: Annotated[
+		str,
+		Query(
+			description="MeSH descriptor UI of the term.",
+			examples=["D008175"],
+		),
+	],
+	by: Annotated[
+		Literal["phase", "status", "sponsor"],
+		Query(description="How to split the trials."),
+	],
+	include_narrower: Annotated[
+		bool,
+		Query(description="Also count trials of terms below the term in the MeSH tree."),
+	] = True,
+	start_year: Annotated[
+		int | None,
+		Query(ge=1000, le=9999, description="First year to count."),
+	] = None,
+	end_year: Annotated[
+		int | None,
+		Query(ge=1000, le=9999, description="Last year to count."),
+	] = None,
+) -> TermTrialsByResponse:
+	if not term.startswith("D") or not term[1:].isdigit():
+		raise HTTPException(status_code=422, detail=f"Not a MeSH descriptor UI: {term!r}")
+
+	database.require(*STORES)
+
+	try:
+		result = term_trials_by(
+			database.cursor(),
+			term,
+			by,
+			_totals(database),
+			include_narrower=include_narrower,
+			start_year=start_year,
+			end_year=end_year,
+		)
+	except NotFoundError as exc:
+		logger.warning("Unknown term: term=%s, error=%s", term, exc)
+		raise HTTPException(status_code=404, detail=str(exc)) from exc
+	except InvalidRequestError as exc:
+		logger.warning("Invalid request: term=%s, by=%s, start_year=%s, end_year=%s, error=%s", term, by, start_year, end_year, exc)
+		raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+	return TermTrialsByResponse(
+		term=NamedTermModel(ui=result.ui, name=result.name),
+		by=result.by,
+		start_year=result.start_year,
+		end_year=result.end_year,
+		include_narrower=result.include_narrower,
+		provisional_from=result.provisional_from,
+		total=result.total,
+		counts=_counts(result.counts),
+		groups=[
+			TrialGroupModel(id=group.id, name=group.name, total=group.total, counts=_counts(group.counts))
+			for group in result.groups
+		],
+	)
+
+
+def _totals(database):
+	descriptors = database.memo(("cancer_descriptors",), lambda: cancer_descriptors(database.cursor()))
+	return database.memo(("trial_totals",), lambda: trial_totals(database.cursor(), descriptors))
+
+
+def _counts(counts):
+	return [YearTrialsModel(year=year, trials=trials) for year, trials in counts]
