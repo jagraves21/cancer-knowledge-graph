@@ -1,3 +1,4 @@
+import gzip
 import json as json_module
 import time
 import urllib.error
@@ -28,6 +29,7 @@ class HTTPTransport:
 		max_retries=3,
 		retry_delay=1,
 		user_agent=None,
+		accept_gzip=False,
 	):
 		"""Initialize an HTTP transport.
 
@@ -40,6 +42,10 @@ class HTTPTransport:
 				Each subsequent retry doubles this delay.
 			user_agent: Value of the ``User-Agent`` header.
 				Defaults to ``DEFAULT_USER_AGENT``.
+			accept_gzip: Ask servers to gzip the replies that ``request``
+				(and ``get``, ``get_text``, ``post``, and ``post_json``)
+				reads whole, and unzip them. ``stream`` and ``download``
+				give the bytes as served and never ask.
 
 		Raises:
 			ValueError: If any timing or retry value is invalid.
@@ -66,6 +72,7 @@ class HTTPTransport:
 		self.max_retries = max_retries
 		self.retry_delay = retry_delay
 		self.user_agent = user_agent or self.DEFAULT_USER_AGENT
+		self.accept_gzip = accept_gzip
 		self._last_request_time = None
 
 	def get(self, url, params=None):
@@ -128,6 +135,9 @@ class HTTPTransport:
 			json,
 		)
 
+		if self.accept_gzip:
+			headers["Accept-Encoding"] = "gzip"
+
 		last_error = None
 
 		for attempt in range(self.max_retries + 1):
@@ -141,8 +151,9 @@ class HTTPTransport:
 					headers=headers,
 				) as response:
 					data = response.read()
+					encoding = response.headers.get("Content-Encoding", "")
 
-				return data
+				return gzip.decompress(data) if encoding.lower() == "gzip" else data
 
 			except urllib.error.HTTPError as error:
 				last_error = error

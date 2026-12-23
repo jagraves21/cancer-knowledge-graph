@@ -23,6 +23,7 @@ Every package in `sources/` provides the same four things for its data source:
 | [PubMed](sources/pubmed/) | `ckg_pubmed` | Biomedical papers: titles, journals, authors, MeSH indexing, grants. |
 | [MeSH](sources/mesh/) | `ckg_mesh` | NLM's Medical Subject Headings: descriptor names and the subject tree. |
 | [NIH RePORTER](sources/reporter/) | `ckg_reporter` | NIH-funded projects by fiscal year: costs, institutes, and organizations, and the papers, clinical studies, and patents that go with each project. |
+| [ClinicalTrials.gov](sources/clinicaltrials/) | `ckg_clinicaltrials` | Registered clinical trials: phases, status, conditions, treatments, sponsors, papers, and results. |
 
 ## Project Tree
 
@@ -41,7 +42,8 @@ cancer-knowledge-graph/
 ├── sources/               # one package per data source
 │   ├── pubmed/            # PubMed: downloads, sampling, parsing, builds
 │   ├── mesh/              # MeSH: descriptor downloads, tree expansion, builds
-│   └── reporter/          # NIH RePORTER: ExPORTER downloads, sampling by project, builds
+│   ├── reporter/          # NIH RePORTER: ExPORTER downloads, sampling by project, builds
+│   └── clinicaltrials/    # ClinicalTrials.gov: downloads, sampling by trial
 ├── website/               # the API and the website
 │   ├── backend/           # ckg_webapp: the FastAPI app (API routes, services, data stores)
 │   │   └── examples/      # webapp configs for the builds in docs/local-setup/
