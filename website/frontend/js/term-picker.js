@@ -37,7 +37,7 @@
  * Each chosen term keeps its color slot (1 to nav.maxTerms) until it is
  * removed, so removing one term never repaints the others. Where every term
  * is shown, the chips have each term's color and double as the chart's
- * legend. A temporary term has a color only while the picked ones leave one.
+ * legend. Such a page has no temporary term, which has no color.
  */
 
 var termPicker = (function () {
@@ -259,20 +259,17 @@ var termPicker = (function () {
 			var temp = temporary();
 
 			if (temp && temp.ui === term.ui) {
-				temp.temp = false;
+				keep(temp);
 				return;
 			}
 
-			var added = {ui: term.ui, name: term.name || null, slot: freeSlot(), temp: false};
-
-			// The temporary term gives up its color for a picked one.
-			if (added.slot === null) {
-				added.slot = temp.slot;
-				temp.slot = null;
-			}
-
-			terms = picked().concat(added, temp || []);
+			terms = picked().concat({ui: term.ui, name: term.name || null, slot: freeSlot(), temp: false}, temp || []);
 			findNames();
+		}
+
+		function keep(temp) {
+			temp.slot = freeSlot();
+			temp.temp = false;
 		}
 
 		function fullText(name) {
@@ -304,11 +301,9 @@ var termPicker = (function () {
 				terms = [{ui: nav.topTerm.ui, name: nav.topTerm.name, slot: 1, temp: false}];
 			}
 
-			var temp = temporary();
-
-			if (temp) {
-				temp.slot = temp.slot || freeSlot();
-				temp.temp = picked().length > 0;
+			// There is always a picked term.
+			if (!picked().length) {
+				keep(temporary());
 			}
 
 			mark(isChosen(marked) ? marked : terms[terms.length - 1].ui);
@@ -323,7 +318,7 @@ var termPicker = (function () {
 
 				item.className = term.temp ? "chip temporary" : "chip";
 
-				if (!options.marks && term.slot) {
+				if (!options.marks) {
 					var swatch = document.createElement("span");
 					swatch.className = "swatch";
 					swatch.style.background = util.colorFor(term.slot);
@@ -398,11 +393,10 @@ var termPicker = (function () {
 		}
 
 		// A page about one term only learns the name of that one, so the others are looked up.
-		// Trends learns the names of the terms it draws, which have a color.
 		async function findNames() {
-			var unnamed = terms.filter(function (term) { return !term.name && (options.marks || !term.slot); });
+			var unnamed = terms.filter(function (term) { return !term.name; });
 
-			if (!unnamed.length) {
+			if (!options.marks || !unnamed.length) {
 				return;
 			}
 
@@ -428,7 +422,7 @@ var termPicker = (function () {
 				var name = term.name || (term.ui === nav.topTerm.ui ? nav.topTerm.name : null);
 
 				if (!isChosen(term.ui) && (term.temp || picked().length < max)) {
-					terms.push({ui: term.ui, name: name, slot: freeSlot(), temp: Boolean(term.temp)});
+					terms.push({ui: term.ui, name: name, slot: term.temp ? null : freeSlot(), temp: Boolean(term.temp)});
 				}
 			});
 
@@ -441,7 +435,7 @@ var termPicker = (function () {
 			var chosen = nav.chosen();
 			var list = chosen.terms.map(function (ui) { return {ui: ui, name: null}; });
 
-			setTerms(chosen.temp ? list.concat({ui: chosen.temp, name: null, temp: true}) : list, chosen.shown);
+			setTerms(chosen.temp && options.marks ? list.concat({ui: chosen.temp, name: null, temp: true}) : list, chosen.shown);
 		}
 
 		function write(params) {
@@ -474,7 +468,7 @@ var termPicker = (function () {
 		function show(term, how) {
 			if (!isChosen(term.ui)) {
 				terms = picked();
-				terms.push({ui: term.ui, name: term.name || null, slot: freeSlot(), temp: true});
+				terms.push({ui: term.ui, name: term.name || null, slot: null, temp: true});
 			}
 
 			marked = term.ui;

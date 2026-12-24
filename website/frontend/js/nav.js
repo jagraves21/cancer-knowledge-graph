@@ -3,8 +3,8 @@
  *
  *   nav.render(container, currentId)
  *
- * Links carry the chosen terms to the next page, so they stay chosen when
- * you switch pages. Call nav.render again after the terms change, to update
+ * Links carry the picked terms to the next page, so they stay chosen when
+ * you switch pages. The temporary one stays behind. Call nav.render again after the terms change, to update
  * the links. nav.onRender(fn) calls fn after each time.
  *
  * The address bar holds the chosen terms: term=... for each one picked, up
@@ -104,7 +104,7 @@ var nav = (function () {
 		}
 	}
 
-	// The chosen terms with one more, for a link to it.
+	// The picked terms with one more, for a link to it.
 	function addTerm(params, ui) {
 		var now = chosen();
 
@@ -112,7 +112,7 @@ var nav = (function () {
 			now.terms.push(ui);
 		}
 
-		setChosen(params, {terms: now.terms, temp: now.temp === ui ? null : now.temp, shown: ui});
+		setChosen(params, {terms: now.terms, temp: null, shown: ui});
 	}
 
 	function isFull(ui) {
@@ -157,7 +157,7 @@ var nav = (function () {
 			var link = document.createElement("a");
 			var params = new URLSearchParams();
 
-			setChosen(params, now);
+			setChosen(params, {terms: now.terms, temp: null, shown: now.shown === now.temp ? null : now.shown});
 
 			link.textContent = page.title;
 			link.title = page.description;
