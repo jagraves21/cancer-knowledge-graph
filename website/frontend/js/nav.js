@@ -7,24 +7,30 @@
  * you switch pages. Call nav.render again after the terms change, to update
  * the links. nav.onRender(fn) calls fn after each time.
  *
- * The address bar holds the chosen terms: term=... for each, up to
- * nav.maxTerms, and show=... for the marked one, which is the term that a
- * page about one term shows. Without show it is the last term. A page with
+ * The address bar holds the chosen terms: term=... for each one picked, up
+ * to nav.maxTerms, temp=... for the temporary one, and show=... for the
+ * marked one, which is the term that a page about one term shows. Without
+ * show it is the last term, the temporary one if there is one. A page with
  * no terms starts with nav.topTerm, Neoplasms.
  *
- *   nav.chosen()                         {terms: ["D008175", ...], shown: "D008175"} from the
- *                                        address bar; shown is null without terms
- *   nav.setChosen(params, terms, shown)  puts them in a URLSearchParams
+ *   nav.chosen()                {terms: ["D008175", ...], temp: "D001943", shown: "D001943"}
+ *                               from the address bar; temp and shown are null without one
+ *   nav.setChosen(params, now)  puts them in a URLSearchParams
+ *
+ * A page writes its view to the address bar with nav.writeAddress(params).
+ * That is a new step for the Back button when nav.step() was called since
+ * the last time, as term-picker.js does when a term is chosen, and otherwise
+ * replaces the address. Going back or forward to a step loads the page again.
  *
  * A page is listed here only once it exists, so no link leads to an
  * empty page.
  *
- *   nav.treeHref(ui)                     the Tree page at every place of a term
+ *   nav.treeHref(ui)                     the Tree page at every place of a term, as the temporary one
  *   nav.termMenu(term, at)               an Open In menu for a place (at) in the tree: links to
  *                                        the term on every page about one term, and on two
  *                                        tabs of Landscape, Cancer Map and Ranks
  *
- * A link to a term keeps the others: it adds the term, as a search does,
+ * An Open In link keeps the other terms: it adds the term, as a search does,
  * and marks it. Only the Tree page has such links, since it lists every
  * term. Elsewhere the navigation bar takes the marked term along.
  */
@@ -58,41 +64,87 @@ var nav = (function () {
 
 	// ---- The chosen terms ----
 
+	function isTerm(ui) {
+		return /^D\d+$/.test(ui || "");
+	}
+
 	function chosen() {
 		var params = new URLSearchParams(window.location.search);
 		var terms = params.getAll("term").filter(function (ui, index, all) {
-			return /^D\d+$/.test(ui) && all.indexOf(ui) === index;
+			return isTerm(ui) && all.indexOf(ui) === index;
 		}).slice(0, MAX_TERMS);
+		var temp = params.get("temp");
 		var shown = params.get("show");
 
-		return {terms: terms, shown: terms.indexOf(shown) !== -1 ? shown : terms[terms.length - 1] || null};
+		temp = isTerm(temp) && terms.indexOf(temp) === -1 ? temp : null;
+
+		// On its own a term is not temporary: there is always one that stays.
+		if (temp && !terms.length) {
+			terms = [temp];
+			temp = null;
+		}
+
+		var all = temp ? terms.concat(temp) : terms;
+
+		return {terms: terms, temp: temp, shown: all.indexOf(shown) !== -1 ? shown : all[all.length - 1] || null};
 	}
 
-	function setChosen(params, terms, shown) {
+	function setChosen(params, now) {
 		params.delete("term");
+		params.delete("temp");
 		params.delete("show");
-		terms.forEach(function (ui) { params.append("term", ui); });
+		now.terms.forEach(function (ui) { params.append("term", ui); });
 
-		if (terms.indexOf(shown) !== -1 && shown !== terms[terms.length - 1]) {
-			params.set("show", shown);
+		if (now.temp) {
+			params.set("temp", now.temp);
+		}
+
+		if (now.shown && now.shown !== (now.temp || now.terms[now.terms.length - 1])) {
+			params.set("show", now.shown);
 		}
 	}
 
 	// The chosen terms with one more, for a link to it.
 	function addTerm(params, ui) {
-		var terms = chosen().terms;
+		var now = chosen();
 
-		if (terms.indexOf(ui) === -1) {
-			terms.push(ui);
+		if (now.terms.indexOf(ui) === -1) {
+			now.terms.push(ui);
 		}
 
-		setChosen(params, terms.slice(-MAX_TERMS), ui);
+		setChosen(params, {terms: now.terms, temp: now.temp === ui ? null : now.temp, shown: ui});
 	}
 
 	function isFull(ui) {
 		var terms = chosen().terms;
 		return terms.length === MAX_TERMS && terms.indexOf(ui) === -1;
 	}
+
+	// ---- Address bar ----
+
+	var stepping = false;
+	var written = window.location.search;
+
+	function step() {
+		stepping = true;
+	}
+
+	function writeAddress(params) {
+		var query = params.toString();
+		var search = query ? "?" + query : "";
+		var write = stepping && search !== window.location.search ? "pushState" : "replaceState";
+
+		history[write](null, "", window.location.pathname + search);
+		stepping = false;
+		written = search;
+	}
+
+	// A link within the page also ends up here, but leaves the search part as it was.
+	window.addEventListener("popstate", function () {
+		if (window.location.search !== written) {
+			window.location.reload();
+		}
+	});
 
 	// ---- Links ----
 
@@ -105,7 +157,7 @@ var nav = (function () {
 			var link = document.createElement("a");
 			var params = new URLSearchParams();
 
-			setChosen(params, now.terms, now.shown);
+			setChosen(params, now);
 
 			link.textContent = page.title;
 			link.title = page.description;
@@ -135,7 +187,9 @@ var nav = (function () {
 
 	function treeHref(ui) {
 		var params = new URLSearchParams();
-		addTerm(params, ui);
+		var terms = chosen().terms;
+
+		setChosen(params, {terms: terms, temp: terms.indexOf(ui) === -1 ? ui : null, shown: ui});
 
 		return "tree.html?" + params.toString();
 	}
@@ -186,6 +240,8 @@ var nav = (function () {
 		maxTerms: MAX_TERMS,
 		chosen: chosen,
 		setChosen: setChosen,
+		step: step,
+		writeAddress: writeAddress,
 		render: render,
 		onRender: onRender,
 		treeHref: treeHref,

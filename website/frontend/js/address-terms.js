@@ -1,5 +1,5 @@
 /*
- * Checks the terms of the address bar (term=...) before a page uses them.
+ * Checks the terms of the address bar (term=... and temp=...) before a page uses them.
  *
  *   addressTerms.check(message, start, {anyTerm})
  *
@@ -20,7 +20,8 @@ var addressTerms = (function () {
 	var LONGEST = 40; // characters of a mistyped term to repeat in a note
 
 	function chosen() {
-		return new URLSearchParams(window.location.search).getAll("term");
+		var params = new URLSearchParams(window.location.search);
+		return params.getAll("term").concat(params.getAll("temp"));
 	}
 
 	// The terms the page shows, which are in the address only after it has written them there.
@@ -102,8 +103,13 @@ var addressTerms = (function () {
 
 		if (found.length) {
 			var params = new URLSearchParams(window.location.search);
-			params.delete("term");
-			kept.forEach(function (ui) { params.append("term", ui); });
+
+			["term", "temp"].forEach(function (name) {
+				var good = params.getAll(name).filter(function (ui) { return kept.indexOf(ui) !== -1; });
+
+				params.delete(name);
+				good.forEach(function (ui) { params.append(name, ui); });
+			});
 
 			var query = params.toString();
 			history.replaceState(null, "", window.location.pathname + (query ? "?" + query : "") + window.location.hash);

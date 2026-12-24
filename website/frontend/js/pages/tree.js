@@ -16,7 +16,9 @@
  * The Radial Tree tab draws one branch (tree/branch) as a radial tidy
  * tree: a place in the middle and a few levels under it. Clicking a place
  * with more under it puts it in the middle, and clicking the middle goes
- * back up. Finding a term shows the branch its first place is in. A button
+ * back up. A cancer term clicked there is marked among the chosen ones, as the
+ * temporary one when it was not in the list. Finding a term shows the branch its
+ * first place is in. A button
  * goes back to Neoplasms from anywhere, since going up from another branch
  * never leads there.
  *
@@ -89,7 +91,9 @@
 			render();
 		});
 
-		elements.radialHome.addEventListener("click", function () { showBranch(ROOT); });
+		elements.radialHome.addEventListener("click", function () {
+			visit({ui: nav.topTerm.ui, tree_number: ROOT}, ROOT);
+		});
 
 		util.checkStores(elements.message);
 		util.onRedraw(radial.redraw);
@@ -159,9 +163,8 @@
 		return number.split(".")[0];
 	}
 
-	// Opens the tree down to a place and highlights it.
-	async function reveal(number, options) {
-		options = options || {};
+	// Loads and expands the tree down to a place; returns whether it could.
+	async function openTo(number, retry) {
 		var top = topOf(number);
 
 		if (state.roots.indexOf(top) === -1) {
@@ -189,7 +192,18 @@
 			// The top of a branch needs its own name, from its children's answer.
 			await load(top);
 		} catch (error) {
-			showFailure(error, "the Tree at " + number, function () { reveal(number, options); });
+			showFailure(error, "the Tree at " + number, retry);
+			return false;
+		}
+
+		return true;
+	}
+
+	// Opens the tree down to a place and highlights it.
+	async function reveal(number, options) {
+		options = options || {};
+
+		if (!await openTo(number, function () { reveal(number, options); })) {
 			return;
 		}
 
@@ -408,7 +422,10 @@
 		jump.className = "link";
 		jump.textContent = other;
 		jump.title = "Show " + node.name + " at " + other;
-		jump.addEventListener("click", function () { reveal(other); });
+		jump.addEventListener("click", function () {
+			nav.step();
+			reveal(other);
+		});
 
 		return jump;
 	}
@@ -463,11 +480,42 @@
 		radial.load(function () { return api.treeBranch(branch, MAX_PLACES); }, function (body) { state.branchBody = body; });
 	}
 
-	// Puts a place in the middle.
-	function showBranch(number) {
-		state.branch = number;
-		state.branchPicked = null;
+	// A place that was clicked, {ui, tree_number}, with branch in the middle. Its term
+	// is marked too, if it is a cancer term: the other pages show no others.
+	async function visit(place, branch) {
+		var number = place.tree_number;
+
+		nav.step();
+		state.branch = branch;
+		state.branchPicked = number === branch ? null : number;
 		openTab();
+
+		try {
+			var body = await api.treeLocations(place.ui);
+		} catch (error) {
+			return; // The branch is shown all the same.
+		}
+
+		// Another place was clicked in the meantime.
+		if (state.branch !== branch || state.branchPicked !== (number === branch ? null : number)) {
+			return;
+		}
+
+		var numbers = body.locations.map(function (location) { return location.tree_number; });
+
+		if (!numbers.some(function (one) { return topOf(one) === ROOT; })) {
+			return;
+		}
+
+		picker.show({ui: place.ui, name: body.name}, {step: false});
+		panel.show(elements.message, null);
+
+		if (await openTo(number, function () { visit(place, branch); })) {
+			state.highlight = new Set(numbers);
+			state.at = number;
+			render();
+			openTab();
+		}
 	}
 
 	// Shows a place among the ones beside it, under the place above.
@@ -520,14 +568,10 @@
 
 		var levels = radialTreeChart.draw(elements.radialChart, branchTree(body), {
 			onSelect: function (item) {
-				if (item.zoomable) {
-					showBranch(item.id);
-				} else {
-					state.branchPicked = item.id;
-					radial.redraw();
-				}
+				var place = body.places.find(function (one) { return one.tree_number === item.id; });
+				visit(place, item.zoomable ? item.id : state.branch);
 			},
-			onUp: above ? function () { showBranch(above.tree_number); } : null,
+			onUp: above ? function () { visit(above, above.tree_number); } : null,
 			selected: state.branchPicked,
 			highlight: state.highlight,
 			label: "The places under " + body.root.name + " in the MeSH tree, on a ring for each level",
@@ -555,7 +599,7 @@
 			button.type = "button";
 			button.className = "link";
 			button.textContent = place.name;
-			button.addEventListener("click", function () { showBranch(place.tree_number); });
+			button.addEventListener("click", function () { visit(place, place.tree_number); });
 			entry.appendChild(button);
 			list.appendChild(entry);
 		});
@@ -609,7 +653,7 @@
 			params.set("branch", state.branch); // Without this it would be the term's own.
 		}
 
-		history.replaceState(null, "", window.location.pathname + "?" + params.toString());
+		nav.writeAddress(params);
 		nav.render(elements.nav, "tree");
 	}
 

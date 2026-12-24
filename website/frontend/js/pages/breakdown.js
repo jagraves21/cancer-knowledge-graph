@@ -18,8 +18,8 @@
  * The view is kept in the address bar
  * (breakdown.html?term=D009371&counting=full&measure=share&major=1&from=2000&to=2020&earlier=2010-2014&recent=2020-2024).
  * Without a term, the page starts at the top of the cancer tree. With
- * several, it shows the marked one, and breaking down a subterm puts it in
- * that one's place (term-picker.js).
+ * several, it shows the marked one, and a subterm that is broken down becomes the
+ * temporary one (term-picker.js).
  */
 
 (function () {
@@ -683,7 +683,7 @@
 			}
 		});
 
-		history.replaceState(null, "", window.location.pathname + "?" + params.toString());
+		nav.writeAddress(params);
 
 		// The navigation links carry the term to the other pages.
 		nav.render(elements.nav, "breakdown");

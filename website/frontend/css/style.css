@@ -452,6 +452,21 @@ select {
 	font-weight: 600;
 }
 
+/* The term reached by clicking through a page, until it is kept or another takes its place. */
+.chip.temporary {
+	border-style: dashed;
+}
+
+.chip.temporary.marked {
+	box-shadow: none;
+}
+
+.chip .keep {
+	margin-left: 4px;
+	color: var(--accent);
+	font-weight: 600;
+}
+
 /* A chip that cannot be removed. */
 .chip.fixed {
 	padding-right: 10px;

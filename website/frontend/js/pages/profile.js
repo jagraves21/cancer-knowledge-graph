@@ -2919,7 +2919,7 @@
 			params.set("to", String(chosen.endYear));
 		}
 
-		history.replaceState(null, "", window.location.pathname + "?" + params.toString());
+		nav.writeAddress(params);
 
 		// The navigation links carry the term to the other pages.
 		nav.render(elements.nav, "profile");

@@ -17,6 +17,8 @@
  * share of all cancer trials. Trials have no major topics, so Major Topic
  * Only is turned off for them.
  *
+ * A temporary term (term-picker.js) is drawn too, unless eight others are.
+ *
  * Without a term, the page starts with Neoplasms, as every page does.
  *
  * The chosen terms and options are kept in the address bar
@@ -114,6 +116,7 @@
 		results: document.getElementById("search-results"),
 		chips: document.getElementById("selected-terms"),
 		onChange: refresh,
+		onNames: function () { chart.redraw(); }, // A note can have the name.
 	});
 
 	// What the panel loads depends on the measure: NIH dollars and trials come from other databases.
@@ -176,6 +179,11 @@
 		};
 	}
 
+	// The terms with a color: all but a temporary one beyond the eight.
+	function drawnTerms() {
+		return picker.terms().filter(function (term) { return term.slot; });
+	}
+
 	// Loads what the terms and options need: anything already loaded is kept, so
 	// going from one measure to another is quick.
 	function refresh() {
@@ -183,7 +191,7 @@
 		updateMajorOnly();
 		panel.show(elements.message, null);
 
-		var terms = picker.terms();
+		var terms = drawnTerms();
 
 		if (!util.checkYears(elements.yearError, [[elements.startYear, elements.endYear]])) {
 			return;
@@ -409,7 +417,7 @@
 	// Each term's NIH dollars (or share of NIH's) per fiscal year, all over the same years.
 	function buildDollarsView(chosen, view) {
 		var share = chosen.measure === "share-nih";
-		var answers = picker.terms().map(function (term) { return state.dollars[dollarsKey(term.ui, chosen)]; });
+		var answers = drawnTerms().map(function (term) { return state.dollars[dollarsKey(term.ui, chosen)]; });
 
 		view.fiscal = true;
 		view.provisionalFrom = null; // provisional years are about papers and trials
@@ -575,6 +583,12 @@
 			);
 		}
 
+		picker.terms().forEach(function (term) {
+			if (!term.slot) {
+				notes.unshift((term.name || "The temporary term") + " is not drawn: it is temporary, and the chart has room for " + nav.maxTerms + " terms. Remove one to see it.");
+			}
+		});
+
 		panel.notes(elements.notes, notes);
 	}
 
@@ -727,8 +741,7 @@
 			params.set("base", String(chosen.baseYear));
 		}
 
-		var query = params.toString();
-		history.replaceState(null, "", window.location.pathname + (query ? "?" + query : ""));
+		nav.writeAddress(params);
 
 		// The navigation links carry the chosen terms to the other pages.
 		nav.render(elements.nav, "trends");

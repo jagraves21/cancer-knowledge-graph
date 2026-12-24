@@ -39,7 +39,8 @@
  * The scatters show every chosen term (term-picker.js): they ring its dot,
  * or say why it has none. The map and the ranks show the marked one: the
  * map zooms to it, and the ranks are of its subterms. A place clicked on
- * the map, or a name in the ranks, becomes the marked term. A term with no
+ * the map, or a name in the ranks, becomes the marked term, as the temporary
+ * one when it was not in the list. A term with no
  * subterms is marked among those of the term above it. The terms are also
  * carried to and from the other pages.
  *
@@ -996,7 +997,7 @@
 	// of a term with subterms, or the level above with the term picked.
 	function placeMap(index) {
 		if (state.placeOnly && index.byNumber[state.mapPlace]) {
-			picker.show(index.byNumber[state.mapPlace]);
+			picker.show(index.byNumber[state.mapPlace], {step: false});
 			state.term = picker.current();
 			stale.add("ranks");
 		}
@@ -1717,8 +1718,7 @@
 			params.set("shape", chosen.mapShape);
 		}
 
-		var query = params.toString();
-		history.replaceState(null, "", window.location.pathname + (query ? "?" + query : ""));
+		nav.writeAddress(params);
 		nav.render(elements.nav, "landscape");
 	}
 
