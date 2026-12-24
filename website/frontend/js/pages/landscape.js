@@ -7,8 +7,8 @@
  * a recent one (up). By default growth is the change in the term's share
  * of cancer papers, so a term that only keeps pace with cancer research
  * sits on the "keeps pace" line; Show switches to the change in papers.
- * The chosen terms are ringed. Clicking a dot, or a name in a table, adds
- * its term to them, or removes it.
+ * The chosen terms are ringed. Clicking a dot, or a name in a table, marks
+ * its term, as the temporary one when it was not in the list.
  *
  * Dollars and papers (cancer-term-dollars): every cancer term as a dot,
  * by its NIH dollars over a span of fiscal years (across) and its papers
@@ -33,7 +33,7 @@
  *
  * NIH's cancer categories (reporter/cancer-categories): the dollars in
  * NIH's own cancer spending categories over a span of fiscal years, as a
- * table; clicking one adds or removes the MeSH term it matches. Without typed years
+ * table; clicking one marks the MeSH term it matches. Without typed years
  * the span is the recent period of Rising and Falling.
  *
  * The scatters show every chosen term (term-picker.js): they ring its dot,
@@ -431,8 +431,8 @@
 				? [{y: 1, name: "Keeps Pace with Cancer Research"}]
 				: [{y: 1, name: "No Change"}, {y: 1 + body.growth, name: "All Cancer Papers " + scatterChart.formatRatio(1 + body.growth)}],
 			selected: chosenIds(),
-			onSelect: function (point, dot) {
-				toggleTerm({ui: point.id, name: point.name}, dot);
+			onSelect: function (point) {
+				showTerm({ui: point.id, name: point.name});
 			},
 			label: measure.axis + " from " + earlier + " to " + recent + " against papers a year, for every cancer term shown",
 		});
@@ -639,8 +639,8 @@
 			formatX: util.formatDollars,
 			references: [{y: 1, name: "All Cancer Research, " + d3.format(",.2~f")(rate) + " per $1M"}],
 			selected: chosenIds(),
-			onSelect: function (point, dot) {
-				toggleTerm({ui: point.id, name: point.name}, dot);
+			onSelect: function (point) {
+				showTerm({ui: point.id, name: point.name});
 			},
 			label: "Papers per $1M against NIH dollars, " + years + ", for every cancer term shown",
 		});
@@ -795,8 +795,8 @@
 			formatY: d3.format(",~r"),
 			references: [{perX: rate / 100, name: "All Cancer Research, " + formatRate(rate) + " Trials per 100 Papers"}],
 			selected: chosenIds(),
-			onSelect: function (point, dot) {
-				toggleTerm({ui: point.id, name: point.name}, dot);
+			onSelect: function (point) {
+				showTerm({ui: point.id, name: point.name});
 			},
 			label: "Trials started against papers, " + years + ", for every cancer term shown",
 		});
@@ -922,12 +922,11 @@
 		return picker.terms().map(function (term) { return term.ui; });
 	}
 
-	// A click on a dot, or on a name in a table: adds the term, or removes a chosen
-	// one. Without room for it, a warning beside what was clicked (element) says so.
-	function toggleTerm(term, element) {
-		if (!picker.toggle(term)) {
-			layout.warnAt(element, "You can choose up to " + nav.maxTerms + " terms. Remove one to add " + (term.name || "another") + ".");
-		}
+	// A click on a dot, or on a name in a table: marks the term, as the temporary one
+	// when it is not in the list.
+	function showTerm(term) {
+		chooseTerm(term);
+		redrawTab();
 	}
 
 	function termName() {
@@ -1351,7 +1350,6 @@
 			return {
 				ui: subterm.ui,
 				name: subterm.name,
-				selectable: subterm.has_subterms,
 				values: columns.map(function (column) {
 					return d3.sum(subterm.counts, function (item) {
 						return item.year >= column.start && item.year <= column.end ? item.papers : 0;
@@ -1584,7 +1582,7 @@
 		return button;
 	}
 
-	// The name of a table's row, which adds or removes its term as its dot does. The table is
+	// The name of a table's row, which marks its term as its dot does. The table is
 	// drawn again, so it goes back to where it was scrolled.
 	function termCell(row, term, table, text) {
 		var cell = document.createElement("td");
@@ -1592,13 +1590,11 @@
 		var button = termButton(term, function () {
 			var top = table.scrollTop;
 
-			toggleTerm(term, button);
+			showTerm(term);
 			table.scrollTop = top;
 			table.querySelector('[data-term="' + term.ui + '"]').focus({preventScroll: true});
 		}, text);
 
-		button.title = isChosen ? "Remove This Term" : "Add This Term";
-		button.setAttribute("aria-pressed", isChosen);
 		cell.appendChild(button);
 		row.className = isChosen ? "marked" : "";
 		row.appendChild(cell);

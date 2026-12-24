@@ -25,8 +25,6 @@
  *   picker.show(term, {step})  mark a term that was clicked on the page: a chosen one, or
  *                           else the new temporary one. step: false when it was not a
  *                           click, so that the Back button does not stop there
- *   picker.toggle(term)     pick a term and mark it, or remove a chosen one; false when
- *                           there is no room for it
  *
  * Searching picks a term and marks it. Clicking through a page never removes
  * a picked term: a term that is not in the list takes the place of the
@@ -454,18 +452,6 @@ var termPicker = (function () {
 			return {ui: term.ui, name: term.name};
 		}
 
-		function toggle(term) {
-			if (isChosen(term.ui)) {
-				remove(term.ui);
-			} else if (picked().length === max) {
-				return false;
-			} else {
-				add(term);
-			}
-
-			return true;
-		}
-
 		function show(term, how) {
 			if (!isChosen(term.ui)) {
 				terms = picked();
@@ -500,7 +486,6 @@ var termPicker = (function () {
 			read: read,
 			write: write,
 			show: show,
-			toggle: toggle,
 			setTerms: setTerms,
 			setNames: setNames,
 		};

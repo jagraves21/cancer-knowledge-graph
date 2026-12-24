@@ -234,13 +234,13 @@
 		elements.breadcrumb.appendChild(list);
 	}
 
-	// A button that breaks a term down.
+	// A button that shows a term, broken down if it has subterms.
 	function termButton(term, text) {
 		var button = document.createElement("button");
 		button.type = "button";
 		button.className = "link";
 		button.textContent = text;
-		button.title = "Break Down " + term.name;
+		button.title = (term.has_subterms === false ? "Show " : "Break Down ") + term.name;
 		button.addEventListener("click", function () {
 			setTerm(term);
 		});
@@ -504,7 +504,7 @@
 		panel.notes(elements.driversNotes, notes);
 	}
 
-	// One entry per part; a subterm with subterms of its own can be broken down.
+	// One entry per part; clicking a subterm shows it.
 	function renderLegend(list, chosen) {
 		elements.legend.innerHTML = "";
 
@@ -520,7 +520,7 @@
 			swatch.style.background = part.color || null;
 			item.appendChild(swatch);
 
-			if (part.series.ui && part.series.has_subterms) {
+			if (part.series.ui) {
 				item.appendChild(termButton(part.series, part.series.name));
 			} else {
 				var name = document.createElement("span");
@@ -593,7 +593,7 @@
 			swatch.className = part.color ? "swatch" : "swatch reference";
 			swatch.style.background = part.color || null;
 			name.appendChild(swatch);
-			name.appendChild(document.createTextNode(" " + series.name));
+			name.append(" ", series.ui ? termButton(series, series.name) : series.name);
 			row.appendChild(name);
 
 			addCell(row, "td", util.formatNumber(series.total));

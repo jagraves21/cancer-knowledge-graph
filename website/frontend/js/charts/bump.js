@@ -140,7 +140,7 @@ var bumpChart = (function () {
 					.text(s.ranks[end[0]].rank + ". " + s.name)
 					.call(chartParts.fit, (end[1] === "end" ? margin.left : margin.right) - 12);
 
-				if (options.onSelect && s.selectable !== false) {
+				if (options.onSelect) {
 					text.attr("class", "bump-label link")
 						.attr("tabindex", 0)
 						.attr("role", "button")
