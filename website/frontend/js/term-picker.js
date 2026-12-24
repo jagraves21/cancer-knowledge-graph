@@ -392,11 +392,12 @@ var termPicker = (function () {
 			return button;
 		}
 
-		// A page about one term only learns the name of that one, so the others are looked up.
+		// The address bar has no names. They are looked up, since the page's own answer can be
+		// slow, and on a page about one term it only names that one.
 		async function findNames() {
 			var unnamed = terms.filter(function (term) { return !term.name; });
 
-			if (!options.marks || !unnamed.length) {
+			if (!unnamed.length) {
 				return;
 			}
 
