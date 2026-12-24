@@ -14,6 +14,7 @@ var api = (function () {
 
 	// The API's documentation page, on the server the API runs on.
 	var DOCS_URL = new URL("/docs", new URL(BASE, window.location.href)).href;
+	var locations = {}; // term -> promise of its places in the tree
 
 	async function get(path, params) {
 		var url = BASE + path;
@@ -523,11 +524,19 @@ var api = (function () {
 	}
 
 	// GET /api/v1/pubmed/tree/locations: every place a term sits in the tree.
+	// Kept, since a page asks more than once: to check a term, name it, and place it.
 	function treeLocations(ui) {
-		var params = new URLSearchParams();
-		params.set("term", ui);
+		if (!locations[ui]) {
+			var params = new URLSearchParams();
+			params.set("term", ui);
 
-		return get("/pubmed/tree/locations", params);
+			locations[ui] = get("/pubmed/tree/locations", params).catch(function (error) {
+				delete locations[ui];
+				throw error;
+			});
+		}
+
+		return locations[ui];
 	}
 
 	return {

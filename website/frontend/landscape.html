@@ -25,7 +25,7 @@
 				placeholder="e.g. lung, breast, leukemia" aria-controls="search-results">
 			<ul id="search-results" class="search-results" hidden></ul>
 		</div>
-		<ul id="selected-terms" class="selected-terms" aria-label="Chosen term"></ul>
+		<ul id="selected-terms" class="selected-terms" aria-label="Chosen terms"></ul>
 		<p class="page-name">Landscape</p>
 		<h1>Where Cancer Research Is Moving</h1>
 		<p class="lead">Every cancer term at once: what is gaining ground, what is losing it, and what NIH spends.</p>
@@ -104,7 +104,7 @@
 					<p id="growth-summary" class="summary"></p>
 					<div class="view-chart">
 						<div id="growth-chart" class="chart scatter"></div>
-						<p id="picked" class="picked" hidden></p>
+						<div id="picked" class="picked-terms"></div>
 					</div>
 					<div class="view-table">
 						<h3 id="growth-table-title">Cancer Terms</h3>
@@ -139,7 +139,7 @@
 					<p id="dollars-summary" class="summary"></p>
 					<div class="view-chart">
 						<div id="dollars-chart" class="chart scatter"></div>
-						<p id="dollars-picked" class="picked" hidden></p>
+						<div id="dollars-picked" class="picked-terms"></div>
 					</div>
 					<div class="view-table">
 						<h3 id="dollars-table-title">Cancer Terms by NIH Dollars</h3>
@@ -175,7 +175,7 @@
 					<p id="trials-summary" class="summary"></p>
 					<div class="view-chart">
 						<div id="trials-chart" class="chart scatter"></div>
-						<p id="trials-picked" class="picked" hidden></p>
+						<div id="trials-picked" class="picked-terms"></div>
 					</div>
 					<div class="view-table">
 						<h3 id="trials-table-title">Cancer Terms by Trials per 100 Papers</h3>

@@ -12,6 +12,8 @@
  *                                     without a reason, turns it back on
  *   layout.menuButton(text, name, build)  a button that opens a small menu; build() returns
  *                                     its links and buttons, and name is for screen readers
+ *   layout.warnAt(element, text)      a warning beside what was clicked, so it is in view: it
+ *                                     goes away on the next click or scroll, or by itself
  *
  * Every .table-wrap and .scroll-x element also gets the class more-right
  * while there is more of it to scroll to, which style.css fades out.
@@ -202,11 +204,7 @@ var layout = (function () {
 		items.forEach(function (item) { menu.appendChild(item); });
 		menu.hidden = false;
 
-		var place = button.getBoundingClientRect();
-		var below = place.bottom + 4 + menu.offsetHeight <= window.innerHeight;
-
-		menu.style.top = Math.max(8, below ? place.bottom + 4 : place.top - 4 - menu.offsetHeight) + "px";
-		menu.style.left = Math.max(8, Math.min(place.left, window.innerWidth - menu.offsetWidth - 8)) + "px";
+		placeBy(menu, button.getBoundingClientRect(), 4);
 
 		opener = button;
 		button.setAttribute("aria-expanded", "true");
@@ -233,6 +231,57 @@ var layout = (function () {
 		return button;
 	}
 
+	// ---- Warnings beside what was clicked ----
+
+	var WARNING_MS = 8000;
+	var warning = null;
+	var warningTimer = null;
+	var warned = null; // what the warning is beside, {element, top}
+
+	function closeWarning() {
+		clearTimeout(warningTimer);
+		warning.hidden = true;
+	}
+
+	function makeWarning() {
+		warning = document.createElement("div");
+		warning.className = "warning-at";
+		warning.setAttribute("role", "alert");
+		document.body.appendChild(warning);
+
+		document.addEventListener("pointerdown", closeWarning);
+		document.addEventListener("keydown", closeWarning, true);
+		window.addEventListener("resize", closeWarning);
+
+		// The scroll that brought a click into view can end after it, so only a real move counts.
+		window.addEventListener("scroll", function () {
+			if (!warning.hidden && Math.abs(warned.element.getBoundingClientRect().top - warned.top) > 2) {
+				closeWarning();
+			}
+		}, true);
+	}
+
+	function warnAt(element, text) {
+		if (!warning) {
+			makeWarning();
+		}
+
+		closeWarning();
+		panel.show(warning, {kind: "warning", text: text});
+		warning.hidden = false;
+		warned = {element: element, top: element.getBoundingClientRect().top};
+		placeBy(warning, element.getBoundingClientRect(), 10);
+		warningTimer = setTimeout(closeWarning, WARNING_MS);
+	}
+
+	// Puts a fixed box under a place on the screen, or over it when there is no room.
+	function placeBy(box, place, gap) {
+		var below = place.bottom + gap + box.offsetHeight <= window.innerHeight;
+
+		box.style.top = Math.max(8, below ? place.bottom + gap : place.top - gap - box.offsetHeight) + "px";
+		box.style.left = Math.max(8, Math.min(place.left, window.innerWidth - box.offsetWidth - 8)) + "px";
+	}
+
 	// ---- Edges of what scrolls sideways ----
 
 	function watchEdges(element) {
@@ -254,6 +303,7 @@ var layout = (function () {
 		menuButton: menuButton,
 		tabs: tabs,
 		turnOff: turnOff,
+		warnAt: warnAt,
 		watchEdges: watchEdges,
 	};
 })();

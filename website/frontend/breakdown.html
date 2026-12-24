@@ -25,11 +25,9 @@
 				placeholder="e.g. lung, breast, leukemia" aria-controls="search-results">
 			<ul id="search-results" class="search-results" hidden></ul>
 		</div>
+		<ul id="selected-terms" class="selected-terms" aria-label="Chosen terms"></ul>
 		<p class="page-name">Breakdown</p>
-		<div class="title-line">
-			<h1 id="page-title">Neoplasms</h1>
-			<span id="title-menu"></span>
-		</div>
+		<h1 id="page-title">Neoplasms</h1>
 		<p class="lead">Which subterms drive this term's trend. Choose a subterm to break it down in turn.</p>
 	</header>
 
@@ -67,8 +65,6 @@
 			</div>
 
 			<p id="year-error" class="field-error" role="alert"></p>
-
-			<ul id="selected-terms" class="selected-terms" hidden aria-label="Chosen term"></ul>
 		</section>
 
 		<div id="message" class="page-message" aria-live="polite"></div>

@@ -17,9 +17,7 @@
  * share of all cancer trials. Trials have no major topics, so Major Topic
  * Only is turned off for them.
  *
- * Without a term, the page starts with Neoplasms, as Breakdown and Profile
- * do. Opened with only that, the first term chosen replaces it. With every
- * term removed, the page says how to start instead of a chart.
+ * Without a term, the page starts with Neoplasms, as every page does.
  *
  * The chosen terms and options are kept in the address bar
  * (?term=D008175&term=D001943&narrower=0&major=1&from=2000&to=2020&measure=index&base=2000),
@@ -27,10 +25,6 @@
  */
 
 (function () {
-	// Eight line colors (--series-1 to --series-8 in style.css).
-	var MAX_TERMS = 8;
-	var TOP_TERM = {ui: "D009369", name: "Neoplasms"};
-
 	// Shares of cancer trials start in the first year with this many: before the
 	// 1990s only a few trials are registered, and one alone could be 100%.
 	var MIN_CANCER_TRIALS = 100;
@@ -96,7 +90,6 @@
 		endYear: document.getElementById("end-year"),
 		message: document.getElementById("message"),
 		chart: document.getElementById("chart"),
-		start: document.getElementById("start"),
 		section: document.getElementById("trends-panel"),
 		yearError: document.getElementById("year-error"),
 		notes: document.getElementById("notes"),
@@ -105,7 +98,6 @@
 	};
 
 	var state = {
-		isDefault: false, // whether the page opened with only TOP_TERM, and no term was chosen since
 		result: null, // the last publications-per-year response
 		counts: null, // {key, body}: the last counts loaded, and the terms and options they are for
 		totals: null, // year -> {papers, indexed_papers, cancer_papers}, from papers-per-year, for the current major-topic setting
@@ -121,10 +113,7 @@
 		search: document.getElementById("term-search"),
 		results: document.getElementById("search-results"),
 		chips: document.getElementById("selected-terms"),
-		max: MAX_TERMS,
-		menu: {except: ["trends"]},
-		onChange: changeTerms,
-		onError: function (text) { panel.show(elements.message, {kind: "warning", text: text}); },
+		onChange: refresh,
 	});
 
 	// What the panel loads depends on the measure: NIH dollars and trials come from other databases.
@@ -187,16 +176,6 @@
 		};
 	}
 
-	// After a term is added or removed: the first one chosen takes the place of the default.
-	function changeTerms(terms) {
-		if (state.isDefault && terms.length > 1) {
-			picker.setTerms(terms.filter(function (term) { return term.ui !== TOP_TERM.ui; }));
-		}
-
-		state.isDefault = false;
-		refresh();
-	}
-
 	// Loads what the terms and options need: anything already loaded is kept, so
 	// going from one measure to another is quick.
 	function refresh() {
@@ -206,10 +185,7 @@
 
 		var terms = picker.terms();
 
-		elements.start.hidden = terms.length > 0;
-		elements.section.hidden = terms.length === 0;
-
-		if (!terms.length || !util.checkYears(elements.yearError, [[elements.startYear, elements.endYear]])) {
+		if (!util.checkYears(elements.yearError, [[elements.startYear, elements.endYear]])) {
 			return;
 		}
 
@@ -710,16 +686,7 @@
 
 	function readAddress() {
 		var params = new URLSearchParams(window.location.search);
-
-		var terms = params.getAll("term")
-			.filter(function (ui) { return /^D\d+$/.test(ui); })
-			.map(function (ui) { return {ui: ui, name: null}; });
-
-		// Links from Breakdown and Profile carry Neoplasms when nothing was chosen
-		// there, so an address with only that is not a choice either.
-		state.isDefault = terms.every(function (term) { return term.ui === TOP_TERM.ui; });
-		picker.setTerms(state.isDefault ? [TOP_TERM] : terms);
-
+		picker.read();
 		elements.measure.value = MEASURES[params.get("measure")] ? params.get("measure") : "papers";
 		elements.baseYear.value = params.get("base") || "";
 		elements.includeNarrower.checked = params.get("narrower") !== "0";
@@ -732,9 +699,7 @@
 	function writeAddress() {
 		var params = new URLSearchParams();
 
-		picker.terms().forEach(function (term) {
-			params.append("term", term.ui);
-		});
+		picker.write(params);
 
 		var chosen = options();
 
@@ -762,12 +727,11 @@
 			params.set("base", String(chosen.baseYear));
 		}
 
-		var query = params.toString();
-		history.replaceState(null, "", window.location.pathname + (query ? "?" + query : ""));
+		nav.writeAddress(params);
 
 		// The navigation links carry the chosen terms to the other pages.
 		nav.render(elements.nav, "trends");
 	}
 
-	addressTerms.check(elements.message, start, {max: MAX_TERMS, instead: "Neoplasms is shown instead."});
+	addressTerms.check(elements.message, start);
 })();

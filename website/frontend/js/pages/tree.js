@@ -6,20 +6,23 @@
  * narrower terms), the descriptor's other places, and, for a cancer term,
  * links to the pages that show one term. A row with places under it can be
  * expanded; its children are loaded when first opened (tree/children) and
- * kept.
+ * kept. Opening a term on another page adds it to the chosen ones.
  *
- * Finding a term, or arriving with one, opens the tree at every place it
- * sits (tree/locations) and highlights them. "Also at" jumps to another
+ * Finding a term, arriving with one, or clicking another chosen one opens
+ * the tree at every place it sits (tree/locations) and highlights them.
+ * Without a term that is Neoplasms. "Also at" jumps to another
  * place, opening that branch of the tree if it is not shown yet.
  *
  * The Radial Tree tab draws one branch (tree/branch) as a radial tidy
  * tree: a place in the middle and a few levels under it. Clicking a place
  * with more under it puts it in the middle, and clicking the middle goes
- * back up. Finding a term shows the branch its first place is in. A button
+ * back up. A cancer term clicked there is marked among the chosen ones, as the
+ * temporary one when it was not in the list. Finding a term shows the branch its
+ * first place is in. A button
  * goes back to Neoplasms from anywhere, since going up from another branch
  * never leads there.
  *
- * The address bar holds the term, the place in view, and on the Radial
+ * The address bar holds the terms, the place in view, and on the Radial
  * Tree tab the place in the middle
  * (tree.html?term=D008175&at=C08.381.540&tab=radial&branch=C04.588.894),
  * so other pages can link to a term, or to one exact place.
@@ -52,7 +55,6 @@
 		loading: {}, // tree number -> promise of its children
 		expanded: new Set([ROOT]),
 		highlight: new Set(), // tree numbers to mark
-		term: null, // {ui, name} found or given
 		at: null, // the tree number in view
 		branch: ROOT, // the tree number in the middle of the radial tree
 		branchBody: null, // the last tree/branch response
@@ -63,17 +65,12 @@
 		search: document.getElementById("term-search"),
 		results: document.getElementById("search-results"),
 		chips: document.getElementById("selected-terms"),
-		max: 1,
-		onChange: function (terms) {
-			if (terms.length) {
-				showTerm({ui: terms[0].ui, name: terms[0].name});
+		marks: true,
+		onChange: function (moved) {
+			if (moved) {
+				showTerm(picker.current());
 			} else {
-				state.term = null;
-				panel.show(elements.message, null);
-				state.highlight = new Set();
 				writeAddress();
-				render();
-				radial.redraw();
 			}
 		},
 	});
@@ -94,7 +91,9 @@
 			render();
 		});
 
-		elements.radialHome.addEventListener("click", function () { showBranch(ROOT); });
+		elements.radialHome.addEventListener("click", function () {
+			visit({ui: nav.topTerm.ui, tree_number: ROOT}, ROOT);
+		});
 
 		util.checkStores(elements.message);
 		util.onRedraw(radial.redraw);
@@ -106,13 +105,10 @@
 	// The term and the place in the address bar, once there is a tree to show them in.
 	async function openAddress() {
 		var params = new URLSearchParams(window.location.search);
-		var ui = params.getAll("term").filter(function (value) { return /^D\d+$/.test(value); })[0];
 		var at = params.get("at");
 
-		if (ui) {
-			picker.setTerms([{ui: ui, name: null}]);
-			await showTerm({ui: ui, name: null});
-		}
+		picker.read();
+		await showTerm(picker.current(), {quiet: picker.terms().length === 1 && picker.current().ui === nav.topTerm.ui});
 
 		if (at && TREE_NUMBER.test(at)) {
 			await reveal(at);
@@ -167,9 +163,8 @@
 		return number.split(".")[0];
 	}
 
-	// Opens the tree down to a place and highlights it.
-	async function reveal(number, options) {
-		options = options || {};
+	// Loads and expands the tree down to a place; returns whether it could.
+	async function openTo(number, retry) {
 		var top = topOf(number);
 
 		if (state.roots.indexOf(top) === -1) {
@@ -197,7 +192,18 @@
 			// The top of a branch needs its own name, from its children's answer.
 			await load(top);
 		} catch (error) {
-			showFailure(error, "the Tree at " + number, function () { reveal(number, options); });
+			showFailure(error, "the Tree at " + number, retry);
+			return false;
+		}
+
+		return true;
+	}
+
+	// Opens the tree down to a place and highlights it.
+	async function reveal(number, options) {
+		options = options || {};
+
+		if (!await openTo(number, function () { reveal(number, options); })) {
 			return;
 		}
 
@@ -209,7 +215,10 @@
 
 		state.at = number;
 		render();
-		scrollTo(number);
+
+		if (!options.quiet) {
+			scrollTo(number);
+		}
 
 		if (!options.keepHighlight) {
 			showBranchOf(number);
@@ -218,38 +227,53 @@
 		writeAddress();
 	}
 
-	// Opens the tree at every place a term sits.
-	async function showTerm(term) {
-		showMessage("loading", "Finding " + (term.name || "the Term") + "…");
+	// Opens the tree at every place a term sits. With options.quiet, for the term a
+	// page starts with, the page neither says so nor scrolls to it.
+	async function showTerm(term, options) {
+		var quiet = Boolean(options && options.quiet);
+
+		if (!quiet) {
+			showMessage("loading", "Finding " + (term.name || "the Term") + "…");
+		}
 
 		try {
 			var body = await api.treeLocations(term.ui);
 		} catch (error) {
-			picker.setNames([{ui: term.ui, name: term.name || term.ui}]);
-			showFailure(error, "the Term's Places in the Tree", function () { showTerm(term); });
+			if (picker.current().ui === term.ui) {
+				showFailure(error, "the Term's Places in the Tree", function () { showTerm(term); });
+			}
+
 			return;
 		}
 
-		state.term = {ui: body.ui, name: body.name};
-		picker.setNames([state.term]);
+		// Another term was chosen in the meantime.
+		if (picker.current().ui !== term.ui) {
+			return;
+		}
+
 		state.highlight = new Set();
 
 		for (var i = 0; i < body.locations.length; i++) {
-			await reveal(body.locations[i].tree_number, {keepHighlight: true});
+			await reveal(body.locations[i].tree_number, {keepHighlight: true, quiet: quiet});
 		}
 
 		state.at = null;
 		var count = body.locations.length;
 
-		showMessage(
-			"info",
-			count === 0
-				? body.name + " has no place in the MeSH tree."
-				: body.name + " sits in " + (count === 1 ? "one place" : count + " places") + " in the tree, highlighted below."
-		);
+		if (!quiet) {
+			showMessage(
+				"info",
+				count === 0
+					? body.name + " has no place in the MeSH tree."
+					: body.name + " sits in " + (count === 1 ? "one place" : count + " places") + " in the tree, highlighted below."
+			);
+		}
 
 		if (count) {
-			scrollTo(body.locations[0].tree_number);
+			if (!quiet) {
+				scrollTo(body.locations[0].tree_number);
+			}
+
 			showBranchOf(body.locations[0].tree_number);
 		}
 
@@ -364,7 +388,7 @@
 	function openIn(node) {
 		var onMap = [node.tree_number].concat(node.tree_numbers || []).filter(function (number) { return topOf(number) === ROOT; })[0];
 
-		return onMap ? nav.termMenu(node, {at: onMap, except: ["tree"]}) : null;
+		return onMap ? nav.termMenu(node, onMap) : null;
 	}
 
 	// The other places of a term, or null when it has only one.
@@ -398,7 +422,10 @@
 		jump.className = "link";
 		jump.textContent = other;
 		jump.title = "Show " + node.name + " at " + other;
-		jump.addEventListener("click", function () { reveal(other); });
+		jump.addEventListener("click", function () {
+			nav.step();
+			reveal(other);
+		});
 
 		return jump;
 	}
@@ -453,11 +480,42 @@
 		radial.load(function () { return api.treeBranch(branch, MAX_PLACES); }, function (body) { state.branchBody = body; });
 	}
 
-	// Puts a place in the middle.
-	function showBranch(number) {
-		state.branch = number;
-		state.branchPicked = null;
+	// A place that was clicked, {ui, tree_number}, with branch in the middle. Its term
+	// is marked too, if it is a cancer term: the other pages show no others.
+	async function visit(place, branch) {
+		var number = place.tree_number;
+
+		nav.step();
+		state.branch = branch;
+		state.branchPicked = number === branch ? null : number;
 		openTab();
+
+		try {
+			var body = await api.treeLocations(place.ui);
+		} catch (error) {
+			return; // The branch is shown all the same.
+		}
+
+		// Another place was clicked in the meantime.
+		if (state.branch !== branch || state.branchPicked !== (number === branch ? null : number)) {
+			return;
+		}
+
+		var numbers = body.locations.map(function (location) { return location.tree_number; });
+
+		if (!numbers.some(function (one) { return topOf(one) === ROOT; })) {
+			return;
+		}
+
+		picker.show({ui: place.ui, name: body.name}, {step: false});
+		panel.show(elements.message, null);
+
+		if (await openTo(number, function () { visit(place, branch); })) {
+			state.highlight = new Set(numbers);
+			state.at = number;
+			render();
+			openTab();
+		}
 	}
 
 	// Shows a place among the ones beside it, under the place above.
@@ -510,14 +568,10 @@
 
 		var levels = radialTreeChart.draw(elements.radialChart, branchTree(body), {
 			onSelect: function (item) {
-				if (item.zoomable) {
-					showBranch(item.id);
-				} else {
-					state.branchPicked = item.id;
-					radial.redraw();
-				}
+				var place = body.places.find(function (one) { return one.tree_number === item.id; });
+				visit(place, item.zoomable ? item.id : state.branch);
 			},
-			onUp: above ? function () { showBranch(above.tree_number); } : null,
+			onUp: above ? function () { visit(above, above.tree_number); } : null,
 			selected: state.branchPicked,
 			highlight: state.highlight,
 			label: "The places under " + body.root.name + " in the MeSH tree, on a ring for each level",
@@ -545,7 +599,7 @@
 			button.type = "button";
 			button.className = "link";
 			button.textContent = place.name;
-			button.addEventListener("click", function () { showBranch(place.tree_number); });
+			button.addEventListener("click", function () { visit(place, place.tree_number); });
 			entry.appendChild(button);
 			list.appendChild(entry);
 		});
@@ -588,9 +642,7 @@
 	function writeAddress() {
 		var params = new URLSearchParams();
 
-		if (state.term) {
-			params.set("term", state.term.ui);
-		}
+		picker.write(params);
 
 		if (state.at) {
 			params.set("at", state.at);
@@ -598,15 +650,10 @@
 
 		if (tabs.current() === "radial") {
 			params.set("tab", "radial");
-
-			// A term or a place has a branch of its own, which would be shown without this.
-			if (state.branch !== ROOT || state.term || state.at) {
-				params.set("branch", state.branch);
-			}
+			params.set("branch", state.branch); // Without this it would be the term's own.
 		}
 
-		var query = params.toString();
-		history.replaceState(null, "", window.location.pathname + (query ? "?" + query : ""));
+		nav.writeAddress(params);
 		nav.render(elements.nav, "tree");
 	}
 

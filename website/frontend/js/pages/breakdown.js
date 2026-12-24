@@ -17,12 +17,12 @@
  *
  * The view is kept in the address bar
  * (breakdown.html?term=D009371&counting=full&measure=share&major=1&from=2000&to=2020&earlier=2010-2014&recent=2020-2024).
- * Without a term, the page starts at the top of the cancer tree.
+ * Without a term, the page starts at the top of the cancer tree. With
+ * several, it shows the marked one, and a subterm that is broken down becomes the
+ * temporary one (term-picker.js).
  */
 
 (function () {
-	var TOP_TERM = {ui: "D009369", name: "Neoplasms"};
-
 	var COUNTING = {
 		"fractional": "Fractional counting: a paper in several subterms is split evenly between them, so the subterms and Unspecified add up to the term. This shows which part of the term is growing.",
 		"full": "Full counting: a paper counts once in every subterm it is in, so each line is that subterm's real count within this term, and together they add up to more than the term (the gray line). The lines are therefore never stacked.",
@@ -38,7 +38,6 @@
 		startYear: document.getElementById("start-year"),
 		endYear: document.getElementById("end-year"),
 		title: document.getElementById("page-title"),
-		titleMenu: document.getElementById("title-menu"),
 		message: document.getElementById("message"),
 		yearError: document.getElementById("year-error"),
 		driversYearError: document.getElementById("drivers-year-error"),
@@ -61,20 +60,23 @@
 	var PERIOD_YEARS = 5;
 
 	var state = {
-		term: TOP_TERM, // {ui, name}
+		term: nav.topTerm, // {ui, name}
 		result: null, // the last subterm-counts response
 		provisionalFrom: null,
 	};
 
-	// One term at a time: choosing a term breaks it down.
+	// One term at a time: the marked one is broken down.
 	var picker = termPicker.create({
 		search: document.getElementById("term-search"),
 		results: document.getElementById("search-results"),
 		chips: document.getElementById("selected-terms"),
-		max: 1,
-		onChange: function (terms) {
-			if (terms.length) {
-				setTerm(terms[0]);
+		marks: true,
+		onChange: function (moved) {
+			if (moved) {
+				state.term = picker.current();
+				refresh();
+			} else {
+				writeAddress();
 			}
 		},
 	});
@@ -135,7 +137,8 @@
 	// ---- Loading ----
 
 	function setTerm(term) {
-		state.term = {ui: term.ui, name: term.name};
+		picker.show(term);
+		state.term = picker.current();
 		refresh();
 	}
 
@@ -205,11 +208,9 @@
 		drivers.redraw();
 	}
 
-	// The page title, with a menu of the term's other pages beside it.
+	// The page title.
 	function showTerm() {
 		util.showTerm(elements.title, state.term, "Breakdown");
-		// The name arrives with the first answer.
-		elements.titleMenu.replaceChildren(state.term.name ? nav.termMenu(state.term, {except: ["breakdown"]}) : "");
 	}
 
 	// ---- Breadcrumb: the term's place in the tree ----
@@ -233,13 +234,13 @@
 		elements.breadcrumb.appendChild(list);
 	}
 
-	// A button that breaks a term down.
+	// A button that shows a term, broken down if it has subterms.
 	function termButton(term, text) {
 		var button = document.createElement("button");
 		button.type = "button";
 		button.className = "link";
 		button.textContent = text;
-		button.title = "Break Down " + term.name;
+		button.title = (term.has_subterms === false ? "Show " : "Break Down ") + term.name;
 		button.addEventListener("click", function () {
 			setTerm(term);
 		});
@@ -503,7 +504,7 @@
 		panel.notes(elements.driversNotes, notes);
 	}
 
-	// One entry per part; a subterm with subterms of its own can be broken down.
+	// One entry per part; clicking a subterm shows it.
 	function renderLegend(list, chosen) {
 		elements.legend.innerHTML = "";
 
@@ -519,7 +520,7 @@
 			swatch.style.background = part.color || null;
 			item.appendChild(swatch);
 
-			if (part.series.ui && part.series.has_subterms) {
+			if (part.series.ui) {
 				item.appendChild(termButton(part.series, part.series.name));
 			} else {
 				var name = document.createElement("span");
@@ -568,7 +569,7 @@
 		panel.notes(elements.notes, notes);
 	}
 
-	// One row per part, over the whole range, with links to go further.
+	// One row per part, over the whole range, with a button to go further.
 	function renderTable(result) {
 		elements.tableTitle.textContent = "Subterms of " + result.term.name +
 			(result.start_year !== null ? ", " + result.start_year + " to " + result.end_year : "");
@@ -592,7 +593,7 @@
 			swatch.className = part.color ? "swatch" : "swatch reference";
 			swatch.style.background = part.color || null;
 			name.appendChild(swatch);
-			name.appendChild(document.createTextNode(" " + series.name));
+			name.append(" ", series.ui ? termButton(series, series.name) : series.name);
 			row.appendChild(name);
 
 			addCell(row, "td", util.formatNumber(series.total));
@@ -602,12 +603,8 @@
 			var actions = document.createElement("td");
 			actions.className = "actions";
 
-			if (series.ui) {
-				if (series.has_subterms) {
-					actions.appendChild(termButton(series, "Break Down"));
-				}
-
-				actions.appendChild(nav.termMenu(series));
+			if (series.ui && series.has_subterms) {
+				actions.appendChild(termButton(series, "Break Down"));
 			}
 
 			row.appendChild(actions);
@@ -633,11 +630,10 @@
 
 	function readAddress() {
 		var params = new URLSearchParams(window.location.search);
-		var ui = params.getAll("term").filter(function (value) { return /^D\d+$/.test(value); })[0];
 
 		// The name arrives with the first answer.
-		state.term = ui ? {ui: ui, name: null} : TOP_TERM;
-		picker.setTerms([state.term]);
+		picker.read();
+		state.term = picker.current();
 
 		elements.counting.value = COUNTING[params.get("counting")] ? params.get("counting") : "fractional";
 		elements.measure.value = params.get("measure") === "share" ? "share" : "papers";
@@ -658,7 +654,7 @@
 		var params = new URLSearchParams();
 		var chosen = options();
 
-		params.set("term", state.term.ui);
+		picker.write(params);
 
 		if (chosen.counting !== "fractional") {
 			params.set("counting", chosen.counting);
@@ -687,11 +683,11 @@
 			}
 		});
 
-		history.replaceState(null, "", window.location.pathname + "?" + params.toString());
+		nav.writeAddress(params);
 
 		// The navigation links carry the term to the other pages.
 		nav.render(elements.nav, "breakdown");
 	}
 
-	addressTerms.check(elements.message, start, {instead: "Neoplasms is shown instead."});
+	addressTerms.check(elements.message, start);
 })();

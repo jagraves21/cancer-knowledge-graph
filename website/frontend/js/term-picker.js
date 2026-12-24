@@ -1,24 +1,41 @@
 /*
  * The cancer term picker: a search box that suggests terms as you type,
- * and the chosen terms as removable chips.
+ * and the chosen terms as removable chips. Every page has one, with the
+ * same terms: up to nav.maxTerms that were picked, and at most one temporary
+ * term after them, which was reached by clicking through a page.
  *
  *   var picker = termPicker.create({
  *       search, results, chips,  // the <input>, the suggestions <ul>, the chips <ul>
- *       max,                     // how many terms can be chosen; 1 replaces the term
- *       menu,                    // the options of nav.termMenu for the menu each chosen
- *                                // term's name opens; without them, the name is plain text
- *       onChange(terms),         // after a term is added or removed
- *       onError(text),           // a message to show, such as too many terms
+ *       marks,                   // true on a page about one term: the chip of the term it
+ *                                // shows is marked, and clicking another shows that one
+ *       onChange(moved),         // after a term is added, removed, or marked; moved says
+ *                                // whether another term is marked than before
+ *       onNames(),               // after names are found that the address bar did not have
  *   });
  *
- *   picker.terms()          [{ui, name, slot}], in the order chosen
- *   picker.setTerms(list)   choose [{ui, name}] at once, such as from the address bar
- *                           (a term without a name reads "Loading Term…" until setNames)
+ *   picker.terms()          [{ui, name, slot, temp}], in the order chosen, with the
+ *                           temporary one (temp is true) last
+ *   picker.current()        {ui, name} of the marked term
+ *   picker.read()           choose the terms in the address bar
+ *   picker.write(params)    put the terms in a URLSearchParams, for the address bar
+ *   picker.setTerms(list, shown)  choose [{ui, name, temp}] at once, with shown (a ui)
+ *                           marked, or the last one (a term without a name reads
+ *                           "Loading Term…")
  *   picker.setNames(list)   update names from [{ui, name}], such as an API answer
+ *   picker.show(term, {step})  mark a term that was clicked on the page: a chosen one, or
+ *                           else the new temporary one. step: false when it was not a
+ *                           click, so that the Back button does not stop there
  *
- * Each chosen term keeps its color slot (1 to max) until it is removed,
- * so removing one term never repaints the others. When max is more than
- * one, the chips show each term's color and double as the chart's legend.
+ * Searching picks a term and marks it. Clicking through a page never removes
+ * a picked term: a term that is not in the list takes the place of the
+ * temporary one. Its chip is dashed, and clicking it, once it is marked,
+ * keeps the term, as finding it with a search does. There is always a picked
+ * term: without one, the temporary one is kept, or else Neoplasms is picked.
+ *
+ * Each chosen term keeps its color slot (1 to nav.maxTerms) until it is
+ * removed, so removing one term never repaints the others. Where every term
+ * is shown, the chips have each term's color and double as the chart's
+ * legend. Such a page has no temporary term, which has no color.
  */
 
 var termPicker = (function () {
@@ -26,15 +43,15 @@ var termPicker = (function () {
 	var SEARCH_LIMIT = 20;
 
 	function create(options) {
-		var max = options.max || 1;
-		var onChange = options.onChange || function () {};
-		var onError = options.onError || function () {};
+		var max = nav.maxTerms;
+		var onChange = options.onChange;
 		var search = options.search;
 		var results = options.results;
 		var chips = options.chips;
 		var box = search.parentElement;
 
 		var terms = [];
+		var marked = null; // the ui of the marked term
 		var searchTimer = null;
 		var searchNumber = 0;
 
@@ -86,7 +103,8 @@ var termPicker = (function () {
 		});
 
 		document.addEventListener("click", function (event) {
-			if (!search.parentElement.contains(event.target)) {
+			// A click on a suggestion can take it out of the page before it gets here.
+			if (event.target.isConnected && !box.contains(event.target)) {
 				hideResults();
 			}
 		});
@@ -153,10 +171,12 @@ var termPicker = (function () {
 				var name = document.createElement("span");
 				var count = document.createElement("span");
 				var chosen = isChosen(term.ui);
+				var temporary = chosen && find(term.ui).temp;
+				var done = chosen && !temporary && (!options.marks || term.ui === marked);
 
 				button.type = "button";
-				button.disabled = chosen;
-				name.textContent = term.name + (chosen ? " (chosen)" : "");
+				button.disabled = done;
+				name.textContent = term.name + (temporary ? " (temporary)" : chosen ? " (chosen)" : "");
 				count.className = "count";
 				count.textContent = util.formatNumber(term.papers) + " papers";
 
@@ -181,8 +201,25 @@ var termPicker = (function () {
 
 		// ---- Chosen terms ----
 
+		function find(ui) {
+			return terms.filter(function (term) { return term.ui === ui; })[0];
+		}
+
 		function isChosen(ui) {
-			return terms.some(function (term) { return term.ui === ui; });
+			return Boolean(find(ui));
+		}
+
+		function picked() {
+			return terms.filter(function (term) { return !term.temp; });
+		}
+
+		function temporary() {
+			return terms.filter(function (term) { return term.temp; })[0];
+		}
+
+		// Whether nothing but Neoplasms is chosen, which is what a page starts with.
+		function isDefault() {
+			return terms.length === 1 && terms[0].ui === nav.topTerm.ui;
 		}
 
 		function freeSlot() {
@@ -201,31 +238,73 @@ var termPicker = (function () {
 			hideResults();
 			search.value = "";
 
-			if (isChosen(term.ui)) {
+			var chosen = find(term.ui);
+
+			if (!chosen || chosen.temp) {
+				if (picked().length === max) {
+					showFull();
+					return;
+				}
+
+				pick(term);
+			}
+
+			mark(term.ui);
+		}
+
+		// Adds a term after the picked ones, or keeps the temporary one.
+		function pick(term) {
+			var temp = temporary();
+
+			if (temp && temp.ui === term.ui) {
+				keep(temp);
 				return;
 			}
 
-			// With room for one term, a new one replaces it.
-			if (max === 1) {
-				terms = [];
-			}
+			terms = picked().concat({ui: term.ui, name: term.name || null, slot: freeSlot(), temp: false}, temp || []);
+			findNames();
+		}
 
-			var slot = freeSlot();
+		function keep(temp) {
+			temp.slot = freeSlot();
+			temp.temp = false;
+		}
 
-			if (slot === null) {
-				onError("You can compare up to " + max + " terms. Remove one to add another.");
-				return;
-			}
+		function fullText(name) {
+			return "You can choose up to " + max + " terms. Remove one to " + name + ".";
+		}
 
-			terms.push({ui: term.ui, name: term.name, slot: slot});
+		function showFull() {
+			var item = document.createElement("li");
+
+			item.className = "failed";
+			panel.show(item, {kind: "warning", text: fullText("add another")});
+			results.replaceChildren(item);
+			results.hidden = false;
+		}
+
+		function mark(ui) {
+			var moved = ui !== marked;
+
+			marked = ui;
+			nav.step();
 			renderChips();
-			onChange(terms.slice());
+			onChange(moved);
 		}
 
 		function remove(ui) {
 			terms = terms.filter(function (term) { return term.ui !== ui; });
-			renderChips();
-			onChange(terms.slice());
+
+			if (!terms.length) {
+				terms = [{ui: nav.topTerm.ui, name: nav.topTerm.name, slot: 1, temp: false}];
+			}
+
+			// There is always a picked term.
+			if (!picked().length) {
+				keep(temporary());
+			}
+
+			mark(isChosen(marked) ? marked : terms[terms.length - 1].ui);
 		}
 
 		function renderChips() {
@@ -233,52 +312,160 @@ var termPicker = (function () {
 
 			terms.forEach(function (term) {
 				var item = document.createElement("li");
-				var button = document.createElement("button");
 				var name;
 
-				item.className = "chip";
+				item.className = term.temp ? "chip temporary" : "chip";
 
-				if (max > 1) {
+				if (!options.marks) {
 					var swatch = document.createElement("span");
 					swatch.className = "swatch";
 					swatch.style.background = util.colorFor(term.slot);
 					item.appendChild(swatch);
 				}
 
-				if (options.menu && term.name) {
-					name = nav.termMenu(term, {except: options.menu.except, text: term.name});
+				if (options.marks && term.ui !== marked) {
+					name = document.createElement("button");
+					name.type = "button";
+					name.className = "show";
+					name.textContent = term.name || "Loading Term…";
+					name.title = "Show " + (term.name || term.ui) + (term.temp ? " (Temporary)" : "");
+					name.addEventListener("click", function () { mark(term.ui); });
+				} else if (term.temp) {
+					name = keepButton(term);
 				} else {
 					name = document.createElement("span");
 					name.textContent = term.name || "Loading Term…";
 				}
 
-				button.type = "button";
-				button.className = "remove";
-				button.textContent = "×";
-				button.title = "Remove " + (term.name || term.ui);
-				button.setAttribute("aria-label", button.title);
-				button.addEventListener("click", function () {
-					remove(term.ui);
-				});
+				if (options.marks && term.ui === marked && terms.length > 1) {
+					item.classList.add("marked");
+					item.setAttribute("aria-current", "true");
+				}
 
 				item.appendChild(name);
-				item.appendChild(button);
+
+				// Without other terms Neoplasms would only come back.
+				if (isDefault()) {
+					item.classList.add("fixed");
+				} else {
+					item.appendChild(removeButton(term));
+				}
+
 				chips.appendChild(item);
 			});
 		}
 
-		// ---- For the page ----
+		// The name of the temporary term, which keeps it when clicked.
+		function keepButton(term) {
+			var button = document.createElement("button");
+			var action = document.createElement("span");
 
-		function setTerms(list) {
-			terms = [];
-
-			list.slice(0, max).forEach(function (term, index) {
-				if (!isChosen(term.ui)) {
-					terms.push({ui: term.ui, name: term.name || null, slot: index + 1});
+			button.type = "button";
+			button.className = "show";
+			button.title = "Temporary: the next term you click through to takes its place. Click to keep it.";
+			action.className = "keep";
+			action.textContent = "Keep";
+			button.append((term.name || "Loading Term…") + " ", action);
+			button.addEventListener("click", function () {
+				if (picked().length === max) {
+					layout.warnAt(button, fullText("keep " + (term.name || "this one")));
+				} else {
+					add(term);
 				}
 			});
 
+			return button;
+		}
+
+		function removeButton(term) {
+			var button = document.createElement("button");
+
+			button.type = "button";
+			button.className = "remove";
+			button.textContent = "×";
+			button.title = "Remove " + (term.name || term.ui);
+			button.setAttribute("aria-label", button.title);
+			button.addEventListener("click", function () { remove(term.ui); });
+
+			return button;
+		}
+
+		// The address bar has no names. They are looked up, since the page's own answer can be
+		// slow, and on a page about one term it only names that one.
+		async function findNames() {
+			var unnamed = terms.filter(function (term) { return !term.name; });
+
+			if (!unnamed.length) {
+				return;
+			}
+
+			setNames(await Promise.all(unnamed.map(async function (term) {
+				try {
+					return {ui: term.ui, name: (await api.treeLocations(term.ui)).name};
+				} catch (error) {
+					return {ui: term.ui, name: term.name || term.ui};
+				}
+			})));
+
+			if (options.onNames) {
+				options.onNames();
+			}
+		}
+
+		// ---- For the page ----
+
+		function setTerms(list, shown) {
+			terms = [];
+
+			(list.length ? list : [nav.topTerm]).forEach(function (term) {
+				var name = term.name || (term.ui === nav.topTerm.ui ? nav.topTerm.name : null);
+
+				if (!isChosen(term.ui) && (term.temp || picked().length < max)) {
+					terms.push({ui: term.ui, name: name, slot: term.temp ? null : freeSlot(), temp: Boolean(term.temp)});
+				}
+			});
+
+			marked = isChosen(shown) ? shown : terms[terms.length - 1].ui;
 			renderChips();
+			findNames();
+		}
+
+		function read() {
+			var chosen = nav.chosen();
+			var list = chosen.terms.map(function (ui) { return {ui: ui, name: null}; });
+
+			setTerms(chosen.temp && options.marks ? list.concat({ui: chosen.temp, name: null, temp: true}) : list, chosen.shown);
+		}
+
+		function write(params) {
+			var temp = temporary();
+
+			nav.setChosen(params, {
+				terms: picked().map(function (term) { return term.ui; }),
+				temp: temp ? temp.ui : null,
+				shown: marked,
+			});
+		}
+
+		function current() {
+			var term = find(marked);
+			return {ui: term.ui, name: term.name};
+		}
+
+		function show(term, how) {
+			if (!isChosen(term.ui)) {
+				terms = picked();
+				terms.push({ui: term.ui, name: term.name || null, slot: null, temp: true});
+			}
+
+			marked = term.ui;
+
+			if (!how || how.step !== false) {
+				nav.step();
+			}
+
+			renderChips();
+			findNames();
 		}
 
 		function setNames(list) {
@@ -295,6 +482,10 @@ var termPicker = (function () {
 
 		return {
 			terms: function () { return terms.slice(); },
+			current: current,
+			read: read,
+			write: write,
+			show: show,
 			setTerms: setTerms,
 			setNames: setNames,
 		};
