@@ -854,7 +854,7 @@
 		var head = table.createTHead().insertRow();
 
 		addCell(head, "th", "Year");
-		rows.forEach(function (row) { addCell(head, "th", row.name); });
+		rows.forEach(function (row) { addCell(head, "th", row.name, row.names ? "text" : ""); });
 
 		var body = table.createTBody();
 
@@ -876,7 +876,7 @@
 
 	function renderTimelineNotes(data, name, first) {
 		var notes = [
-			"The four rows share the same years, so you can see what came before what. That alone does not show that one led to another: research takes many years to become a drug, and companies and other countries pay for much of it.",
+			"The rows share the same years, so you can see what came before what. That alone does not show that one led to another: research takes many years to become a drug, and companies and other countries pay for much of it.",
 		];
 
 		if (data.dollars) {
