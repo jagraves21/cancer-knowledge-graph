@@ -67,6 +67,7 @@ These files are built too, but no page or API route in the current version reads
 | `rdf/*.nt.gz`, and the Jena database and Fuseki server made from them | [Setting Up PubMed](../docs/local-setup/pubmed.md) | Querying the cancer papers as a graph, with SPARQL. If you only want the website, skip the Jena and Fuseki steps. |
 | `latest` in `pubmed.duckdb` | [Setting Up PubMed](../docs/local-setup/pubmed.md) | Which input file each paper's newest record came from. |
 | `patents` in `reporter.duckdb` | [Setting Up RePORTER](../docs/local-setup/reporter.md) | The patents NIH ties to each project. |
+| `drugsfda.duckdb` and `chembl.duckdb` | [Setting Up Drug Approvals](../docs/local-setup/drugs.md) | The FDA's drug approvals, and the diseases each drug treats. |
 | `database_info` in every database | Every Guide | What each database was built from, for people to check. |
 | The Parquet files and `build.json` | Every Guide | Making the DuckDB files. The website does not open them itself. |
 | `neoplasms.txt` | [Setting Up MeSH](../docs/local-setup/mesh.md) | Choosing which papers go into the RDF when PubMed is built. |
