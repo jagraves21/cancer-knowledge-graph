@@ -21,7 +21,7 @@ Runtime dependencies: `ckg_utils`, `duckdb`, `tqdm`.
 
 ## Quick Start
 
-From the repository root, after `uv sync --all-packages`. The download is about @MB@ MB. How long it takes depends on ChEMBL's site, which can be slow: from a few minutes to about ten.
+From the repository root, after `uv sync --all-packages`. The download is about 16 MB. How long it takes depends on ChEMBL's site, which can be slow: from a few minutes to about ten.
 
 ```bash
 # 1. The approved drugs and their indications:
@@ -35,11 +35,12 @@ The tables are now in `data/chembl/build/`. See [Output Files](#output-files) fo
 
 ## About the Data
 
-- **Only approved drugs.** ChEMBL gives each molecule the highest phase it has reached, and 4 means approved. This package asks for those molecules, and for the indications that have reached phase 4. In release 37 (May 2026) there were @DRUGS@ drugs and @INDS@ indications.
+- **Only approved drugs.** ChEMBL gives each molecule the highest phase it has reached, and 4 means approved. This package asks for those molecules, and for the indications that have reached phase 4. In release 37 (May 2026) there were 4,225 drugs and 8,683 indications.
 - **Approved anywhere.** Not only in the U.S.: some drugs are approved only in Europe or elsewhere. [`indication_refs`](#the-build-directory-buildpy) says where each indication comes from, and `FDA` and `DailyMed` (U.S. drug labels) are the U.S. ones.
 - **Some indications rest on trials alone, or on a drug class.** An indication whose only references are `ClinicalTrials` and `ATC` (the World Health Organization's drug classes) may not be on any label. Ask for one of the types `FDA`, `DailyMed`, or `EMA` when that matters.
+- **A few indications belong to drugs that are not in `drugs`.** ChEMBL marks these indications as approved but the drug itself as still in trials: 196 rows and 144 drugs in release 37. Joining to `drugs` leaves them out.
 - **Diseases have MeSH UIs.** ChEMBL adds them, so nothing is matched by hand. Some are broad, such as Neoplasms, and a drug's list of diseases can be incomplete.
-- **`first_approval` is a year, for the drug.** It is when the drug was first approved for anything. ChEMBL does not say when each later indication was added.
+- **`first_approval` is a year, for the drug.** It is when the drug was first approved for anything. ChEMBL does not say when each later indication was added. Its year is sometimes later than the FDA's, and about 3 in 10 drugs have none; use [Drugs@FDA](../drugsfda/README.md) for U.S. dates where it has the drug.
 - **Salts and parents.** The form of a drug that is sold is often a salt, such as imatinib mesylate, with a ChEMBL ID of its own. `parent_chembl_id` is the drug without the salt. Join and count on it.
 - **New releases come two or three times a year**, so the newest drugs are missing. `fetch.py` downloads again only when there is a new release.
 - **License.** ChEMBL is under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Credit ChEMBL where its data is shown, and share data made from it under the same license.
@@ -139,7 +140,7 @@ for drug in Manifest.load("data/chembl/raw").read(molecules):
 | Column | Type | What It Holds |
 |---|---|---|
 | `drugind_id` | `BIGINT` | The row of `drug_indications` it supports. |
-| `type` | `VARCHAR` | `FDA`, `DailyMed`, `EMA`, `ATC`, `USAN`, or `ClinicalTrials`. |
+| `type` | `VARCHAR` | `FDA`, `DailyMed`, `EMA`, `ATC`, `USAN`, `INN`, or `ClinicalTrials`. |
 | `ref_id` | `VARCHAR` | The ID there, such as an NCT ID for `ClinicalTrials`. |
 
 The `summary` in `build.json` describes the finished files: `built_utc`, `release`, `release_date`, the rows of each table, and `diseases` (distinct MeSH UIs).
