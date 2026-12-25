@@ -25,6 +25,7 @@ Every package in `sources/` provides the same four things for its data source:
 | [NIH RePORTER](sources/reporter/) | `ckg_reporter` | NIH-funded projects by fiscal year: costs, institutes, and organizations, and the papers, clinical studies, and patents that go with each project. |
 | [ClinicalTrials.gov](sources/clinicaltrials/) | `ckg_clinicaltrials` | Registered clinical trials: phases, status, conditions, treatments, sponsors, papers, and results. |
 | [Drugs@FDA](sources/drugsfda/) | `ckg_drugsfda` | The FDA's drug approvals: applications, products and their active ingredients, and the date of each approval. |
+| [ChEMBL](sources/chembl/) | `ckg_chembl` | Approved drugs, every name they go by, and the diseases they are approved for, as MeSH terms. |
 
 ## Project Tree
 
@@ -45,7 +46,8 @@ cancer-knowledge-graph/
 │   ├── mesh/              # MeSH: descriptor downloads, tree expansion, builds
 │   ├── reporter/          # NIH RePORTER: ExPORTER downloads, sampling by project, builds
 │   ├── clinicaltrials/    # ClinicalTrials.gov: downloads, sampling by trial, builds
-│   └── drugsfda/          # Drugs@FDA: downloads, builds
+│   ├── drugsfda/          # Drugs@FDA: downloads, builds
+│   └── chembl/            # ChEMBL: approved drugs and their diseases, builds
 ├── website/               # the API and the website
 │   ├── backend/           # ckg_webapp: the FastAPI app (API routes, services, data stores)
 │   │   └── examples/      # webapp configs for the builds in docs/local-setup/
