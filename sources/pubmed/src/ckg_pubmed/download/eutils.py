@@ -112,11 +112,15 @@ class EutilsClient:
 		yield from self.iter_pmids(start, middle, term, datetype)
 		yield from self.iter_pmids(middle + timedelta(days=1), end, term, datetype)
 
-	def fetch(self, pmids):
-		"""Return the PubMed XML (a ``PubmedArticleSet`` document) for up to a few hundred PMIDs."""
+	def fetch(self, pmids, *, received=None):
+		"""Return the PubMed XML (a ``PubmedArticleSet`` document) for up to a few hundred PMIDs.
+
+		``received``, if given, is called with the size of the reply in bytes.
+		"""
 		return self.transport.post(
 			self.base_url + "efetch.fcgi",
 			params=self._params(id=",".join(pmids), retmode="xml"),
+			received=received,
 		)
 
 	def iter_fetch(self, pmids, batch_size=FETCH_BATCH_SIZE):
@@ -124,14 +128,14 @@ class EutilsClient:
 		for _, document in self.iter_fetch_batches(pmids, batch_size):
 			yield document
 
-	def iter_fetch_batches(self, pmids, batch_size=FETCH_BATCH_SIZE):
-		"""Yield ``(batch, document)`` for each batch of ``batch_size`` PMIDs."""
+	def iter_fetch_batches(self, pmids, batch_size=FETCH_BATCH_SIZE, *, received=None):
+		"""Yield ``(batch, document)`` for each batch of ``batch_size`` PMIDs; ``received`` is as for ``fetch``."""
 		pmids = list(pmids)
 
 		for offset in range(0, len(pmids), batch_size):
 			batch = pmids[offset:offset + batch_size]
 
-			yield batch, self.fetch(batch)
+			yield batch, self.fetch(batch, received=received)
 
 	def _esearch(self, start, end, term, datetype, retstart, retmax):
 		data = self.transport.get(

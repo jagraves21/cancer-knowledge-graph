@@ -63,10 +63,13 @@ def test_must_match_the_mirrors_sample(client, tmp_path):
 	assert fetch_recent(eutils(records_on(START, 50)), tmp_path, START, END, rate=0.5, now=NOW) is not None
 
 
-def test_progress_counts_pmids_per_batch(tmp_path):
+def test_progress_counts_pmids_and_bytes_per_batch(tmp_path):
 	records = records_on(START, 450, first=1000)
 	progress = RecordingProgress()
 
-	fetch_recent(eutils(records), tmp_path, START, END, now=NOW, progress=progress)
+	client = eutils(records)
+
+	fetch_recent(client, tmp_path, START, END, now=NOW, progress=progress)
 
 	assert (progress.total, progress.unit, progress.steps, progress.ended) == (450, "PMID", 450, True)
+	assert progress.bytes == client.transport.fetched_bytes > 0

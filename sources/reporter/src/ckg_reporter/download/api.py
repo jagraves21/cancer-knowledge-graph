@@ -46,21 +46,25 @@ class ApiClient:
 		self.base_url = base_url.rstrip("/") + "/"
 		self.transport = transport or HTTPTransport(timeout=120, min_request_interval=1.0)
 
-	def search_projects(self, criteria, *, offset=0, limit=PAGE_SIZE):
-		"""One page of a project search: ``(total, results)``."""
+	def search_projects(self, criteria, *, offset=0, limit=PAGE_SIZE, received=None):
+		"""One page of a project search: ``(total, results)``.
+
+		``received``, if given, is called with the size of the reply in bytes.
+		"""
 		reply = self.transport.post_json(
 			self.base_url + PROJECTS_PATH,
 			# Without a sort, pages can overlap: one record comes twice and another never.
 			{"criteria": criteria, "offset": offset, "limit": limit, "sort_field": "appl_id", "sort_order": "asc"},
+			received=received,
 		)
 
 		return reply["meta"]["total"], reply["results"]
 
-	def count_projects(self, criteria):
-		"""How many projects a search finds."""
-		return self.search_projects(criteria, limit=1)[0]
+	def count_projects(self, criteria, *, received=None):
+		"""How many projects a search finds; ``received`` is as for ``search_projects``."""
+		return self.search_projects(criteria, limit=1, received=received)[0]
 
-	def iter_projects(self, criteria, *, until=None, progress=None):
+	def iter_projects(self, criteria, *, until=None, progress=None, received=None):
 		"""Yield every project a search finds, splitting it by ``date_added`` as needed.
 
 		Args:
@@ -69,17 +73,19 @@ class ApiClient:
 			until: Last day to split up to; today when ``None``.
 			progress: Optional callable, given the number of projects in
 				each page as it arrives.
+			received: Optional callable, given the size of each reply in
+				bytes, including those that only count projects.
 
 		Raises:
 			TooManyResultsError: If one day holds more than 15,000 projects.
 		"""
 		last = until or date.today()
-		yield from self._iter_range(criteria, FIRST_DAY, last, progress)
+		yield from self._iter_range(criteria, FIRST_DAY, last, progress, received)
 
-	def _iter_range(self, criteria, first, last, progress):
+	def _iter_range(self, criteria, first, last, progress, received):
 		# A bare date means midnight at its start, so give the whole last day.
 		ranged = {**criteria, "date_added": {"from_date": f"{first.isoformat()}T00:00:00", "to_date": f"{last.isoformat()}T23:59:59"}}
-		total = self.count_projects(ranged)
+		total = self.count_projects(ranged, received=received)
 
 		if total == 0:
 			return
@@ -89,12 +95,12 @@ class ApiClient:
 				raise TooManyResultsError(f"{total} projects were added on {first}; one search returns at most {MAX_RESULTS}")
 
 			middle = first + (last - first) // 2
-			yield from self._iter_range(criteria, first, middle, progress)
-			yield from self._iter_range(criteria, middle + timedelta(days=1), last, progress)
+			yield from self._iter_range(criteria, first, middle, progress, received)
+			yield from self._iter_range(criteria, middle + timedelta(days=1), last, progress, received)
 			return
 
 		for offset in range(0, total, PAGE_SIZE):
-			_, results = self.search_projects(ranged, offset=offset, limit=min(PAGE_SIZE, MAX_RESULTS - offset))
+			_, results = self.search_projects(ranged, offset=offset, limit=min(PAGE_SIZE, MAX_RESULTS - offset), received=received)
 
 			if progress is not None:
 				progress(len(results))

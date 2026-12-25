@@ -2,7 +2,7 @@ import io
 
 import pytest
 
-from ckg_utils.progress import Progress, TqdmProgress
+from ckg_utils.progress import Progress, TqdmProgress, reporters
 
 
 def test_progress_methods_do_nothing():
@@ -12,6 +12,7 @@ def test_progress_methods_do_nothing():
 	progress.start_item("a", 10)
 	progress.item_update(5)
 	progress.end_item()
+	progress.received(5)
 	progress.step()
 	progress.end()
 
@@ -41,11 +42,36 @@ def test_tqdm_progress_draws_outer_and_item_bars():
 	assert progress._item is None
 
 
+def test_tqdm_progress_draws_bytes_received_and_their_speed(monkeypatch):
+	pytest.importorskip("tqdm")
+	now = [100.0]
+	monkeypatch.setattr(reporters.time, "monotonic", lambda: now[0])
+	out = io.StringIO()
+	progress = TqdmProgress(file=out)
+
+	progress.begin(2, "page")
+	now[0] += 2
+	progress.received(1024 * 1024)
+	progress.received(2 * 1024 * 1024)
+	progress.step()
+	progress.begin(1, "page")
+
+	assert "3.00MB, 1.50MB/s" in out.getvalue()
+
+	now[0] += 1
+	progress.received(2048)
+	progress.step()
+	progress.end()
+
+	assert "2.00kB, 2.00kB/s" in out.getvalue()
+
+
 def test_tqdm_progress_end_is_safe_without_begin():
 	pytest.importorskip("tqdm")
 	progress = TqdmProgress(file=io.StringIO())
 
 	progress.item_update(5)
+	progress.received(5)
 	progress.step()
 	progress.end()
 
@@ -56,6 +82,7 @@ def test_tqdm_progress_disable_draws_nothing():
 	progress = TqdmProgress(file=out, disable=True)
 
 	progress.begin(1)
+	progress.received(1)
 	progress.start_item("x", 1)
 	progress.item_update(1)
 	progress.end()

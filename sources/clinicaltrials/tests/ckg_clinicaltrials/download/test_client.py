@@ -35,7 +35,7 @@ def test_rejects_years_in_the_wrong_order(client):
 
 
 def test_says_what_came_instead_of_json(client, site, monkeypatch):
-	monkeypatch.setattr(site, "get", lambda url, params=None: b"<html>Maintenance")
+	monkeypatch.setattr(site, "get", lambda url, params=None, received=None: b"<html>Maintenance")
 
 	with pytest.raises(ValueError, match="Maintenance"):
 		client.data_timestamp()

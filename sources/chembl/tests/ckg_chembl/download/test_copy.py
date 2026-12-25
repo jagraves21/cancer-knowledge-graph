@@ -2,10 +2,25 @@ import json
 
 import pytest
 from ckg_utils.http import HTTPError
+from ckg_utils.progress import Progress
 
 from ckg_chembl.download import RESOURCES, IncompleteError, Manifest, fetch
 
 from ..conftest import cut_short, molecule
+
+
+class RecordingProgress(Progress):
+	"""Adds up the steps and the bytes received."""
+
+	def __init__(self):
+		self.steps = 0
+		self.bytes = 0
+
+	def step(self, amount=1):
+		self.steps += amount
+
+	def received(self, amount):
+		self.bytes += amount
 
 
 def names(root):
@@ -22,6 +37,14 @@ def test_copies_every_record(site, tmp_path):
 	assert names(tmp_path / "ChEMBL_37" / "molecule") == ["000000.json", "000100.json", "000200.json"]
 	assert len(manifest.read(RESOURCES[0])) == 250
 	assert manifest.data["source"] == "http://site.test/"
+
+
+def test_progress_counts_pages_and_bytes(site, tmp_path):
+	progress = RecordingProgress()
+	fetch(site.client, tmp_path, workers=1, progress=progress)
+
+	assert progress.steps == 5
+	assert progress.bytes == site.page_bytes > 0
 
 
 def test_does_nothing_until_there_is_a_new_release(site, tmp_path):

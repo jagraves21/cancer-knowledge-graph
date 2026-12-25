@@ -14,6 +14,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
+from functools import partial
 
 from ckg_utils.http import HTTPError
 from ckg_utils.io import write_text_atomic
@@ -60,7 +61,8 @@ def fetch(make_client, root, *, workers=4, overwrite=False, progress=None):
 		root: Local directory for the records.
 		workers: Pages to ask for at once.
 		overwrite: Download every page again.
-		progress: A ``ckg_utils.progress.Progress`` told of each page.
+		progress: A ``ckg_utils.progress.Progress`` told of each page
+			and of the bytes received.
 
 	Returns:
 		A ``FetchResult``.
@@ -123,12 +125,16 @@ def _fetch_pages(make_client, jobs, workers, progress):
 	local = threading.local()
 
 	def save(resource, offset, path):
+		"""Save one page, and return the bytes received for it, with those of failed tries."""
 		# A transport waits between its own requests, so each thread has one.
 		if not hasattr(local, "client"):
 			local.client = make_client()
 
-		records, _ = _retry(local.client.page, resource, offset, PAGE_SIZE)
+		sizes = []
+		records, _ = _retry(partial(local.client.page, received=sizes.append), resource, offset, PAGE_SIZE)
 		write_text_atomic(path, json.dumps(records, ensure_ascii=False, separators=(",", ":")) + "\n", newline="")
+
+		return sum(sizes)
 
 	missing = [job for job in jobs if not job[2].is_file()]
 	progress.begin(len(jobs), "page", name="Fetching")
@@ -141,7 +147,7 @@ def _fetch_pages(make_client, jobs, workers, progress):
 
 			try:
 				for future in as_completed(futures):
-					future.result()
+					progress.received(future.result())
 					progress.step()
 			except BaseException:
 				pool.shutdown(wait=False, cancel_futures=True)

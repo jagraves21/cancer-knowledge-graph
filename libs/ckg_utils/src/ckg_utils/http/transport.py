@@ -75,43 +75,46 @@ class HTTPTransport:
 		self.accept_gzip = accept_gzip
 		self._last_request_time = None
 
-	def get(self, url, params=None):
+	def get(self, url, params=None, received=None):
 		"""Send an HTTP GET request.
 
 		Args:
 			url: URL to request.
 			params: Optional query parameters.
+			received: As for ``request``.
 
 		Returns:
 			The complete response body as bytes.
 		"""
-		return self.request(url, params=params, method="GET")
+		return self.request(url, params=params, method="GET", received=received)
 
-	def post(self, url, params=None):
+	def post(self, url, params=None, received=None):
 		"""Send an HTTP POST request.
 
 		Args:
 			url: URL to request.
 			params: Optional form parameters.
+			received: As for ``request``.
 
 		Returns:
 			The complete response body as bytes.
 		"""
-		return self.request(url, params=params, method="POST")
+		return self.request(url, params=params, method="POST", received=received)
 
-	def post_json(self, url, payload):
+	def post_json(self, url, payload, received=None):
 		"""Send ``payload`` as a JSON body in an HTTP POST request and parse the JSON reply.
 
 		Args:
 			url: URL to request.
 			payload: A value ``json.dumps`` can encode.
+			received: As for ``request``.
 
 		Returns:
 			The decoded JSON response.
 		"""
-		return json_module.loads(self.request(url, method="POST", json=payload))
+		return json_module.loads(self.request(url, method="POST", json=payload, received=received))
 
-	def request(self, url, params=None, method="GET", json=None):
+	def request(self, url, params=None, method="GET", json=None, received=None):
 		"""Send an HTTP request with rate limiting and retries.
 
 		Args:
@@ -120,6 +123,8 @@ class HTTPTransport:
 			method: HTTP method. Only ``GET`` and ``POST`` are supported.
 			json: Optional value sent as a JSON body (``POST`` only), in
 				place of ``params``.
+			received: Optional callable, given the size of the reply's body
+				as it was sent, before any unzipping.
 
 		Returns:
 			The complete response body as bytes.
@@ -152,6 +157,9 @@ class HTTPTransport:
 				) as response:
 					data = response.read()
 					encoding = response.headers.get("Content-Encoding", "")
+
+				if received is not None:
+					received(len(data))
 
 				return gzip.decompress(data) if encoding.lower() == "gzip" else data
 

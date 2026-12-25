@@ -80,9 +80,19 @@ class FakeSite:
 		}
 		self.fail = lambda path, params: None
 		self.pages = []
+		self.page_bytes = 0
 		self.lock = threading.Lock()
 
-	def get(self, url, params=None):
+	def get(self, url, params=None, received=None):
+		body = self._reply(url, params)
+
+		if received is not None:
+			received(len(body))
+			self.page_bytes += len(body)
+
+		return body
+
+	def _reply(self, url, params):
 		path = urlsplit(url).path.rsplit("/", 1)[-1]
 		self.fail(path, params)
 

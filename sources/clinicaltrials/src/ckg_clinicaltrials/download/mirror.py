@@ -74,7 +74,7 @@ def fetch_mirror(
 		salt: Salt for the NCT ID hash; another salt gives another sample.
 		overwrite: Download even if the data has not changed.
 		progress: A ``ckg_utils.progress.Progress``. Each phase is told
-			of its bytes, or of its pages for a range of years.
+			of its bytes, and for a range of years of its pages too.
 
 	Returns:
 		A ``FetchResult``.
@@ -199,7 +199,7 @@ def _search(client, part, first_year, last_year, expected, timestamp, rate, salt
 
 	try:
 		with zipfile.ZipFile(part, "w", compression=zipfile.ZIP_DEFLATED) as output:
-			for page in client.iter_posted(first_year, last_year):
+			for page in client.iter_posted(first_year, last_year, received=progress.received):
 				for study in page:
 					nct_id = study["protocolSection"]["identificationModule"]["nctId"]
 

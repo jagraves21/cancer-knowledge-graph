@@ -68,12 +68,15 @@ class TrialsClient:
 
 		return self._get(SEARCH_PATH, "totalCount", params)
 
-	def iter_posted(self, first_year=None, last_year=None, *, page_size=MAX_PAGE_SIZE):
-		"""Yield pages (lists of studies, as parsed JSON) of the studies first posted in these years."""
+	def iter_posted(self, first_year=None, last_year=None, *, page_size=MAX_PAGE_SIZE, received=None):
+		"""Yield pages (lists of studies, as parsed JSON) of the studies first posted in these years.
+
+		``received``, if given, is called with the size of each reply in bytes.
+		"""
 		params = {**_posted(first_year, last_year), "pageSize": page_size}
 
 		while True:
-			reply = self._get_object(SEARCH_PATH, params)
+			reply = self._get_object(SEARCH_PATH, params, received)
 
 			if "studies" not in reply:
 				raise ValueError(f"{self.base_url}{SEARCH_PATH} sent no studies")
@@ -95,9 +98,9 @@ class TrialsClient:
 
 		return reply[key]
 
-	def _get_object(self, path, params=None):
+	def _get_object(self, path, params=None, received=None):
 		url = self.base_url + path
-		body = self.transport.get(url, params=params)
+		body = self.transport.get(url, params=params, received=received)
 
 		try:
 			reply = json.loads(body)

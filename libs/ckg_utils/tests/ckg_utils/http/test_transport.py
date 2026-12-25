@@ -68,6 +68,18 @@ class TestRequests:
 		assert transport.get(scripted_server.url) == b"plain"
 		assert scripted_server.requests[0]["headers"]["Accept-Encoding"] == "gzip"
 
+	def test_reports_the_size_of_each_reply_as_sent(self, scripted_server):
+		zipped = gzip.compress(b"[" + b" " * 5000 + b"]")
+		scripted_server.responses = [(200, zipped, {"Content-Encoding": "gzip"}), (503, b"busy"), (200, b"[1]")]
+		transport = make_transport(accept_gzip=True)
+		sizes = []
+
+		transport.get(scripted_server.url, received=sizes.append)
+		transport.post(scripted_server.url, received=sizes.append)
+		transport.post_json(scripted_server.url, {}, received=sizes.append)
+
+		assert sizes == [len(zipped), 3, 3]
+
 	def test_does_not_ask_for_gzip_by_default(self, scripted_server):
 		make_transport().get(scripted_server.url)
 

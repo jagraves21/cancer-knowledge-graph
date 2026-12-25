@@ -65,7 +65,15 @@ class FakeSite:
 		self.downloads = 0
 		self.searches = []
 
-	def get(self, url, params=None):
+	def get(self, url, params=None, received=None):
+		body = self._reply(url, params)
+
+		if received is not None:
+			received(len(body))
+
+		return body
+
+	def _reply(self, url, params):
 		path = urlsplit(url).path
 
 		if path == "/api/v2/version":
