@@ -488,6 +488,23 @@ var api = (function () {
 		return get("/drugs/term-drugs", params);
 	}
 
+	// GET /api/v1/drugs/approvals-per-year: the drugs approved for a term, by the year each was first approved.
+	function approvalsPerYear(ui, options) {
+		var params = new URLSearchParams();
+		params.set("term", ui);
+		params.set("include_narrower", options.includeNarrower ? "true" : "false");
+
+		if (options.startYear) {
+			params.set("start_year", String(options.startYear));
+		}
+
+		if (options.endYear) {
+			params.set("end_year", String(options.endYear));
+		}
+
+		return get("/drugs/approvals-per-year", params);
+	}
+
 	// GET /api/v1/clinicaltrials/term-trials: a page of a term's trials, latest start first.
 	function termTrials(ui, options) {
 		var params = new URLSearchParams();
@@ -576,6 +593,7 @@ var api = (function () {
 		projectTrials: projectTrials,
 		termTrialsBy: termTrialsBy,
 		termCountries: termCountries,
+		approvalsPerYear: approvalsPerYear,
 		termDrugs: termDrugs,
 		termResults: termResults,
 		termTreatments: termTreatments,

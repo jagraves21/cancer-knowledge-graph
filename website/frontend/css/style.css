@@ -934,6 +934,12 @@ summary {
 }
 
 /* A sideways drag reads the chart; an upward one still scrolls the page. */
+.chart .timeline-name {
+	fill: var(--text-primary);
+	font-size: 13px;
+	font-weight: 600;
+}
+
 .chart .hover-cover {
 	touch-action: pan-y;
 }

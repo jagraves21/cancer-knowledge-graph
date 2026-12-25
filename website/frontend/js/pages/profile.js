@@ -1,6 +1,12 @@
 /*
  * The Profile page: what kind of research one cancer term has.
  *
+ * The timeline: the term's NIH dollars (term-dollars), papers
+ * (publication-types-per-year), clinical trials started (term-trials-by),
+ * and drugs first approved (drugs/approvals-per-year) each year, as four
+ * rows of bars over the same years. A row whose data cannot be loaded is
+ * left out, and a warning says so.
+ *
  * The evidence pipeline: the term's papers per year by kind of research,
  * from MeSH publication types (publication-types-per-year). A paper with
  * several types counts once, in its strongest group, so the groups never
@@ -54,9 +60,9 @@
  * dates, dollars per fiscal year, trials (projects/trials), and papers,
  * with a link to RePORTER. A trial's ID opens the trial panel under it.
  *
- * The sections are in six tabs: research types, drugs and techniques,
- * clinical trials, approved drugs, funding (with NIH's dollars), and papers
- * and grants. A tab loads when it is first opened, and again only after the term or the filters change.
+ * The sections are in seven tabs: the timeline, research types, drugs and
+ * techniques, clinical trials, approved drugs, funding (with NIH's dollars),
+ * and papers and grants. A tab loads when it is first opened, and again only after the term or the filters change.
  *
  * The view is kept in the address bar
  * (profile.html?term=D008175&tab=research&measure=share&other=1&branch=E&tmeasure=papers&tby=status&trials=share&tbranch=E&treatments=trials&countries=trials&results=trials&funders=country&fmeasure=papers&dby=institute&dmeasure=share&places=state&imeasure=new&narrower=0&major=1&from=2000&to=2020).
@@ -211,6 +217,11 @@
 		title: document.getElementById("page-title"),
 		message: document.getElementById("message"),
 		legend: document.getElementById("legend"),
+		timelineMessage: document.getElementById("timeline-message"),
+		timelineChart: document.getElementById("timeline-chart"),
+		timelineTable: document.getElementById("timeline-table"),
+		timelineTableTitle: document.getElementById("timeline-table-title"),
+		timelineNotes: document.getElementById("timeline-notes"),
 		chart: document.getElementById("chart"),
 		notes: document.getElementById("notes"),
 		table: document.getElementById("table"),
@@ -336,6 +347,7 @@
 
 	var state = {
 		term: nav.topTerm, // {ui, name}
+		timeline: null, // the last answers of the timeline: {papers, dollars, trials, drugs}
 		result: null, // the last publication-types-per-year response
 		provisionalFrom: null,
 		topics: null, // the last co-topics response
@@ -369,6 +381,9 @@
 	var CHEMBL_URL = "https://www.ebi.ac.uk/chembl/explore/compound/";
 
 	var DRUGS_PER_PAGE = 25;
+
+	// The first fiscal year of NIH's records. The timeline starts here unless From says otherwise.
+	var FIRST_NIH_YEAR = 1985;
 
 	// Papers per page of Papers and their NIH grants, and of the grant and trial panels.
 	var PAPERS_PER_PAGE = 25;
@@ -407,6 +422,7 @@
 	var trialsGroup = panel.group(document.getElementById("trials-tab-panel"));
 	var TRIAL_DATA = "Clinical Trial Data";
 
+	var timeline = section("timeline-panel", {label: "the Timeline", data: "PubMed Data", render: renderTimeline});
 	var evidence = section("evidence-panel", {label: "Kinds of Research", data: "PubMed Data", render: render});
 	var topics = section("topics-panel", {label: "Drugs and Techniques", data: "PubMed Data", render: renderTopics});
 	var trials = section("trials-panel", {label: "Clinical Trials", data: TRIAL_DATA, group: trialsGroup, render: renderTrials});
@@ -427,6 +443,7 @@
 	// What each tab loads, what it shows, and the options in the address bar
 	// that belong to it: a link without a tab opens the one its options are for.
 	var TABS = {
+		timeline: {loads: [refreshTimeline], sections: [timeline], params: []},
 		research: {loads: [refreshEvidence], sections: [evidence], params: ["measure", "other"]},
 		drugs: {loads: [refreshTopics], sections: [topics], params: ["branch", "tmeasure"]},
 		trials: {
@@ -446,7 +463,7 @@
 	var stale = new Set(Object.keys(TABS)); // tabs to load when next opened
 	var tabs = layout.tabs(document.querySelector(".tabs"), openTab);
 	var updateFilters = layout.filters();
-	var startTab = "research"; // from the address bar
+	var startTab = "timeline"; // from the address bar
 
 	// ---- Start up ----
 
@@ -710,6 +727,188 @@
 		stale = new Set(Object.keys(TABS));
 		openTab(tabs.current());
 	}
+
+	// ---- Timeline ----
+
+	function refreshTimeline() {
+		var term = state.term.ui;
+		var chosen = options();
+
+		// Only the papers are needed: the site has none of its pages without them.
+		function orNull(request) {
+			return request.catch(function () { return null; });
+		}
+
+		timeline.load(function () {
+			return Promise.all([
+				api.publicationTypesPerYear(term, chosen),
+				orNull(api.termDollars(term, chosen)),
+				orNull(api.termTrialsBy(term, "phase", chosen)),
+				orNull(api.approvalsPerYear(term, chosen)),
+			]);
+		}, function (answers) {
+			nameTerm(answers[0].term);
+			state.timeline = {papers: answers[0], dollars: answers[1], trials: answers[2], drugs: answers[3], chosen: chosen};
+		});
+	}
+
+	// The rows of the timeline, each with byYear, its values, and missing, the value of a year not in them.
+	function timelineRows(data) {
+		function byYear(items, year, value) {
+			var values = {};
+			items.forEach(function (item) { values[item[year]] = item[value]; });
+			return values;
+		}
+
+		var rows = [];
+
+		if (data.dollars) {
+			rows.push({
+				name: "NIH Dollars", unit: "in NIH dollars", color: util.colorFor(1), format: util.formatDollars, missing: null,
+				byYear: byYear(data.dollars.dollars.filter(function (item) { return item.fiscal_year >= FIRST_NIH_YEAR; }), "fiscal_year", "dollars"),
+			});
+		}
+
+		rows.push({name: "Papers", one: "paper", unit: "papers", color: util.colorFor(3), missing: 0, byYear: byYear(data.papers.counts, "year", "papers")});
+
+		if (data.trials) {
+			rows.push({name: "Clinical Trials Started", one: "clinical trial", unit: "clinical trials", color: util.colorFor(4), missing: 0, byYear: byYear(data.trials.counts, "year", "trials")});
+		}
+
+		if (data.drugs) {
+			var names = {};
+			var counts = {};
+
+			data.drugs.years.forEach(function (item) {
+				names[item.year] = item.drugs.map(titleCase);
+				counts[item.year] = item.drugs.length;
+			});
+			rows.push({name: "Drugs First Approved", one: "newly approved drug", unit: "newly approved drugs", color: util.colorFor(2), missing: 0, byYear: counts, names: names});
+		}
+
+		return rows;
+	}
+
+	function renderTimeline() {
+		var data = state.timeline;
+		var name = data.papers.term.name;
+		var rows = timelineRows(data);
+		var known = [];
+
+		elements.timelineChart.innerHTML = "";
+		elements.timelineTable.innerHTML = "";
+
+		rows.forEach(function (row) {
+			Object.keys(row.byYear).forEach(function (year) {
+				if (row.byYear[year]) {
+					known.push(Number(year));
+				}
+			});
+		});
+
+		var last = data.chosen.endYear || d3.max(known);
+		var first = data.chosen.startYear || Math.min(last, Math.max(FIRST_NIH_YEAR, d3.min(known) || 0));
+
+		if (!known.length) {
+			timeline.empty("There is nothing to show for " + name + " in these years.");
+			return;
+		}
+
+		var missing = [[data.dollars, "NIH dollars"], [data.trials, "clinical trials"], [data.drugs, "drug approvals"]]
+			.filter(function (pair) { return !pair[0]; })
+			.map(function (pair) { return pair[1]; });
+
+		if (missing.length) {
+			var text = missing.length === 3 ? missing[0] + ", " + missing[1] + ", and " + missing[2] : missing.join(" and ");
+			timeline.warn("The server could not load the data on " + text + ", so the timeline leaves them out.");
+		}
+
+		var years = d3.range(first, last + 1);
+
+		rows.forEach(function (row) {
+			row.values = years.map(function (year) {
+				return {year: year, value: row.byYear[year] === undefined ? row.missing : row.byYear[year], names: row.names && row.names[year]};
+			});
+			row.total = d3.sum(row.values, function (d) { return d.value; });
+		});
+
+		var totals = rows.map(function (row) {
+			return (row.format || util.formatNumber)(row.total) + " " + (row.total === 1 && row.one ? row.one : row.unit);
+		});
+
+		elements.timelineMessage.textContent = name + ", " + (first === last ? "in " + first : first + " to " + last) + ": " +
+			(totals.length > 1 ? totals.slice(0, -1).join(", ") + (totals.length > 2 ? "," : "") + " and " : "") + totals[totals.length - 1] + ".";
+
+		timelineChart.draw(elements.timelineChart, rows, {
+			label: rows.map(function (row) { return row.name; }).join(", ") + " per year for " + name,
+			provisionalFrom: state.provisionalFrom,
+		});
+		renderTimelineTable(rows, years, name);
+		renderTimelineNotes(data, name, first);
+	}
+
+	function renderTimelineTable(rows, years, name) {
+		elements.timelineTableTitle.textContent = name + " by Year";
+
+		var table = document.createElement("table");
+		var head = table.createTHead().insertRow();
+
+		addCell(head, "th", "Year");
+		rows.forEach(function (row) { addCell(head, "th", row.name); });
+
+		var body = table.createTBody();
+
+		years.forEach(function (year, index) {
+			// Newest first, as in the other tables of years.
+			var line = body.insertRow(0);
+
+			addCell(line, "td", String(year));
+			rows.forEach(function (row) {
+				var item = row.values[index];
+				var value = item.value === null ? "–" : (row.format || util.formatNumber)(item.value);
+
+				addCell(line, "td", item.names ? value + ": " + item.names.join(", ") : value, row.names ? "text" : "");
+			});
+		});
+
+		elements.timelineTable.appendChild(table);
+	}
+
+	function renderTimelineNotes(data, name, first) {
+		var notes = [
+			"The four rows share the same years, so you can see what came before what. That alone does not show that one led to another: research takes many years to become a drug, and companies and other countries pay for much of it.",
+		];
+
+		if (data.dollars) {
+			notes.push("NIH Dollars are by fiscal year, traced through the papers NIH's projects list, and are not adjusted for inflation. NIH's records start in FY" + FIRST_NIH_YEAR + ".");
+		}
+
+		if (data.trials) {
+			notes.push("Clinical trials are those on ClinicalTrials.gov, which opened in 2000, so earlier years are missing many.");
+		}
+
+		if (data.drugs) {
+			notes.push("A drug counts once, in the year it was first approved for any disease. If that was for another disease, it came to " + name + " later. The Approved Drugs tab lists every one.");
+
+			var earlier = d3.sum(data.drugs.years, function (item) { return item.year < first ? item.drugs.length : 0; });
+
+			if (earlier) {
+				notes.push(util.formatNumber(earlier) + (earlier === 1 ? " drug was" : " drugs were") + " first approved before " + first + ". To see " + (earlier === 1 ? "it" : "them") + ", set From to an earlier year.");
+			}
+
+			if (data.drugs.undated) {
+				notes.push(util.formatNumber(data.drugs.undated) + (data.drugs.undated === 1 ? " approved drug has" : " approved drugs have") + " no known year, so the timeline leaves " + (data.drugs.undated === 1 ? "it" : "them") + " out.");
+			}
+		}
+
+		if (data.chosen.majorOnly) {
+			notes.push("Major Topic Only applies to the papers and the dollars. Trials and drug approvals have no major topics.");
+		}
+
+		panel.notes(elements.timelineNotes, notes);
+	}
+
+	// ---- Research types ----
 
 	function refreshEvidence() {
 		var term = state.term.ui;
@@ -2946,7 +3145,7 @@
 
 		startTab = TABS[params.get("tab")] ? params.get("tab") : Object.keys(TABS).find(function (id) {
 			return TABS[id].params.some(function (name) { return params.has(name); });
-		}) || "research";
+		}) || "timeline";
 	}
 
 	function writeAddress() {
