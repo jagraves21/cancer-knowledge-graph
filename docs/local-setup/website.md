@@ -11,7 +11,7 @@ See [`website/README.md`](../../website/README.md) for what each page shows, and
 
 ## Before You Start
 
-- **Other guides.** Do [Setting Up MeSH](mesh.md), [Setting Up PubMed](pubmed.md), and [Setting Up RePORTER](reporter.md) first. The website reads the DuckDB file each one makes. [Setting Up ClinicalTrials.gov](clinicaltrials.md) is optional: without its file, a notice takes the place of the trial charts, and the rest works.
+- **Other guides.** Do [Setting Up MeSH](mesh.md), [Setting Up PubMed](pubmed.md), and [Setting Up RePORTER](reporter.md) first. The website reads the DuckDB file each one makes. [Setting Up ClinicalTrials.gov](clinicaltrials.md) is optional: without its file, a notice takes the place of the trial charts, and the rest works. So is [Setting Up Drug Approvals](drugs.md): without its files, a notice takes the place of the Approved Drugs tab.
 - **Software.** Python and uv, with the repository installed as in [Setup](../../README.md#setup). Nothing else: Java, Jena, and Fuseki are not needed.
 - **Where to run the commands.** Every command runs from the repository root. The commands are written for macOS and Linux; for Windows, see [Running the Commands on Windows](#running-the-commands-on-windows).
 
@@ -43,7 +43,7 @@ The API's config file says where each database is. [`website/backend/examples/`]
 | `2026-pubmed-10-reporter-quick.toml` | 10% Sample | Quick Build | Fuller paper counts, with one year of NIH dollars. |
 | `2026-pubmed-10-reporter-full.toml` | 10% Sample | Full Build | Charts close to what the full data would show. |
 
-All four use the 2026 MeSH database, and the trials build of the same kind as the RePORTER one: quick with quick, and full with full. Copy the one for your builds to `website/backend/webapp.toml`, such as this one for the two quick builds, which the examples below use:
+All four use the 2026 MeSH database, and the trials build of the same kind as the RePORTER one: quick with quick, and full with full. The drug databases have one build each. Copy the one for your builds to `website/backend/webapp.toml`, such as this one for the two quick builds, which the examples below use:
 
 ```bash
 cp website/backend/examples/2026-pubmed-quick-reporter-quick.toml \
@@ -94,10 +94,10 @@ In another terminal, ask the API which databases it opened:
 curl http://127.0.0.1:8080/api/v1/status
 ```
 
-All four should say `"available":true`, or `false` for `clinicaltrials` if you skipped that guide:
+All six should say `"available":true`, or `false` for `clinicaltrials`, `drugsfda`, and `chembl` if you skipped their guides:
 
 ```json
-{"stores":[{"name":"pubmed","available":true},{"name":"mesh","available":true},{"name":"reporter","available":true},{"name":"clinicaltrials","available":true}]}
+{"stores":[{"name":"pubmed","available":true},{"name":"mesh","available":true},{"name":"reporter","available":true},{"name":"clinicaltrials","available":true},{"name":"drugsfda","available":true},{"name":"chembl","available":true}]}
 ```
 
 Then open <http://127.0.0.1:8080/>, type `lung` in the search box, and pick **Lung Neoplasms**. A chart of papers per year appears, and **Table** above it shows the same numbers as a table. With the quick build the numbers are small and the chart is sparse, which is expected.
@@ -167,10 +167,10 @@ In a third terminal, ask the API which databases it opened:
 curl http://127.0.0.1:8080/api/v1/status
 ```
 
-All four should say `"available":true`, or `false` for `clinicaltrials` if you skipped that guide:
+All six should say `"available":true`, or `false` for `clinicaltrials`, `drugsfda`, and `chembl` if you skipped their guides:
 
 ```json
-{"stores":[{"name":"pubmed","available":true},{"name":"mesh","available":true},{"name":"reporter","available":true},{"name":"clinicaltrials","available":true}]}
+{"stores":[{"name":"pubmed","available":true},{"name":"mesh","available":true},{"name":"reporter","available":true},{"name":"clinicaltrials","available":true},{"name":"drugsfda","available":true},{"name":"chembl","available":true}]}
 ```
 
 Then open <http://127.0.0.1:8000/>, type `lung` in the search box, and pick **Lung Neoplasms**. A chart of papers per year appears with a table under it. The page comes from Python's server, and its data comes from Uvicorn on port 8080.

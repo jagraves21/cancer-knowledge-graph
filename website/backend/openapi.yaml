@@ -48,6 +48,12 @@ info:
     themselves, and `trials/{nct_id}` everything about one of them.
     `cancer-term-trials` counts the trials and papers of every cancer term
     at once.
+
+    ## Drugs
+
+    Use `GET /api/v1/drugs/term-drugs?term=D015464` for the drugs approved
+    for a cancer term, from ChEMBL, with the date of each one's first FDA
+    approval from Drugs@FDA.
   version: 0.1.0
 paths:
   /api/v1/status:
@@ -2479,8 +2485,161 @@ paths:
             application/json:
               example:
                 detail: 'Store ''clinicaltrials'' is unavailable: No file at data/clinicaltrials/build/clinicaltrials.duckdb'
+  /api/v1/drugs/term-drugs:
+    get:
+      tags:
+      - Drugs
+      summary: List the drugs approved for a MeSH term
+      description: 'Returns the drugs ChEMBL lists as approved for the term, or with include_narrower
+        for one below it in the MeSH tree, latest first. Indications that rest only on clinical trials
+        are left out. A drug''s date is its first approval for any disease: the FDA''s day when Drugs@FDA
+        has the drug under one of its names, or else ChEMBL''s year. Neither source says when a drug was
+        approved for each disease.'
+      operationId: get_drugs_term_drugs
+      parameters:
+      - name: term
+        in: query
+        required: true
+        schema:
+          type: string
+          description: MeSH descriptor UI.
+          examples:
+          - D015464
+          title: Term
+        description: MeSH descriptor UI.
+      - name: include_narrower
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Also list drugs for terms below the term in the MeSH tree.
+          default: true
+          title: Include Narrower
+        description: Also list drugs for terms below the term in the MeSH tree.
+      - name: start_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: First approval year to list.
+          title: Start Year
+        description: First approval year to list.
+      - name: end_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: Last approval year to list.
+          title: End Year
+        description: Last approval year to list.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          description: Most drugs to return.
+          default: 25
+          title: Limit
+        description: Most drugs to return.
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          description: Drugs to skip, for the next page.
+          default: 0
+          title: Offset
+        description: Drugs to skip, for the next page.
+      responses:
+        '200':
+          description: A page of the term's approved drugs.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TermDrugsResponse'
+        '404':
+          description: The term is not a MeSH descriptor.
+          content:
+            application/json:
+              example:
+                detail: 'Not a MeSH descriptor: D999999'
+        '422':
+          description: No term, a malformed UI, start_year after end_year, or a limit out of range.
+          content:
+            application/json:
+              example:
+                detail: start_year (2020) is after end_year (2010)
+        '503':
+          description: The chembl or mesh store is not configured or could not be opened.
+          content:
+            application/json:
+              example:
+                detail: 'Store ''chembl'' is unavailable: No file at data/chembl/build/chembl.duckdb'
 components:
   schemas:
+    ApprovedDrugModel:
+      properties:
+        chembl_id:
+          type: string
+          title: Chembl Id
+          description: ChEMBL's ID for the drug without its salt.
+          examples:
+          - CHEMBL941
+        name:
+          type: string
+          title: Name
+          description: ChEMBL's name for the drug.
+          examples:
+          - IMATINIB
+        kind:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Kind
+          description: Kind of molecule, when ChEMBL knows it.
+          examples:
+          - Small molecule
+        year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Year
+          description: 'Year of the drug''s first approval for any disease: the FDA''s, or else ChEMBL''s,
+            which can be another country''s.'
+          examples:
+          - 2001
+        fda:
+          anyOf:
+          - $ref: '#/components/schemas/FdaApprovalModel'
+          - type: 'null'
+          description: The FDA's first approval of the drug; null when Drugs@FDA does not have it, as
+            for cell and gene therapies.
+        cancers:
+          items:
+            $ref: '#/components/schemas/NamedTermModel'
+          type: array
+          title: Cancers
+          description: The cancers it is approved for, at or below the term.
+      type: object
+      required:
+      - chembl_id
+      - name
+      - kind
+      - year
+      - fda
+      - cancers
+      title: ApprovedDrugModel
     BreakdownYearModel:
       properties:
         year:
@@ -2988,6 +3147,34 @@ components:
       - total
       - counts
       title: EvidenceGroupModel
+    FdaApprovalModel:
+      properties:
+        date:
+          type: string
+          title: Date
+          description: The day of the FDA's first approval of the drug.
+          examples:
+          - '2001-05-10'
+        appl_no:
+          type: string
+          title: Appl No
+          description: The FDA's number for that application.
+          examples:
+          - '021335'
+        brand:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Brand
+          description: The name that application's product is sold under.
+          examples:
+          - GLEEVEC
+      type: object
+      required:
+      - date
+      - appl_no
+      - brand
+      title: FdaApprovalModel
     FunderSeriesModel:
       properties:
         name:
@@ -4365,6 +4552,79 @@ components:
       - projects
       - dollars
       title: TermDollarsResponse
+    TermDrugsResponse:
+      properties:
+        term:
+          $ref: '#/components/schemas/NamedTermModel'
+          description: The term.
+        include_narrower:
+          type: boolean
+          title: Include Narrower
+          description: Whether drugs for narrower terms were included.
+          examples:
+          - true
+        start_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Start Year
+          description: First approval year asked for, if any.
+          examples:
+          - 2000
+        end_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: End Year
+          description: Last approval year asked for, if any.
+          examples:
+          - 2026
+        fda_available:
+          type: boolean
+          title: Fda Available
+          description: Whether the drugsfda store is open; without it every year is ChEMBL's.
+          examples:
+          - true
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          description: The term's drugs in the range.
+          examples:
+          - 42
+        undated:
+          type: integer
+          minimum: 0.0
+          title: Undated
+          description: The term's drugs with no known year. They come last, or are left out when a range
+            is asked for.
+          examples:
+          - 1
+        offset:
+          type: integer
+          minimum: 0.0
+          title: Offset
+          description: Drugs skipped before these.
+          examples:
+          - 0
+        drugs:
+          items:
+            $ref: '#/components/schemas/ApprovedDrugModel'
+          type: array
+          title: Drugs
+          description: Drugs, latest first approval first, up to limit.
+      type: object
+      required:
+      - term
+      - include_narrower
+      - start_year
+      - end_year
+      - fda_available
+      - total
+      - undated
+      - offset
+      - drugs
+      title: TermDrugsResponse
     TermFundingModel:
       properties:
         ui:
@@ -6187,3 +6447,5 @@ tags:
   description: NIH's awards and the dollars behind them.
 - name: ClinicalTrials.gov
   description: Clinical trials of cancer terms.
+- name: Drugs
+  description: Drugs approved for cancer terms.

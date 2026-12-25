@@ -44,6 +44,12 @@ drugs or techniques its trials test most, `term-trials` the trials
 themselves, and `trials/{nct_id}` everything about one of them.
 `cancer-term-trials` counts the trials and papers of every cancer term
 at once.
+
+## Drugs
+
+Use `GET /api/v1/drugs/term-drugs?term=D015464` for the drugs approved
+for a cancer term, from ChEMBL, with the date of each one's first FDA
+approval from Drugs@FDA.
 """
 
 OPENAPI_TAGS = [
@@ -62,5 +68,9 @@ OPENAPI_TAGS = [
 	{
 		"name": "ClinicalTrials.gov",
 		"description": "Clinical trials of cancer terms.",
+	},
+	{
+		"name": "Drugs",
+		"description": "Drugs approved for cancer terms.",
 	},
 ]

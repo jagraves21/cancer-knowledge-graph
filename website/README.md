@@ -43,13 +43,13 @@ The website only reads data. It never downloads or builds any, and it opens ever
 | Home (`index.html`) | What the site is about, and examples that open the other pages. | None, though it says so when MeSH or PubMed is missing |
 | Trends (`trends.html`) | Papers, NIH dollars, and clinical trials per year for the cancer terms you pick. | MeSH, PubMed, RePORTER, and ClinicalTrials.gov |
 | Breakdown (`breakdown.html`) | A term's papers per year, split by its subterms. | MeSH and PubMed |
-| Profile (`profile.html`) | A term's kinds of research, drugs, techniques, clinical trials, and funders, and where its NIH dollars go, each on its own tab. | MeSH, PubMed, RePORTER, and ClinicalTrials.gov |
+| Profile (`profile.html`) | A term's kinds of research, drugs, techniques, clinical trials, approved drugs, and funders, and where its NIH dollars go, each on its own tab. | MeSH, PubMed, RePORTER, ClinicalTrials.gov, ChEMBL, and Drugs@FDA |
 | Landscape (`landscape.html`) | Every cancer term at once: which are growing, how they rank, what NIH spends on them, and how much they are tested in trials, each on its own tab. | MeSH, PubMed, RePORTER, and ClinicalTrials.gov |
 | Tree (`tree.html`) | Where each term sits in the MeSH tree, as an outline or a radial tree of one branch. | MeSH and PubMed |
 
 ## Files the Website Uses
 
-The website reads four DuckDB files. Its config file, `website/backend/webapp.toml`, says where each one is. [`backend/examples/`](backend/examples/) has one to copy for every pair of PubMed and RePORTER builds in the guides.
+The website reads six DuckDB files. Its config file, `website/backend/webapp.toml`, says where each one is. [`backend/examples/`](backend/examples/) has one to copy for every pair of PubMed and RePORTER builds in the guides.
 
 | Database | Made By | Tables It Reads | What They Are For |
 |---|---|---|---|
@@ -57,6 +57,8 @@ The website reads four DuckDB files. Its config file, `website/backend/webapp.to
 | `pubmed.duckdb` | [Setting Up PubMed](../docs/local-setup/pubmed.md) | `articles` and `article_mesh` | Counting papers by year, term, kind of research, and funder. |
 | `reporter.duckdb` | [Setting Up RePORTER](../docs/local-setup/reporter.md) | `projects`, `project_publications`, and `clinical_studies` | NIH's dollars, who received them, and the papers and clinical trials of each project. |
 | `clinicaltrials.duckdb` | [Setting Up ClinicalTrials.gov](../docs/local-setup/clinicaltrials.md) | `trials`, `trial_mesh`, `trial_interventions`, `trial_publications`, and `trial_grants` | Counting clinical trials by year, term, phase, status, sponsor, treatment, and country, and those that reported results, and showing each one with its treatments, papers, and grants. |
+| `chembl.duckdb` | [Setting Up Drug Approvals](../docs/local-setup/drugs.md) | `drugs`, `drug_names`, `drug_indications`, and `indication_refs` | Listing the drugs approved for each cancer. |
+| `drugsfda.duckdb` | [Setting Up Drug Approvals](../docs/local-setup/drugs.md) | `applications` and `products` | The day the FDA first approved each of those drugs. |
 
 ## Files the Website Ignores
 
@@ -67,7 +69,7 @@ These files are built too, but no page or API route in the current version reads
 | `rdf/*.nt.gz`, and the Jena database and Fuseki server made from them | [Setting Up PubMed](../docs/local-setup/pubmed.md) | Querying the cancer papers as a graph, with SPARQL. If you only want the website, skip the Jena and Fuseki steps. |
 | `latest` in `pubmed.duckdb` | [Setting Up PubMed](../docs/local-setup/pubmed.md) | Which input file each paper's newest record came from. |
 | `patents` in `reporter.duckdb` | [Setting Up RePORTER](../docs/local-setup/reporter.md) | The patents NIH ties to each project. |
-| `drugsfda.duckdb` and `chembl.duckdb` | [Setting Up Drug Approvals](../docs/local-setup/drugs.md) | The FDA's drug approvals, and the diseases each drug treats. |
+| `submissions` in `drugsfda.duckdb` | [Setting Up Drug Approvals](../docs/local-setup/drugs.md) | Every approval and later change of each application. |
 | `database_info` in every database | Every Guide | What each database was built from, for people to check. |
 | The Parquet files and `build.json` | Every Guide | Making the DuckDB files. The website does not open them itself. |
 | `neoplasms.txt` | [Setting Up MeSH](../docs/local-setup/mesh.md) | Choosing which papers go into the RDF when PubMed is built. |
@@ -83,3 +85,5 @@ The server still starts, and `/api/v1/status` says which database is down.
 | `mesh.duckdb` or `pubmed.duckdb` | No page can show its data. |
 | `reporter.duckdb` | Breakdown and Tree work in full. On Trends, Profile, and Landscape, a notice takes the place of the parts about NIH projects and dollars, and the rest works. |
 | `clinicaltrials.duckdb` | On Trends, a notice takes the place of the chart when Show is Trials or % of Cancer Trials. On Profile, one takes the place of the Clinical Trials tab. Everything else works. |
+| `chembl.duckdb` | On Profile, a notice takes the place of the Approved Drugs tab. Everything else works. |
+| `drugsfda.duckdb` | On Profile, the Approved Drugs tab has only the year of each approval, from ChEMBL. Everything else works. |
