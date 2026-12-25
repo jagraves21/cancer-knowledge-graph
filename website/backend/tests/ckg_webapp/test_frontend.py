@@ -180,6 +180,7 @@ def test_api_paths_used_by_the_page_exist(client_for):
 		"/clinicaltrials/term-trials",
 		"/clinicaltrials/term-trials-by",
 		"/clinicaltrials/trials-per-year",
+		"/drugs/approvals-per-year",
 		"/drugs/term-drugs",
 	):
 		assert f'"{route}"' in script

@@ -53,7 +53,8 @@ info:
 
     Use `GET /api/v1/drugs/term-drugs?term=D015464` for the drugs approved
     for a cancer term, from ChEMBL, with the date of each one's first FDA
-    approval from Drugs@FDA.
+    approval from Drugs@FDA, and `approvals-per-year` for the same drugs by
+    year.
   version: 0.1.0
 paths:
   /api/v1/status:
@@ -2586,6 +2587,83 @@ paths:
             application/json:
               example:
                 detail: 'Store ''chembl'' is unavailable: No file at data/chembl/build/chembl.duckdb'
+  /api/v1/drugs/approvals-per-year:
+    get:
+      tags:
+      - Drugs
+      summary: Name the drugs first approved each year for a MeSH term
+      description: Returns the drugs term-drugs lists for the term, by the year of each one's first approval
+        for any disease. Years with none are left out, and so are drugs with no known year.
+      operationId: get_drugs_approvals_per_year
+      parameters:
+      - name: term
+        in: query
+        required: true
+        schema:
+          type: string
+          description: MeSH descriptor UI.
+          examples:
+          - D015464
+          title: Term
+        description: MeSH descriptor UI.
+      - name: include_narrower
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Also count drugs for terms below the term in the MeSH tree.
+          default: true
+          title: Include Narrower
+        description: Also count drugs for terms below the term in the MeSH tree.
+      - name: start_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: First approval year to count.
+          title: Start Year
+        description: First approval year to count.
+      - name: end_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: Last approval year to count.
+          title: End Year
+        description: Last approval year to count.
+      responses:
+        '200':
+          description: The term's approved drugs by year.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DrugApprovalsPerYearResponse'
+        '404':
+          description: The term is not a MeSH descriptor.
+          content:
+            application/json:
+              example:
+                detail: 'Not a MeSH descriptor: D999999'
+        '422':
+          description: No term, a malformed UI, start_year after end_year, or a limit out of range.
+          content:
+            application/json:
+              example:
+                detail: start_year (2020) is after end_year (2010)
+        '503':
+          description: The chembl or mesh store is not configured or could not be opened.
+          content:
+            application/json:
+              example:
+                detail: 'Store ''chembl'' is unavailable: No file at data/chembl/build/chembl.duckdb'
 components:
   schemas:
     ApprovedDrugModel:
@@ -3103,6 +3181,70 @@ components:
       - institutes
       - other_institutes
       title: DollarsPerYearResponse
+    DrugApprovalsPerYearResponse:
+      properties:
+        term:
+          $ref: '#/components/schemas/NamedTermModel'
+          description: The term.
+        include_narrower:
+          type: boolean
+          title: Include Narrower
+          description: Whether drugs for narrower terms were included.
+          examples:
+          - true
+        start_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Start Year
+          description: First approval year asked for, if any.
+          examples:
+          - 2000
+        end_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: End Year
+          description: Last approval year asked for, if any.
+          examples:
+          - 2026
+        fda_available:
+          type: boolean
+          title: Fda Available
+          description: Whether the drugsfda store is open; without it every year is ChEMBL's.
+          examples:
+          - true
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          description: The term's drugs in the range, as in term-drugs.
+          examples:
+          - 9
+        undated:
+          type: integer
+          minimum: 0.0
+          title: Undated
+          description: The term's drugs with no known year, which are in no year here.
+          examples:
+          - 0
+        years:
+          items:
+            $ref: '#/components/schemas/YearDrugsModel'
+          type: array
+          title: Years
+          description: Years with a first approval, oldest first.
+      type: object
+      required:
+      - term
+      - include_narrower
+      - start_year
+      - end_year
+      - fda_available
+      - total
+      - undated
+      - years
+      title: DrugApprovalsPerYearResponse
     EvidenceGroupModel:
       properties:
         id:
@@ -6350,6 +6492,27 @@ components:
       - fiscal_year
       - dollars
       title: YearDollarsModel
+    YearDrugsModel:
+      properties:
+        year:
+          type: integer
+          title: Year
+          description: Year of first approval.
+          examples:
+          - 2001
+        drugs:
+          items:
+            type: string
+          type: array
+          title: Drugs
+          description: Names of the drugs first approved that year.
+          examples:
+          - - IMATINIB
+      type: object
+      required:
+      - year
+      - drugs
+      title: YearDrugsModel
     YearInvestigatorsModel:
       properties:
         fiscal_year:
