@@ -1,0 +1,45 @@
+import pytest
+
+from ckg_chembl.download import RESOURCES, ChemblClient
+
+
+class Reply:
+	def __init__(self, body):
+		self.body = body
+
+	def get(self, url, params=None):
+		return self.body
+
+
+def test_release(site):
+	assert site.client().release() == ("ChEMBL_37", "2026-05-01")
+
+
+def test_pages(site):
+	records, total = site.client().page(RESOURCES[0], 240, 100)
+
+	assert (len(records), total) == (10, 250)
+	assert set(records[0]) == set(RESOURCES[0].fields)
+	assert site.client().count(RESOURCES[1]) == 120
+
+
+@pytest.mark.parametrize("body, message", [
+	(b"<html>Sorry</html>", "did not send JSON"),
+	(b"[]", "did not send a JSON object"),
+	(b"{}", "sent no molecules"),
+])
+def test_an_unexpected_reply_is_an_error(body, message):
+	with pytest.raises(ValueError, match=message):
+		ChemblClient("http://site.test/", Reply(body)).page(RESOURCES[0], 0, 100)
+
+
+@pytest.mark.network
+def test_the_real_site():
+	client = ChemblClient()
+
+	assert client.release()[0].startswith("ChEMBL_")
+
+	for resource in RESOURCES:
+		records, total = client.page(resource, 0, 2)
+		assert total > 1000
+		assert set(resource.fields) <= set(records[0])
