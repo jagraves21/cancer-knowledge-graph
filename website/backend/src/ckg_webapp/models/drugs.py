@@ -1,0 +1,60 @@
+from pydantic import (
+	BaseModel,
+	Field,
+)
+
+from .breakdown import NamedTermModel
+
+
+class FdaApprovalModel(BaseModel):
+	date: str = Field(description="The day of the FDA's first approval of the drug.", examples=["2001-05-10"])
+
+	appl_no: str = Field(description="The FDA's number for that application.", examples=["021335"])
+
+	brand: str | None = Field(description="The name that application's product is sold under.", examples=["GLEEVEC"])
+
+
+class ApprovedDrugModel(BaseModel):
+	chembl_id: str = Field(description="ChEMBL's ID for the drug without its salt.", examples=["CHEMBL941"])
+
+	name: str = Field(description="ChEMBL's name for the drug.", examples=["IMATINIB"])
+
+	kind: str | None = Field(description="Kind of molecule, when ChEMBL knows it.", examples=["Small molecule"])
+
+	year: int | None = Field(
+		description="Year of the drug's first approval for any disease: the FDA's, or else ChEMBL's, which can be another country's.",
+		examples=[2001],
+	)
+
+	fda: FdaApprovalModel | None = Field(
+		description="The FDA's first approval of the drug; null when Drugs@FDA does not have it, as for cell and gene therapies.",
+	)
+
+	cancers: list[NamedTermModel] = Field(description="The cancers it is approved for, at or below the term.")
+
+
+class TermDrugsResponse(BaseModel):
+	term: NamedTermModel = Field(description="The term.")
+
+	include_narrower: bool = Field(description="Whether drugs for narrower terms were included.", examples=[True])
+
+	start_year: int | None = Field(description="First approval year asked for, if any.", examples=[2000])
+
+	end_year: int | None = Field(description="Last approval year asked for, if any.", examples=[2026])
+
+	fda_available: bool = Field(
+		description="Whether the drugsfda store is open; without it every year is ChEMBL's.",
+		examples=[True],
+	)
+
+	total: int = Field(ge=0, description="The term's drugs in the range.", examples=[42])
+
+	undated: int = Field(
+		ge=0,
+		description="The term's drugs with no known year. They come last, or are left out when a range is asked for.",
+		examples=[1],
+	)
+
+	offset: int = Field(ge=0, description="Drugs skipped before these.", examples=[0])
+
+	drugs: list[ApprovedDrugModel] = Field(description="Drugs, latest first approval first, up to limit.")

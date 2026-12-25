@@ -4,6 +4,7 @@
 #	PubMed:             the 2026 10% sample (pubmed.md)
 #	RePORTER:           the full build (reporter.md)
 #	ClinicalTrials.gov: the full build (clinicaltrials.md)
+#	Drugs@FDA, ChEMBL:  the builds in drugs.md
 #
 # Copy this file to website/backend/webapp.toml. There is nothing to edit
 # if you used the paths in the guides:
@@ -29,3 +30,11 @@ path = "data/reporter/build/reporter.duckdb"
 [stores.clinicaltrials]
 kind = "duckdb"
 path = "data/clinicaltrials/build/clinicaltrials.duckdb"
+
+[stores.drugsfda]
+kind = "duckdb"
+path = "data/drugsfda/build/drugsfda.duckdb"
+
+[stores.chembl]
+kind = "duckdb"
+path = "data/chembl/build/chembl.duckdb"

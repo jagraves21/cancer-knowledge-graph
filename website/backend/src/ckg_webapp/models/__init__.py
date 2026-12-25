@@ -10,6 +10,11 @@ from .cotopics import (
 	CoTopicsResponse,
 	TopicSeriesModel,
 )
+from .drugs import (
+	ApprovedDrugModel,
+	FdaApprovalModel,
+	TermDrugsResponse,
+)
 from .evidence import (
 	EvidenceGroupModel,
 	PublicationTypesPerYearResponse,
@@ -105,6 +110,9 @@ from .status import (
 
 
 __all__ = [
+	"ApprovedDrugModel",
+	"FdaApprovalModel",
+	"TermDrugsResponse",
 	"CancerTermTrialsModel",
 	"CancerTermTrialsResponse",
 	"ProjectPaperModel",

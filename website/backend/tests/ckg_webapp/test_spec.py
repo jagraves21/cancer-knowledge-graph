@@ -42,6 +42,7 @@ def test_documents_every_route():
 		"/api/v1/clinicaltrials/term-trials-by",
 		"/api/v1/clinicaltrials/trials/{nct_id}",
 		"/api/v1/clinicaltrials/trials-per-year",
+		"/api/v1/drugs/term-drugs",
 		"/api/v1/reporter/cancer-categories",
 		"/api/v1/reporter/dollars-per-year",
 		"/api/v1/reporter/projects/{core_project_num}",
