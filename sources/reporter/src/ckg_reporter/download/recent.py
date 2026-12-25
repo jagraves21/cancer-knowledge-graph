@@ -122,7 +122,8 @@ def _fetch_year(api, manifest, fiscal_year, rate, salt, progress):
 	progress.begin(total, "project", name=f"FY{fiscal_year}")
 
 	try:
-		projects = list({(project["appl_id"], project.get("subproject_id")): project for project in api.iter_projects(criteria, progress=progress.step)}.values())
+		found = api.iter_projects(criteria, progress=progress.step, received=progress.received)
+		projects = list({(project["appl_id"], project.get("subproject_id")): project for project in found}.values())
 	finally:
 		progress.end()
 

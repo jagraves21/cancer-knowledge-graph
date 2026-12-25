@@ -6,6 +6,7 @@ from datetime import date
 import pytest
 
 from ckg_utils.http import HTTPTransport
+from ckg_utils.progress import Progress
 from ckg_reporter.builder import PROJECTS_NAME, build
 from ckg_reporter.download import ApiClient, Manifest, SampleMismatchError, current_fiscal_year, fetch_recent, recent_fiscal_years
 from ckg_reporter.download.recent import PROJECT_HEADER
@@ -13,6 +14,20 @@ from ckg_reporter.sample import keep_project
 
 from ..conftest import Site, entry, project_csv
 from .fake_api import FakeApi, project
+
+
+class RecordingProgress(Progress):
+	"""Adds up the steps and the bytes received."""
+
+	def __init__(self):
+		self.steps = 0
+		self.bytes = 0
+
+	def step(self, amount=1):
+		self.steps += amount
+
+	def received(self, amount):
+		self.bytes += amount
 
 
 def client(fake):
@@ -37,6 +52,17 @@ def test_recent_years_follow_the_newest_exporter_file(tmp_path):
 
 	assert recent_fiscal_years(Manifest.load(site.root), date(2026, 12, 18)) == [2026, 2027]
 	assert recent_fiscal_years(Manifest(tmp_path / "empty"), date(2026, 12, 18)) == [2027]
+
+
+def test_progress_counts_projects_and_bytes(tmp_path):
+	progress = RecordingProgress()
+
+	with FakeApi([project(number, 2026, "2026-09-12T17:04:08") for number in range(1, 4)]) as fake:
+		fetch_recent(client(fake), tmp_path / "out", fiscal_years=[2026], progress=progress)
+
+	assert progress.steps == 3
+	# The first reply is the total, asked for before the bar starts.
+	assert progress.bytes == sum(fake.sent[1:]) > 0
 
 
 def test_writes_the_year_in_exporters_layout(tmp_path):

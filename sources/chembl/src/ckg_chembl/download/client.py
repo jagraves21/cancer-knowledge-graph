@@ -102,24 +102,27 @@ class ChemblClient:
 
 		return total
 
-	def page(self, resource, offset, limit):
-		"""``limit`` records of ``resource`` from ``offset`` on, and how many there are in all."""
+	def page(self, resource, offset, limit, *, received=None):
+		"""``limit`` records of ``resource`` from ``offset`` on, and how many there are in all.
+
+		``received``, if given, is called with the size of the reply in bytes.
+		"""
 		reply = self._get(f"{resource.name}.json", {
 			**resource.filters,
 			"only": ",".join(resource.fields),
 			"order_by": resource.key,
 			"limit": limit,
 			"offset": offset,
-		})
+		}, received)
 
 		try:
 			return reply[resource.records], reply["page_meta"]["total_count"]
 		except (KeyError, TypeError) as error:
 			raise ValueError(f"{self.base_url}{resource.name}.json sent no {resource.records}") from error
 
-	def _get(self, path, params=None):
+	def _get(self, path, params=None, received=None):
 		url = self.base_url + path
-		body = self.transport.get(url, params=params)
+		body = self.transport.get(url, params=params, received=received)
 
 		try:
 			reply = json.loads(body)

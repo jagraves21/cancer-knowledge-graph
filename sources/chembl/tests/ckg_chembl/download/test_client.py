@@ -7,7 +7,7 @@ class Reply:
 	def __init__(self, body):
 		self.body = body
 
-	def get(self, url, params=None):
+	def get(self, url, params=None, received=None):
 		return self.body
 
 

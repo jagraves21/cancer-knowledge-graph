@@ -1,6 +1,7 @@
 import json
 
 import pytest
+from ckg_utils.progress import Progress
 
 from ckg_clinicaltrials.download import (
 	STUDIES_NAME,
@@ -12,6 +13,20 @@ from ckg_clinicaltrials.download import (
 from ckg_clinicaltrials.sample import UnexpectedFileError, keep_trial
 
 from ..conftest import encode, study, studies_zip, read_zip
+
+
+class RecordingProgress(Progress):
+	"""Adds up the steps and the bytes received."""
+
+	def __init__(self):
+		self.steps = 0
+		self.bytes = 0
+
+	def step(self, amount=1):
+		self.steps += amount
+
+	def received(self, amount):
+		self.bytes += amount
 
 
 def names(root):
@@ -77,6 +92,14 @@ def test_years_come_from_the_search_in_the_same_layout(client, site, tmp_path):
 
 	assert len(files) == 100
 	assert files["01/NCT00000001.json"] == encode(study(1, 2024))
+
+
+def test_progress_of_years_counts_pages_and_bytes(client, tmp_path):
+	progress = RecordingProgress()
+	fetch_mirror(client, tmp_path, first_year=2024, last_year=2024, progress=progress)
+
+	assert progress.steps == 1
+	assert progress.bytes == len(encode({"studies": [study(number, 2024) for number in range(1, 200, 2)]}))
 
 
 def test_years_can_be_sampled(client, tmp_path):

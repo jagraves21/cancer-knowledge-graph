@@ -29,8 +29,8 @@ def fetch_recent(client, root, start, end, *, rate=None, salt="", now=None, prog
 	bulk sampler. E-utilities does not report deletions; those arrive
 	with the next bulk update file.
 
-	``progress`` (a ``ckg_utils.progress.Progress``) counts PMIDs as
-	each batch is fetched.
+	``progress`` (a ``ckg_utils.progress.Progress``) counts PMIDs
+	and bytes as each batch is fetched.
 
 	Returns:
 		The path of the file written, or ``None`` if nothing changed.
@@ -59,7 +59,7 @@ def fetch_recent(client, root, start, end, *, rate=None, salt="", now=None, prog
 	progress.begin(len(pmids), "PMID")
 
 	try:
-		for batch, document in client.iter_fetch_batches(pmids):
+		for batch, document in client.iter_fetch_batches(pmids, received=progress.received):
 			if writer is None:
 				doctype = find_doctype(document[:4096])
 				check_dtd(doctype, "E-utilities")

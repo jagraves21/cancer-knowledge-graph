@@ -56,13 +56,15 @@ class FakeApi:
 
 	It honours ``fiscal_years`` and ``date_added`` (``to_date`` given as a
 	bare date means midnight at its start, as on NIH's site) and refuses
-	an ``offset`` past ``max_offset``. Each request body is recorded.
+	an ``offset`` past ``max_offset``. Each request body is recorded,
+	and the size of each reply.
 	"""
 
 	def __init__(self, projects, max_offset=14_999):
 		self.projects = projects
 		self.max_offset = max_offset
 		self.requests = []
+		self.sent = []
 		api = self
 
 		class Handler(BaseHTTPRequestHandler):
@@ -82,6 +84,7 @@ class FakeApi:
 
 			def _reply(self, status, value):
 				data = json.dumps(value).encode()
+				api.sent.append(len(data))
 				self.send_response(status)
 				self.send_header("Content-Type", "application/json")
 				self.send_header("Content-Length", str(len(data)))

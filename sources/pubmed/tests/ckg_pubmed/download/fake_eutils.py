@@ -30,6 +30,7 @@ class FakeEutils:
 		self.error = error
 		self.searches = []
 		self.fetches = []
+		self.fetched_bytes = 0
 
 	def get(self, url, params=None):
 		assert url.endswith("esearch.fcgi")
@@ -55,7 +56,7 @@ class FakeEutils:
 
 		return f"<eSearchResult><Count>{len(matches)}</Count><IdList>{ids}</IdList></eSearchResult>".encode()
 
-	def post(self, url, params=None):
+	def post(self, url, params=None, received=None):
 		assert url.endswith("efetch.fcgi")
 
 		pmids = params["id"].split(",")
@@ -63,10 +64,16 @@ class FakeEutils:
 
 		articles = "\n".join(_TEMPLATE.replace("99000002", pmid) for pmid in pmids if pmid in self.records)
 
-		return (
+		document = (
 			f'<?xml version="1.0" encoding="utf-8"?>\n{DOCTYPE}\n'
 			f"<PubmedArticleSet>\n{articles}\n</PubmedArticleSet>\n"
 		).encode()
+		self.fetched_bytes += len(document)
+
+		if received is not None:
+			received(len(document))
+
+		return document
 
 
 def _day(text):

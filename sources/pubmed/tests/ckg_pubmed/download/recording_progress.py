@@ -8,6 +8,7 @@ class RecordingProgress(Progress):
 		self.total = None
 		self.unit = None
 		self.steps = 0
+		self.bytes = 0
 		self.items = {}
 		self.ended = False
 		self._current = None
@@ -18,6 +19,9 @@ class RecordingProgress(Progress):
 
 	def step(self, amount=1):
 		self.steps += amount
+
+	def received(self, amount):
+		self.bytes += amount
 
 	def start_item(self, name, total=None):
 		self._current = name
