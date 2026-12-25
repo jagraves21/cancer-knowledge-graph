@@ -58,3 +58,34 @@ class TermDrugsResponse(BaseModel):
 	offset: int = Field(ge=0, description="Drugs skipped before these.", examples=[0])
 
 	drugs: list[ApprovedDrugModel] = Field(description="Drugs, latest first approval first, up to limit.")
+
+
+class YearDrugsModel(BaseModel):
+	year: int = Field(description="Year of first approval.", examples=[2001])
+
+	drugs: list[str] = Field(description="Names of the drugs first approved that year.", examples=[["IMATINIB"]])
+
+
+class DrugApprovalsPerYearResponse(BaseModel):
+	term: NamedTermModel = Field(description="The term.")
+
+	include_narrower: bool = Field(description="Whether drugs for narrower terms were included.", examples=[True])
+
+	start_year: int | None = Field(description="First approval year asked for, if any.", examples=[2000])
+
+	end_year: int | None = Field(description="Last approval year asked for, if any.", examples=[2026])
+
+	fda_available: bool = Field(
+		description="Whether the drugsfda store is open; without it every year is ChEMBL's.",
+		examples=[True],
+	)
+
+	total: int = Field(ge=0, description="The term's drugs in the range, as in term-drugs.", examples=[9])
+
+	undated: int = Field(
+		ge=0,
+		description="The term's drugs with no known year, which are in no year here.",
+		examples=[0],
+	)
+
+	years: list[YearDrugsModel] = Field(description="Years with a first approval, oldest first.")

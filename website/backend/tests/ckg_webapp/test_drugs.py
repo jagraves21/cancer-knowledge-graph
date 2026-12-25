@@ -20,6 +20,7 @@ from .conftest import settings_for
 
 
 TERM_DRUGS = "/api/v1/drugs/term-drugs"
+PER_YEAR = "/api/v1/drugs/approvals-per-year"
 
 NEOPLASMS = "D009369"
 LUNG = "D008175"
@@ -163,20 +164,40 @@ def test_a_term_without_drugs(client):
 	assert get(client, "D001943")[0]["total"] == 0
 
 
+def test_approvals_per_year_have_the_same_drugs(client):
+	body = client.get(PER_YEAR, params={"term": LUNG}).json()
+
+	assert body["term"] == {"ui": LUNG, "name": "Lung Neoplasms"}
+	assert (body["total"], body["undated"], body["fda_available"]) == (4, 1, True)
+	assert body["years"] == [
+		{"year": 2003, "drugs": ["GEFITINIB"]},
+		{"year": 2014, "drugs": ["PEMBROLIZUMAB"]},
+		{"year": 2020, "drugs": ["GEFTWIN"]},
+	]
+
+	body = client.get(PER_YEAR, params={"term": LUNG, "start_year": 2010, "end_year": 2015}).json()
+	assert (body["total"], [item["year"] for item in body["years"]]) == (1, [2014])
+
+
+@pytest.mark.parametrize("route", [TERM_DRUGS, PER_YEAR])
 @pytest.mark.parametrize(
 	("params", "status"),
 	[
 		({}, 422),
 		({"term": "lung"}, 422),
-		({"term": LUNG, "limit": 0}, 422),
-		({"term": LUNG, "limit": 101}, 422),
 		({"term": LUNG, "start_year": 2022, "end_year": 2020}, 422),
 		({"term": "D999999"}, 404),
 	],
 )
-def test_bad_requests(client, params, status):
-	assert client.get(TERM_DRUGS, params=params).status_code == status
+def test_bad_requests(client, route, params, status):
+	assert client.get(route, params=params).status_code == status
 
 
-def test_needs_the_chembl_store(stores, client_for):
-	assert client_for(settings_for(**stores)).get(TERM_DRUGS, params={"term": LUNG}).status_code == 503
+@pytest.mark.parametrize("limit", [0, 101])
+def test_limits(client, limit):
+	assert client.get(TERM_DRUGS, params={"term": LUNG, "limit": limit}).status_code == 422
+
+
+@pytest.mark.parametrize("route", [TERM_DRUGS, PER_YEAR])
+def test_needs_the_chembl_store(stores, client_for, route):
+	assert client_for(settings_for(**stores)).get(route, params={"term": LUNG}).status_code == 503

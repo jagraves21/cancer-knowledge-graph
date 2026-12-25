@@ -49,7 +49,8 @@ at once.
 
 Use `GET /api/v1/drugs/term-drugs?term=D015464` for the drugs approved
 for a cancer term, from ChEMBL, with the date of each one's first FDA
-approval from Drugs@FDA.
+approval from Drugs@FDA, and `approvals-per-year` for the same drugs by
+year.
 """
 
 OPENAPI_TAGS = [

@@ -58,12 +58,32 @@
 		<div id="message" class="page-message" aria-live="polite"></div>
 
 		<div class="tabs scroll-x" role="tablist" aria-label="Parts of the profile">
+			<button type="button" role="tab" id="timeline-tab" data-tab="timeline" aria-controls="timeline-tab-panel">Timeline</button>
 			<button type="button" role="tab" id="research-tab" data-tab="research" aria-controls="research-tab-panel">Research Types</button>
 			<button type="button" role="tab" id="drugs-tab" data-tab="drugs" aria-controls="drugs-tab-panel">Drugs and Techniques</button>
 			<button type="button" role="tab" id="trials-tab" data-tab="trials" aria-controls="trials-tab-panel">Clinical Trials</button>
 			<button type="button" role="tab" id="approved-tab" data-tab="approved" aria-controls="approved-tab-panel">Approved Drugs</button>
 			<button type="button" role="tab" id="funding-tab" data-tab="funding" aria-controls="funding-tab-panel">Funding</button>
 			<button type="button" role="tab" id="papers-tab" data-tab="papers" aria-controls="papers-tab-panel">Papers and Grants</button>
+		</div>
+
+		<div id="timeline-tab-panel" class="tab-panel" role="tabpanel" aria-labelledby="timeline-tab" hidden>
+			<section id="timeline-panel" class="panel" aria-labelledby="timeline-title">
+				<div class="panel-head">
+					<h2 id="timeline-title">From Dollars to Drugs</h2>
+				</div>
+				<div class="panel-body">
+					<p id="timeline-message" class="summary"></p>
+					<div class="view-chart">
+						<div id="timeline-chart" class="chart"></div>
+					</div>
+					<div class="view-table">
+						<h3 id="timeline-table-title">By Year</h3>
+						<div id="timeline-table" class="table-wrap"></div>
+					</div>
+					<div id="timeline-notes" class="notes"></div>
+				</div>
+			</section>
 		</div>
 
 		<div id="research-tab-panel" class="tab-panel" role="tabpanel" aria-labelledby="research-tab" hidden>
@@ -538,6 +558,7 @@
 	<script src="js/charts/heatmap.js"></script>
 	<script src="js/charts/line.js"></script>
 	<script src="js/charts/statemap.js"></script>
+	<script src="js/charts/timeline.js"></script>
 	<script src="js/pages/profile.js"></script>
 </body>
 </html>

@@ -43,7 +43,7 @@ The website only reads data. It never downloads or builds any, and it opens ever
 | Home (`index.html`) | What the site is about, and examples that open the other pages. | None, though it says so when MeSH or PubMed is missing |
 | Trends (`trends.html`) | Papers, NIH dollars, and clinical trials per year for the cancer terms you pick. | MeSH, PubMed, RePORTER, and ClinicalTrials.gov |
 | Breakdown (`breakdown.html`) | A term's papers per year, split by its subterms. | MeSH and PubMed |
-| Profile (`profile.html`) | A term's kinds of research, drugs, techniques, clinical trials, approved drugs, and funders, and where its NIH dollars go, each on its own tab. | MeSH, PubMed, RePORTER, ClinicalTrials.gov, ChEMBL, and Drugs@FDA |
+| Profile (`profile.html`) | A timeline of a term's NIH dollars, papers, clinical trials, and newly approved drugs, then its kinds of research, drugs, techniques, clinical trials, approved drugs, and funders, and where its NIH dollars go, each on its own tab. | MeSH, PubMed, RePORTER, ClinicalTrials.gov, ChEMBL, and Drugs@FDA |
 | Landscape (`landscape.html`) | Every cancer term at once: which are growing, how they rank, what NIH spends on them, and how much they are tested in trials, each on its own tab. | MeSH, PubMed, RePORTER, and ClinicalTrials.gov |
 | Tree (`tree.html`) | Where each term sits in the MeSH tree, as an outline or a radial tree of one branch. | MeSH and PubMed |
 
@@ -57,7 +57,7 @@ The website reads six DuckDB files. Its config file, `website/backend/webapp.tom
 | `pubmed.duckdb` | [Setting Up PubMed](../docs/local-setup/pubmed.md) | `articles` and `article_mesh` | Counting papers by year, term, kind of research, and funder. |
 | `reporter.duckdb` | [Setting Up RePORTER](../docs/local-setup/reporter.md) | `projects`, `project_publications`, and `clinical_studies` | NIH's dollars, who received them, and the papers and clinical trials of each project. |
 | `clinicaltrials.duckdb` | [Setting Up ClinicalTrials.gov](../docs/local-setup/clinicaltrials.md) | `trials`, `trial_mesh`, `trial_interventions`, `trial_publications`, and `trial_grants` | Counting clinical trials by year, term, phase, status, sponsor, treatment, and country, and those that reported results, and showing each one with its treatments, papers, and grants. |
-| `chembl.duckdb` | [Setting Up Drug Approvals](../docs/local-setup/drugs.md) | `drugs`, `drug_names`, `drug_indications`, and `indication_refs` | Listing the drugs approved for each cancer. |
+| `chembl.duckdb` | [Setting Up Drug Approvals](../docs/local-setup/drugs.md) | `drugs`, `drug_names`, `drug_indications`, and `indication_refs` | Listing the drugs approved for each cancer, and counting them by year. |
 | `drugsfda.duckdb` | [Setting Up Drug Approvals](../docs/local-setup/drugs.md) | `applications` and `products` | The day the FDA first approved each of those drugs. |
 
 ## Files the Website Ignores
@@ -83,7 +83,7 @@ The server still starts, and `/api/v1/status` says which database is down.
 | Missing Database | What Happens |
 |---|---|
 | `mesh.duckdb` or `pubmed.duckdb` | No page can show its data. |
-| `reporter.duckdb` | Breakdown and Tree work in full. On Trends, Profile, and Landscape, a notice takes the place of the parts about NIH projects and dollars, and the rest works. |
-| `clinicaltrials.duckdb` | On Trends, a notice takes the place of the chart when Show is Trials or % of Cancer Trials. On Profile, one takes the place of the Clinical Trials tab. Everything else works. |
-| `chembl.duckdb` | On Profile, a notice takes the place of the Approved Drugs tab. Everything else works. |
+| `reporter.duckdb` | Breakdown and Tree work in full. On Trends, Profile, and Landscape, a notice takes the place of the parts about NIH projects and dollars, and the rest works. The timeline on Profile leaves out the dollars. |
+| `clinicaltrials.duckdb` | On Trends, a notice takes the place of the chart when Show is Trials or % of Cancer Trials. On Profile, one takes the place of the Clinical Trials tab, and the timeline leaves out the trials. Everything else works. |
+| `chembl.duckdb` | On Profile, a notice takes the place of the Approved Drugs tab, and the timeline leaves out the drugs. Everything else works. |
 | `drugsfda.duckdb` | On Profile, the Approved Drugs tab has only the year of each approval, from ChEMBL. Everything else works. |

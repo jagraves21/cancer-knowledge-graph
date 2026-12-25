@@ -68,6 +68,18 @@ class TermDrugs:
 	drugs: list[ApprovedDrug]  # latest first, then those with no known year
 
 
+@dataclass(frozen=True)
+class DrugApprovals:
+	ui: str
+	name: str
+	include_narrower: bool
+	start_year: int | None
+	end_year: int | None
+	total: int
+	undated: int  # drugs with no known year; not in the total when years are asked for
+	years: list[tuple[int, list[str]]]  # (year, names of the drugs first approved in it), only years with some
+
+
 def fda_approvals(cursor):
 	"""Each drug's first approval in Drugs@FDA, by its ChEMBL ID without the salt.
 
@@ -134,6 +146,56 @@ def term_drugs(
 		InvalidRequestError: ``start_year`` is after ``end_year``.
 		NotFoundError: ``ui`` is not a MeSH descriptor.
 	"""
+	name, drugs, undated = _approved_drugs(
+		cursor, ui, approvals, include_narrower=include_narrower, start_year=start_year, end_year=end_year
+	)
+
+	drugs.sort(key=lambda drug: drug.name)
+	drugs.sort(key=_newest, reverse=True)
+
+	return TermDrugs(
+		ui=ui,
+		name=name,
+		include_narrower=include_narrower,
+		start_year=start_year,
+		end_year=end_year,
+		total=len(drugs),
+		undated=undated,
+		offset=offset,
+		drugs=drugs[offset : offset + limit],
+	)
+
+
+def drug_approvals_per_year(cursor, ui, approvals, *, include_narrower=True, start_year=None, end_year=None):
+	"""The names of the drugs ``term_drugs`` lists, by the year each was first approved.
+
+	Raises:
+		InvalidRequestError: ``start_year`` is after ``end_year``.
+		NotFoundError: ``ui`` is not a MeSH descriptor.
+	"""
+	name, drugs, undated = _approved_drugs(
+		cursor, ui, approvals, include_narrower=include_narrower, start_year=start_year, end_year=end_year
+	)
+	years = {}
+
+	for drug in drugs:
+		if drug.year is not None:
+			years.setdefault(drug.year, []).append(drug.name)
+
+	return DrugApprovals(
+		ui=ui,
+		name=name,
+		include_narrower=include_narrower,
+		start_year=start_year,
+		end_year=end_year,
+		total=len(drugs),
+		undated=undated,
+		years=[(year, sorted(years[year])) for year in sorted(years)],
+	)
+
+
+def _approved_drugs(cursor, ui, approvals, *, include_narrower, start_year, end_year):
+	"""The term's name, its drugs first approved in the years, and how many have no known year."""
 	check_years(start_year, end_year)
 	name = term_name(cursor, ui)
 
@@ -192,20 +254,7 @@ def term_drugs(
 			drug for drug in drugs if drug.year is not None and (start_year or drug.year) <= drug.year <= (end_year or drug.year)
 		]
 
-	drugs.sort(key=lambda drug: drug.name)
-	drugs.sort(key=_newest, reverse=True)
-
-	return TermDrugs(
-		ui=ui,
-		name=name,
-		include_narrower=include_narrower,
-		start_year=start_year,
-		end_year=end_year,
-		total=len(drugs),
-		undated=undated,
-		offset=offset,
-		drugs=drugs[offset : offset + limit],
-	)
+	return name, drugs, undated
 
 
 def _newest(drug):
