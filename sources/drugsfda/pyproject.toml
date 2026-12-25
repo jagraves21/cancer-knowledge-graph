@@ -1,0 +1,21 @@
+[project]
+name = "ckg-drugsfda"
+version = "0.1.0"
+description = "Drugs@FDA source for CKG: the FDA's drug applications, products, and approvals, downloaded and built into Parquet."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = [
+	"ckg-utils",
+	# Writes Parquet. Its wheels cover macOS 10.15 on Intel.
+	"duckdb>=2.0.1",
+	# Progress bars in scripts/ (through ckg_utils.progress.TqdmProgress).
+	"tqdm",
+]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+ckg-utils = { workspace = true }

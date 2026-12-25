@@ -5,6 +5,7 @@ requires-python = ">=3.12"
 [manifest]
 members = [
     "ckg-clinicaltrials",
+    "ckg-drugsfda",
     "ckg-dtd",
     "ckg-duckdb",
     "ckg-mesh",
@@ -50,6 +51,23 @@ wheels = [
 name = "ckg-clinicaltrials"
 version = "0.1.0"
 source = { editable = "sources/clinicaltrials" }
+dependencies = [
+    { name = "ckg-utils" },
+    { name = "duckdb" },
+    { name = "tqdm" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "ckg-utils", editable = "libs/ckg_utils" },
+    { name = "duckdb", specifier = ">=2.0.1" },
+    { name = "tqdm" },
+]
+
+[[package]]
+name = "ckg-drugsfda"
+version = "0.1.0"
+source = { editable = "sources/drugsfda" }
 dependencies = [
     { name = "ckg-utils" },
     { name = "duckdb" },
