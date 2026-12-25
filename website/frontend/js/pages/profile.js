@@ -26,6 +26,9 @@
  * (term-trials). Clicking one opens its trial panel (trials): dates, sponsor,
  * treatments, grants, and papers, with a link to ClinicalTrials.gov.
  *
+ * Approved drugs: the drugs approved for the term (drugs/term-drugs), latest
+ * first approval first, a page at a time, with links to Drugs@FDA and ChEMBL.
+ *
  * Funding: the share of the term's papers that list a grant, as a gray
  * line, and the funders on the most papers (by agency or country), one
  * line each. A paper listing several funders counts for each, so they are
@@ -51,9 +54,9 @@
  * dates, dollars per fiscal year, trials (projects/trials), and papers,
  * with a link to RePORTER. A trial's ID opens the trial panel under it.
  *
- * The sections are in five tabs: research types, drugs and techniques,
- * clinical trials, funding (with NIH's dollars), and papers and grants. A tab loads when it
- * is first opened, and again only after the term or the filters change.
+ * The sections are in six tabs: research types, drugs and techniques,
+ * clinical trials, approved drugs, funding (with NIH's dollars), and papers
+ * and grants. A tab loads when it is first opened, and again only after the term or the filters change.
  *
  * The view is kept in the address bar
  * (profile.html?term=D008175&tab=research&measure=share&other=1&branch=E&tmeasure=papers&tby=status&trials=share&tbranch=E&treatments=trials&countries=trials&results=trials&funders=country&fmeasure=papers&dby=institute&dmeasure=share&places=state&imeasure=new&narrower=0&major=1&from=2000&to=2020).
@@ -272,6 +275,12 @@
 		trialPrevious: document.getElementById("trial-previous"),
 		trialNext: document.getElementById("trial-next"),
 		trialPage: document.getElementById("trial-page"),
+		approvedMessage: document.getElementById("approved-message"),
+		approvedTable: document.getElementById("approved-table"),
+		approvedPrevious: document.getElementById("approved-previous"),
+		approvedNext: document.getElementById("approved-next"),
+		approvedPage: document.getElementById("approved-page"),
+		approvedNotes: document.getElementById("approved-notes"),
 		fundersBy: document.getElementById("funders-by"),
 		fundingMeasure: document.getElementById("funding-measure"),
 		fundingMessage: document.getElementById("funding-message"),
@@ -337,6 +346,7 @@
 		trialList: null, // the last term-trials response
 		trial: null, // NCT ID of the open trial panel
 		trialBody: null, // the last trials response
+		approved: null, // the last term-drugs response
 		funding: null, // the last funding response
 		dollars: null, // the last term-dollars response
 		dollarsBy: null, // the last term-dollars-by response, when Split by is chosen
@@ -353,6 +363,12 @@
 	var REPORTER_URL = "https://reporter.nih.gov/project-details/";
 
 	var TRIAL_URL = "https://clinicaltrials.gov/study/";
+
+	var DRUGSFDA_URL = "https://www.accessdata.fda.gov/scripts/cder/daf/index.cfm?event=overview.process&ApplNo=";
+
+	var CHEMBL_URL = "https://www.ebi.ac.uk/chembl/explore/compound/";
+
+	var DRUGS_PER_PAGE = 25;
 
 	// Papers per page of Papers and their NIH grants, and of the grant and trial panels.
 	var PAPERS_PER_PAGE = 25;
@@ -399,6 +415,7 @@
 	var results = section("results-panel", {label: "Results Reported", data: TRIAL_DATA, group: trialsGroup, render: renderResults});
 	var trialList = section("trial-list-panel", {label: "Trials", data: TRIAL_DATA, group: trialsGroup, render: renderTrialList});
 	var trial = section("trial-panel", {label: "the Trial", data: TRIAL_DATA, render: renderTrial});
+	var approved = section("approved-panel", {label: "Approved Drugs", data: "Drug Approval Data", render: renderApproved});
 	var funding = section("funding-panel", {label: "Funders", data: "PubMed Data", render: renderFunding});
 	var dollars = section("dollars-panel", {label: "NIH Dollars", data: NIH_DATA, group: nihGroup, render: renderDollars});
 	var places = section("places-panel", {label: "Where NIH's Dollars Go", data: NIH_DATA, group: nihGroup, render: renderPlaces});
@@ -417,6 +434,7 @@
 			sections: [trials, treatments, countries, results, trialList, trial],
 			params: ["tby", "trials", "tbranch", "treatments", "countries", "results", "phase", "status"],
 		},
+		approved: {loads: [function () { refreshApproved(0); }], sections: [approved], params: []},
 		funding: {
 			loads: [loadNihDollars, refreshFunding, refreshDollars, refreshPlaces, refreshInvestigators],
 			sections: [funding, dollars, places, investigators],
@@ -511,6 +529,12 @@
 			refreshTrialList(state.trialList.offset + TRIALS_PER_PAGE);
 		});
 		elements.trialClose.addEventListener("click", closeTrial);
+		elements.approvedPrevious.addEventListener("click", function () {
+			refreshApproved(Math.max(0, state.approved.offset - DRUGS_PER_PAGE));
+		});
+		elements.approvedNext.addEventListener("click", function () {
+			refreshApproved(state.approved.offset + DRUGS_PER_PAGE);
+		});
 		elements.trialPrevious.addEventListener("click", function () {
 			openTrial(state.trial, Math.max(0, state.trialBody.offset - PAPERS_PER_PAGE));
 		});
@@ -572,7 +596,10 @@
 
 	function openTab(id) {
 		writeAddress();
-		layout.turnOff(elements.majorOnly, id === "trials" ? "Trials have no major topics, so this does not apply to them." : "");
+		layout.turnOff(elements.majorOnly, {
+			trials: "Trials have no major topics, so this does not apply to them.",
+			approved: "Drug approvals have no major topics, so this does not apply to them.",
+		}[id] || "");
 		updateFilters();
 
 		if (stale.has(id)) {
@@ -2015,6 +2042,104 @@
 			"The list comes from the trials the charts above count, which Phase and Status here do not change. People is how many enrolled, or for a trial still under way, how many the sponsor expects.",
 			"Phase and Status use the same groups as Trials per Year. Phase 1/2 and Phase 2/3 are groups of their own, so Phase 2 leaves them out. Recruiting includes trials enrolling by invitation.",
 		]);
+	}
+
+	// ---- Approved drugs ----
+
+	function refreshApproved(offset) {
+		if (!yearsFit()) {
+			return;
+		}
+
+		var term = state.term.ui;
+		var chosen = options();
+
+		approved.load(function () {
+			return api.termDrugs(term, {
+				includeNarrower: chosen.includeNarrower,
+				startYear: chosen.startYear,
+				endYear: chosen.endYear,
+				limit: DRUGS_PER_PAGE,
+				offset: offset,
+			});
+		}, function (body) {
+			nameTerm(body.term);
+			state.approved = body;
+		});
+	}
+
+	function renderApproved() {
+		var body = state.approved;
+		var name = body.term.name;
+		var ranged = body.start_year !== null || body.end_year !== null;
+
+		elements.approvedTable.innerHTML = "";
+
+		if (!body.total) {
+			approved.empty("No drugs approved for " + name + (ranged ? " were first approved in this range." : " are in ChEMBL's records."));
+			return;
+		}
+
+		var one = body.total === 1;
+
+		elements.approvedMessage.textContent = util.formatNumber(body.total) + (one ? " drug" : " drugs") + " approved for " + name +
+			(ranged ? (one ? " was" : " were") + " first approved in this range" : "") + (one ? "." : ", newest first.");
+
+		var table = document.createElement("table");
+		table.className = "papers trial-list";
+		var head = table.createTHead().insertRow();
+
+		["Drug", "Kind", "First Approved", "Approved For"].forEach(function (text) { addCell(head, "th", text); });
+
+		var rows = table.createTBody();
+
+		body.drugs.forEach(function (drug) {
+			var row = rows.insertRow();
+			var cell = row.insertCell();
+			var brand = drug.fda && drug.fda.brand;
+
+			cell.className = "grants-cell";
+			cell.appendChild(util.outsideLink(CHEMBL_URL + drug.chembl_id, titleCase(drug.name), "Open the Drug on ChEMBL"));
+
+			if (brand && brand.toUpperCase() !== drug.name.toUpperCase()) {
+				cell.appendChild(document.createTextNode(" (" + titleCase(brand) + ")"));
+			}
+
+			addCell(row, "td", drug.kind || "–").dataset.label = "Kind";
+
+			var when = addCell(row, "td", drug.fda ? "" : (drug.year === null ? "–" : String(drug.year)));
+			when.dataset.label = "First Approved";
+
+			if (drug.fda) {
+				when.appendChild(util.outsideLink(DRUGSFDA_URL + drug.fda.appl_no, drug.fda.date, "Open the Approval on Drugs@FDA"));
+			}
+
+			addCell(row, "td", drug.cancers.map(function (cancer) { return cancer.name; }).join("; "), "sponsor-cell").dataset.label = "Approved For";
+		});
+
+		elements.approvedTable.appendChild(table);
+
+		var last = body.offset + body.drugs.length;
+
+		elements.approvedPage.textContent = util.formatNumber(body.offset + 1) + "–" + util.formatNumber(last) + " of " + util.formatNumber(body.total);
+		elements.approvedPrevious.hidden = body.offset === 0;
+		elements.approvedNext.hidden = last >= body.total;
+
+		var notes = [
+			"First Approved is when the drug was first approved for any disease, which can be years before it was approved for " + name + ". Neither source says when each later use was added.",
+			body.fda_available
+				? "A full date is the FDA's, from Drugs@FDA. A year alone is ChEMBL's, for a drug Drugs@FDA does not have: one approved only in another country, or a cell or gene therapy, which another part of the FDA approves."
+				: "The Drugs@FDA database is not available, so every year is ChEMBL's, which can be that of an approval in another country.",
+			"Approved For comes from ChEMBL, which reads it from US drug labels, the FDA, the European Medicines Agency, and the World Health Organization's list of cancer drugs. It can miss some uses.",
+			"Some drugs, such as cisplatin, are listed only for Neoplasms (cancer in general), so they do not show under a single cancer. The list also has drugs for the side effects of cancer and for finding tumors on scans, and Neoplasms has a few conditions MeSH files there, such as Myasthenia Gravis.",
+		];
+
+		if (body.undated) {
+			notes.push(util.formatNumber(body.undated) + (body.undated === 1 ? " drug has" : " drugs have") + " no known year" +
+				(ranged ? ", so " + (body.undated === 1 ? "it is" : "they are") + " left out of this range." : " and " + (body.undated === 1 ? "comes" : "come") + " last."));
+		}
+
+		panel.notes(elements.approvedNotes, notes);
 	}
 
 	// ---- Trial panel ----

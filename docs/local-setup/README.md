@@ -1,12 +1,12 @@
 # Running Everything Locally
 
-These guides take you from a fresh clone to the website running on your machine, reading MeSH, PubMed, RePORTER, and ClinicalTrials.gov databases you built yourself.
+These guides take you from a fresh clone to the website running on your machine, reading MeSH, PubMed, RePORTER, ClinicalTrials.gov, and drug approval databases you built yourself.
 
 Every command runs from the repository root, and everything the guides download or build goes under `data/`, which git ignores.
 
 ## Quick Start
 
-The fastest way to a working website, with a small part of the data. It takes a few minutes, downloads about 415 MB, and needs only Python and uv, with the repository installed as in [Setup](../../README.md#setup).
+The fastest way to a working website, with a small part of the data. It takes a few minutes, plus up to 10 for step 5, which you can skip. It downloads about 435 MB, and needs only Python and uv, with the repository installed as in [Setup](../../README.md#setup).
 
 ```bash
 # 1. MeSH
@@ -37,7 +37,17 @@ uv run sources/clinicaltrials/scripts/build.py --in https://clinicaltrials.gov/ 
 uv run libs/ckg_duckdb/scripts/load.py data/clinicaltrials/build-quick \
 	--out data/clinicaltrials/build-quick/clinicaltrials.duckdb --overwrite
 
-# 5. The website
+# 5. Drug approvals
+uv run sources/drugsfda/scripts/fetch.py --out data/drugsfda/raw
+uv run sources/drugsfda/scripts/build.py --in data/drugsfda/raw --out data/drugsfda/build
+uv run libs/ckg_duckdb/scripts/load.py data/drugsfda/build \
+	--out data/drugsfda/build/drugsfda.duckdb --overwrite
+uv run sources/chembl/scripts/fetch.py --out data/chembl/raw
+uv run sources/chembl/scripts/build.py --in data/chembl/raw --out data/chembl/build
+uv run libs/ckg_duckdb/scripts/load.py data/chembl/build \
+	--out data/chembl/build/chembl.duckdb --overwrite
+
+# 6. The website
 cp website/backend/examples/2026-pubmed-quick-reporter-quick.toml \
 	website/backend/webapp.toml
 cp website/frontend/examples/one-server.js \
@@ -75,7 +85,7 @@ Do them in this order:
 | 2 | [Setting Up PubMed](pubmed.md) | Builds the PubMed database, and the cancer papers as a graph in Jena and Fuseki. Has a quick build of a few minutes and a 10% sample that takes hours. | `data/pubmed/build2026-quick/` or `data/pubmed/build2026-10/`, each with `pubmed.duckdb` and a Jena database |
 | 3 | [Setting Up RePORTER](reporter.md) | Builds the database of NIH's funded projects, and the papers, clinical studies, and patents that go with them. Has a quick build of under a minute and a full build of about 10 minutes. | `data/reporter/build-quick/` or `data/reporter/build/`, each with `reporter.duckdb` |
 | 4 | [Setting Up ClinicalTrials.gov](clinicaltrials.md) | Builds the database of clinical trials, and the MeSH terms, treatments, papers, and grants that go with them. Optional: without it, only the website's trial charts are missing. Has a quick build and a full build, each of a few minutes plus the download. | `data/clinicaltrials/build-quick/` or `data/clinicaltrials/build/`, each with `clinicaltrials.duckdb` |
-| 5 | [Setting Up Drug Approvals](drugs.md) | Builds two databases: the FDA's drug approvals, and the diseases each drug treats, from ChEMBL. Optional: the website does not use them yet. Takes up to about 10 minutes, nearly all of it downloading. | `data/drugsfda/build/`, with `drugsfda.duckdb`, and `data/chembl/build/`, with `chembl.duckdb` |
+| 5 | [Setting Up Drug Approvals](drugs.md) | Builds two databases: the FDA's drug approvals, and the diseases each drug treats, from ChEMBL. Optional: without it, only the website's Approved Drugs tab is missing. Takes up to about 10 minutes, nearly all of it downloading. | `data/drugsfda/build/`, with `drugsfda.duckdb`, and `data/chembl/build/`, with `chembl.duckdb` |
 | 6 | [Running the Website](website.md) | Starts the API and the website, on one server or two. | Nothing; it reads the DuckDB files |
 
 The guides share one layout: what you need first, the choices, what you end up with, the steps with a check and a summary of the commands, other options, Windows, and troubleshooting. If you only want the commands, go to the `Summary` at the end of each build.
@@ -89,18 +99,18 @@ flowchart LR
     B -->|pubmed.duckdb| D
     C["3. RePORTER"] -->|reporter.duckdb| D
     E["4. ClinicalTrials.gov"] -->|clinicaltrials.duckdb| D
-    F["5. Drug Approvals"]
+    F["5. Drug Approvals"] -->|drugsfda.duckdb and chembl.duckdb| D
 ```
 
 - **PubMed needs MeSH.** The PubMed build reads `neoplasms.txt` to decide which papers go into the graph.
 - **RePORTER needs nothing.** You can do it at any point before the website.
 - **ClinicalTrials.gov needs nothing.** You can do it at any point before the website, or skip it: only the trial charts are missing then.
-- **Drug approvals need nothing**, and nothing needs them yet. You can do that guide at any point, or skip it.
-- **The website needs the MeSH, PubMed, and RePORTER databases,** and the ClinicalTrials.gov one for its trial charts. [`website/README.md`](../../website/README.md#files-the-website-uses) says which files it uses, which it ignores, and what happens when a database is missing.
+- **Drug approvals need nothing.** You can do that guide at any point before the website, or skip it: only the Approved Drugs tab is missing then.
+- **The website needs the MeSH, PubMed, and RePORTER databases,** the ClinicalTrials.gov one for its trial charts, and the two drug ones for its Approved Drugs tab. [`website/README.md`](../../website/README.md#files-the-website-uses) says which files it uses, which it ignores, and what happens when a database is missing.
 
 ## Which Builds Go Together
 
-Any PubMed build works with any RePORTER build. The website has a config file for each pair in [`website/backend/examples/`](../../website/backend/examples/), all with the 2026 MeSH data. Each uses the trials build of the same kind as its RePORTER one: quick with quick, and full with full. You copy the one for your builds and don't edit it (see [Configuring the API](website.md#configuring-the-api)).
+Any PubMed build works with any RePORTER build. The website has a config file for each pair in [`website/backend/examples/`](../../website/backend/examples/), all with the 2026 MeSH data. Each uses the trials build of the same kind as its RePORTER one: quick with quick, and full with full. The drug databases have one build each, which every file uses. You copy the one for your builds and don't edit it (see [Configuring the API](website.md#configuring-the-api)).
 
 | File | PubMed | RePORTER | Good For |
 |---|---|---|---|

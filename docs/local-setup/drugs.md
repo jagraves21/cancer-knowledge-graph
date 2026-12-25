@@ -7,7 +7,7 @@ Two public sources together say which drugs treat a cancer, and when each was ap
 
 This guide makes **a DuckDB file** from each. They join to each other on a drug's name, and ChEMBL's joins to MeSH on `mesh_ui`.
 
-The website does not use these databases yet, so you can skip this guide if you only want the website.
+The website uses these databases for the Approved Drugs tab of its Profile page. You can skip this guide if you don't need it: the rest of the website works without it.
 
 See [`sources/drugsfda/README.md`](../../sources/drugsfda/README.md) and [`sources/chembl/README.md`](../../sources/chembl/README.md) for every option and every column.
 
@@ -31,8 +31,8 @@ Both sources are small, so each has one build, of everything.
 | Path | What It Holds | Used By |
 |---|---|---|
 | `data/drugsfda/raw/` and `data/chembl/raw/` | The Downloads | The Builds |
-| `data/drugsfda/build/drugsfda.duckdb` | The `applications`, `products`, `submissions`, and `database_info` Tables | Your Own Queries |
-| `data/chembl/build/chembl.duckdb` | The `drugs`, `drug_names`, `drug_indications`, `indication_refs`, and `database_info` Tables | Your Own Queries |
+| `data/drugsfda/build/drugsfda.duckdb` | The `applications`, `products`, `submissions`, and `database_info` Tables | The Website's API, and Your Own Queries |
+| `data/chembl/build/chembl.duckdb` | The `drugs`, `drug_names`, `drug_indications`, `indication_refs`, and `database_info` Tables | The Website's API, and Your Own Queries |
 
 Each build directory also has the Parquet files the database was made from, and `build.json`, a record of the build. Folder names are up to you.
 

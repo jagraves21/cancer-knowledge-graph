@@ -28,7 +28,7 @@
 		<ul id="selected-terms" class="selected-terms" aria-label="Chosen terms"></ul>
 		<p class="page-name">Profile</p>
 		<h1 id="page-title">Neoplasms</h1>
-		<p class="lead">What its papers are, which drugs and techniques they study, and who funds them.</p>
+		<p class="lead">What its papers are, which drugs and techniques they study, which drugs are approved, and who funds them.</p>
 	</header>
 
 	<main>
@@ -61,6 +61,7 @@
 			<button type="button" role="tab" id="research-tab" data-tab="research" aria-controls="research-tab-panel">Research Types</button>
 			<button type="button" role="tab" id="drugs-tab" data-tab="drugs" aria-controls="drugs-tab-panel">Drugs and Techniques</button>
 			<button type="button" role="tab" id="trials-tab" data-tab="trials" aria-controls="trials-tab-panel">Clinical Trials</button>
+			<button type="button" role="tab" id="approved-tab" data-tab="approved" aria-controls="approved-tab-panel">Approved Drugs</button>
 			<button type="button" role="tab" id="funding-tab" data-tab="funding" aria-controls="funding-tab-panel">Funding</button>
 			<button type="button" role="tab" id="papers-tab" data-tab="papers" aria-controls="papers-tab-panel">Papers and Grants</button>
 		</div>
@@ -325,6 +326,24 @@
 			</section>
 		</div>
 
+		<div id="approved-tab-panel" class="tab-panel" role="tabpanel" aria-labelledby="approved-tab" hidden>
+			<section id="approved-panel" class="panel" aria-labelledby="approved-title">
+				<div class="panel-head">
+					<h2 id="approved-title">Approved Drugs</h2>
+				</div>
+				<div class="panel-body">
+					<p id="approved-message" class="summary"></p>
+					<div id="approved-table" class="table-wrap"></div>
+					<p class="pager">
+						<button id="approved-previous" class="link" type="button" hidden>Newer Drugs</button>
+						<span id="approved-page"></span>
+						<button id="approved-next" class="link" type="button" hidden>Older Drugs</button>
+					</p>
+					<div id="approved-notes" class="notes"></div>
+				</div>
+			</section>
+		</div>
+
 		<div id="funding-tab-panel" class="tab-panel" role="tabpanel" aria-labelledby="funding-tab" hidden>
 			<section id="funding-panel" class="panel" aria-labelledby="funding-title">
 				<div class="panel-head">
@@ -500,7 +519,7 @@
 	</main>
 
 	<footer class="page-footer">
-		Counts are papers indexed in PubMed with each MeSH term, grouped by their MeSH publication types. Trials are from ClinicalTrials.gov.
+		Counts are papers indexed in PubMed with each MeSH term, grouped by their MeSH publication types. Trials are from ClinicalTrials.gov. Approved drugs are from Drugs@FDA and <a href="https://www.ebi.ac.uk/chembl/" target="_blank" rel="noopener">ChEMBL</a>.
 		<a id="api-docs" href="/docs">API Documentation</a>
 	</footer>
 
