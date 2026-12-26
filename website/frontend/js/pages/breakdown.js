@@ -19,7 +19,8 @@
  * (breakdown.html?term=D009371&counting=full&measure=share&major=1&from=2000&to=2020&earlier=2010-2014&recent=2020-2024).
  * Without a term, the page starts at the top of the cancer tree. With
  * several, it shows the marked one, and a subterm that is broken down becomes the
- * temporary one (term-picker.js).
+ * temporary one (term-picker.js). A link can end with a section to open there,
+ * such as #drivers-panel.
  */
 
 (function () {
@@ -104,7 +105,9 @@
 		util.onRedraw(redrawAll);
 		util.checkStores(elements.message);
 		loadProvisional();
+		var anchor = window.location.hash.slice(1); // Before writeAddress drops it.
 		refresh();
+		layout.scrollToSection(anchor);
 	}
 
 	function bindEvents() {
