@@ -14,6 +14,9 @@
  *   details(r, i)    extra tooltip rows [{name, value}] for row r, year index i
  *   legendLabel      what the shading means, beside the legend
  *   provisionalFrom  first year whose numbers are provisional, marked above
+ *   onSelect(r, i)   called when row r's name is chosen (i is then undefined), or its
+ *                    cell for year index i is clicked; a tap on a cell shows its value
+ *   selectTitle(r)   what choosing row r's name does, for its tooltip
  *   label            what the chart shows, for screen readers
  *
  * Shading runs on a square-root scale from the page background to color,
@@ -80,7 +83,7 @@ var heatmapChart = (function () {
 		var y = d3.scaleBand().domain(d3.range(rows.length)).range([0, plotHeight]).paddingInner(0.12);
 
 		// Row names at the left.
-		nameColumn.selectAll("text")
+		var labels = nameColumn.selectAll("text")
 			.data(rows)
 			.join("text")
 			.attr("class", "row-label")
@@ -89,9 +92,24 @@ var heatmapChart = (function () {
 			.attr("dy", "0.35em")
 			.attr("text-anchor", "end")
 			.text(function (r) { return r.name; })
-			.call(chartParts.fit, names.width - 12)
-			.append("title")
-			.text(function (r) { return r.name; });
+			.call(chartParts.fit, names.width - 12);
+
+		labels.append("title")
+			.text(function (r) { return options.selectTitle ? options.selectTitle(r) : r.name; });
+
+		if (options.onSelect) {
+			labels
+				.classed("link", true)
+				.attr("role", "button")
+				.attr("tabindex", 0)
+				.on("click", function (event, r) { options.onSelect(r); })
+				.on("keydown", function (event, r) {
+					if (event.key === "Enter" || event.key === " ") {
+						event.preventDefault();
+						options.onSelect(r);
+					}
+				});
+		}
 
 		// The box sits in the container, outside what scrolls, so it is never cut off.
 		var tooltip = chartParts.tooltip({
@@ -126,6 +144,16 @@ var heatmapChart = (function () {
 				.concat(details.map(function (d) { return {name: d.name, color: null, value: d.value}; }));
 			tooltip.show(c.row.name, rowsShown, x(c.year) + x.bandwidth() - scroller.scrollLeft, y(c.rowIndex));
 		}, tooltip.hide);
+
+		if (options.onSelect) {
+			marks
+				.classed("link", function (c) { return Boolean(c.value); })
+				.on("click", function (event, c) {
+					if (c.value && event.pointerType !== "touch") {
+						options.onSelect(c.row, c.yearIndex);
+					}
+				});
+		}
 
 		// Years along the bottom, about one label every 60 pixels.
 		var every = Math.max(1, Math.ceil(years.length / Math.max(1, Math.floor(plotWidth / 60))));

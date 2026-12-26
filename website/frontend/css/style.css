@@ -1611,6 +1611,19 @@ tfoot td:first-child {
 	fill: var(--text-primary);
 }
 
+.heatmap .link {
+	cursor: pointer;
+}
+
+.heatmap .row-label.link {
+	fill: var(--accent);
+}
+
+.heatmap .row-label.link:hover,
+.heatmap .row-label.link:focus {
+	text-decoration: underline;
+}
+
 .heatmap .cell.blank {
 	fill: none;
 	stroke: var(--grid);

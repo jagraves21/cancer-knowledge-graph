@@ -15,6 +15,11 @@
  * reports. "Other papers", most original research, is left out unless
  * Include other papers is checked, since it would dwarf the rest.
  *
+ * Genes: a heatmap of the genes that the most of the term's papers tie to it
+ * (genes/term-genes), by year, as for drugs and techniques. Choosing a gene, or
+ * one of its years, opens its panel: those papers, newest first, a page at a
+ * time, with links to PubMed (genes/gene-papers).
+ *
  * Drugs and techniques: a heatmap of the MeSH descriptors from the drugs
  * (D) or techniques (E) branch indexed on the most of the term's papers
  * (co-topics), by year, shaded by their share of the term's papers or by
@@ -60,12 +65,12 @@
  * dates, dollars per fiscal year, trials (projects/trials), and papers,
  * with a link to RePORTER. A trial's ID opens the trial panel under it.
  *
- * The sections are in seven tabs: the timeline, research types, drugs and
+ * The sections are in eight tabs: the timeline, research types, genes, drugs and
  * techniques, clinical trials, approved drugs, funding (with NIH's dollars),
  * and papers and grants. A tab loads when it is first opened, and again only after the term or the filters change.
  *
  * The view is kept in the address bar
- * (profile.html?term=D008175&tab=research&measure=share&other=1&branch=E&tmeasure=papers&tby=status&trials=share&tbranch=E&treatments=trials&countries=trials&results=trials&funders=country&fmeasure=papers&dby=institute&dmeasure=share&places=state&imeasure=new&narrower=0&major=1&from=2000&to=2020).
+ * (profile.html?term=D008175&tab=research&measure=share&other=1&genes=papers&branch=E&tmeasure=papers&tby=status&trials=share&tbranch=E&treatments=trials&countries=trials&results=trials&funders=country&fmeasure=papers&dby=institute&dmeasure=share&places=state&imeasure=new&narrower=0&major=1&from=2000&to=2020).
  * Without a term, the page shows Neoplasms. A link can end with a section
  * of its tab to open there, such as #countries-panel.
  */
@@ -188,6 +193,7 @@
 	// and Treatments Tested and Where Trials Are Run leave years with fewer blank.
 	var MIN_SHARE_TRIALS = 10;
 
+	var GENE_LIMIT = 20;
 	var TOPIC_LIMIT = 20;
 	var TREATMENT_LIMIT = 20;
 
@@ -226,6 +232,21 @@
 		notes: document.getElementById("notes"),
 		table: document.getElementById("table"),
 		tableTitle: document.getElementById("table-title"),
+		genesMeasure: document.getElementById("genes-measure"),
+		genesMessage: document.getElementById("genes-message"),
+		genesChart: document.getElementById("genes-chart"),
+		genesTable: document.getElementById("genes-table"),
+		genesTableTitle: document.getElementById("genes-table-title"),
+		genesNotes: document.getElementById("genes-notes"),
+		genePanel: document.getElementById("gene-panel"),
+		geneTitle: document.getElementById("gene-title"),
+		geneClose: document.getElementById("gene-close"),
+		geneMessage: document.getElementById("gene-message"),
+		geneLinks: document.getElementById("gene-links"),
+		geneTable: document.getElementById("gene-table"),
+		genePrevious: document.getElementById("gene-previous"),
+		geneNext: document.getElementById("gene-next"),
+		genePage: document.getElementById("gene-page"),
 		branch: document.getElementById("branch"),
 		topicMeasure: document.getElementById("topic-measure"),
 		topicsMessage: document.getElementById("topics-message"),
@@ -350,6 +371,9 @@
 		timeline: null, // the last answers of the timeline: {papers, dollars, trials, drugs}
 		result: null, // the last publication-types-per-year response
 		provisionalFrom: null,
+		genes: null, // the last term-genes response
+		gene: null, // what the open gene panel lists: {id, year}, where year is null for every year
+		geneBody: null, // the last gene-papers response
 		topics: null, // the last co-topics response
 		trials: null, // the last term-trials-by response
 		treatments: null, // the last term-treatments response
@@ -395,6 +419,8 @@
 
 	var PUBMED_URL = "https://pubmed.ncbi.nlm.nih.gov/";
 
+	var GENE_URL = "https://www.ncbi.nlm.nih.gov/gene/";
+
 	var picker = termPicker.create({
 		search: document.getElementById("term-search"),
 		results: document.getElementById("search-results"),
@@ -424,6 +450,8 @@
 
 	var timeline = section("timeline-panel", {label: "the Timeline", data: "PubMed Data", render: renderTimeline});
 	var evidence = section("evidence-panel", {label: "Kinds of Research", data: "PubMed Data", render: render});
+	var genes = section("genes-panel", {label: "Genes", data: "Gene Data", render: renderGenes});
+	var gene = section("gene-panel", {label: "the Gene's Papers", data: "Gene Data", render: renderGene});
 	var topics = section("topics-panel", {label: "Drugs and Techniques", data: "PubMed Data", render: renderTopics});
 	var trials = section("trials-panel", {label: "Clinical Trials", data: TRIAL_DATA, group: trialsGroup, render: renderTrials});
 	var treatments = section("treatments-panel", {label: "Treatments Tested", data: TRIAL_DATA, group: trialsGroup, render: renderTreatments});
@@ -445,6 +473,7 @@
 	var TABS = {
 		timeline: {loads: [refreshTimeline], sections: [timeline], params: []},
 		research: {loads: [refreshEvidence], sections: [evidence], params: ["measure", "other"]},
+		genes: {loads: [refreshGenes], sections: [genes, gene], params: ["genes"]},
 		drugs: {loads: [refreshTopics], sections: [topics], params: ["branch", "tmeasure"]},
 		trials: {
 			loads: [refreshTrials, refreshTreatments, refreshCountries, refreshResults, function () { refreshTrialList(0); }],
@@ -476,6 +505,17 @@
 		});
 		elements.measure.addEventListener("change", redraw);
 		elements.includeOther.addEventListener("change", redraw);
+		elements.genesMeasure.addEventListener("change", function () {
+			writeAddress();
+			genes.redraw();
+		});
+		elements.geneClose.addEventListener("click", closeGene);
+		elements.genePrevious.addEventListener("click", function () {
+			loadGene(Math.max(0, state.geneBody.offset - PAPERS_PER_PAGE));
+		});
+		elements.geneNext.addEventListener("click", function () {
+			loadGene(state.geneBody.offset + PAPERS_PER_PAGE);
+		});
 		elements.branch.addEventListener("change", refreshTopics);
 		elements.topicMeasure.addEventListener("change", function () {
 			writeAddress();
@@ -666,6 +706,7 @@
 			endYear: util.parseYear(elements.endYear.value),
 			measure: elements.measure.value === "share" ? "share" : "papers",
 			includeOther: elements.includeOther.checked,
+			genesMeasure: elements.genesMeasure.value === "papers" ? "papers" : "share",
 			branch: elements.branch.value === "E" ? "E" : "D",
 			topicMeasure: elements.topicMeasure.value === "papers" ? "papers" : "share",
 			trialsBy: TRIAL_SPLITS[elements.trialsBy.value] ? elements.trialsBy.value : "phase",
@@ -1459,6 +1500,241 @@
 		});
 
 		return table;
+	}
+
+	// ---- Genes ----
+
+	function refreshGenes() {
+		if (!yearsFit()) {
+			return;
+		}
+
+		var term = state.term.ui;
+		var chosen = options();
+
+		closeGene(); // Its papers are those of the last term and filters.
+
+		genes.load(function () {
+			return api.termGenes(term, {
+				includeNarrower: chosen.includeNarrower,
+				majorOnly: chosen.majorOnly,
+				startYear: chosen.startYear,
+				endYear: chosen.endYear,
+				limit: GENE_LIMIT,
+			});
+		}, function (body) {
+			nameTerm(body.term);
+			state.genes = body;
+		});
+	}
+
+	function renderGenes() {
+		var result = state.genes;
+		var name = result.term.name;
+
+		elements.genesChart.innerHTML = "";
+		elements.genesTable.innerHTML = "";
+
+		if (!result.total) {
+			genes.empty("No papers for " + name + " in this range.");
+			return;
+		}
+
+		if (!result.genes.length) {
+			genes.empty("None of the " + name + " papers in this range tie a gene to it in their titles or abstracts.");
+			return;
+		}
+
+		var chosen = options();
+		var share = chosen.genesMeasure === "share";
+		var years = result.counts.map(function (item) { return item.year; });
+
+		elements.genesMessage.textContent =
+			util.formatPercent((100 * result.with_gene) / result.total) + " of " + name + " papers (" +
+			util.formatNumber(result.with_gene) + " of " + util.formatNumber(result.total) + ") tie at least one gene to it in their titles or abstracts. " +
+			(result.genes.length < result.all_genes
+				? "These are the " + result.genes.length + " genes in the most papers, of " + util.formatNumber(result.all_genes) + "."
+				: "These are all of the genes.") +
+			" Choose one to see its papers.";
+
+		var rows = result.genes.map(function (item) {
+			return {
+				name: item.symbol,
+				gene: item,
+				values: item.counts.map(function (count, index) {
+					var whole = result.counts[index].papers;
+
+					if (!share) {
+						return count.papers;
+					}
+
+					return whole >= MIN_SHARE_PAPERS ? (100 * count.papers) / whole : null;
+				}),
+			};
+		});
+
+		heatmapChart.draw(elements.genesChart, years, rows, {
+			formatValue: share ? util.formatPercent : d3.format(",d"),
+			legendLabel: share ? "of the Term's Papers That Year" : "Papers That Year",
+			provisionalFrom: state.provisionalFrom,
+			details: function (row, index) {
+				var papers = row.gene.counts[index].papers;
+				var whole = result.counts[index].papers;
+
+				return [
+					{name: share ? "Papers" : "Share", value: share
+						? util.formatNumber(papers)
+						: (whole ? util.formatPercent((100 * papers) / whole) : "–")},
+					{name: name + " Papers", value: util.formatNumber(whole)},
+				];
+			},
+			onSelect: function (row, index) { openGene(row.gene, index === undefined ? null : years[index]); },
+			selectTitle: function (row) { return row.gene.symbol + ": " + row.gene.name; },
+			label: (share ? "Share" : "Papers") + " of " + name + " papers that tie each of the top genes to it, by year",
+		});
+
+		var notes = [
+			"A computer found these genes, and it is sometimes wrong. PubTator3, from the National Center for Biotechnology Information, reads each paper's title and abstract, and a paper counts for a gene when it ties the gene to " + name + " in any way: as a cause, a marker, or a drug's target, for example.",
+			share
+				? "Each cell is the share of that year's " + name + " papers that tie the gene to it. Years with fewer than " + MIN_SHARE_PAPERS + " " + name + " papers are left blank, since one paper would swing them."
+				: "Each cell is papers that year. Counts grow with PubMed, so recent years are darker for most genes; switch Show to a share to compare years fairly.",
+			"Real numbers are higher. A paper that names a gene only in its full text is not counted, and neither is one without an abstract unless its title is enough.",
+			"A paper with several genes counts for each. A name that covers several genes counts for one of them: MEK as MAP2K1, and AKT as AKT1. Only human genes count, so many studies in mice are missing.",
+			"Shading runs on a square-root scale, so a few dark cells do not wash out the rest.",
+		];
+
+		if (chosen.majorOnly) {
+			notes.push("Major Topic Only applies to " + name + ": a paper counts when the term is one of its main subjects, whatever the gene's place in the paper.");
+		}
+
+		if (chartParts.hasProvisional(years, state.provisionalFrom)) {
+			notes.push("From " + state.provisionalFrom + " on, the numbers are provisional (marked above the chart): many recent papers are not indexed yet.");
+		}
+
+		panel.notes(elements.genesNotes, notes);
+		renderGenesTable(result);
+	}
+
+	function renderGenesTable(result) {
+		elements.genesTableTitle.textContent = "Genes Tied to " + result.term.name + ", " + result.start_year + " to " + result.end_year;
+
+		var table = document.createElement("table");
+		var head = table.createTHead().insertRow();
+
+		["Gene", "Full Name", "Papers", "Share of the Term"].forEach(function (text) { addCell(head, "th", text); });
+
+		var body = table.createTBody();
+
+		result.genes.forEach(function (item) {
+			var row = body.insertRow();
+			var button = document.createElement("button");
+
+			button.type = "button";
+			button.className = "link";
+			button.textContent = item.symbol;
+			button.title = "Show the Papers That Tie This Gene to the Term";
+			button.addEventListener("click", function () { openGene(item, null); });
+			row.insertCell().appendChild(button);
+
+			addCell(row, "td", item.name);
+			addCell(row, "td", util.formatNumber(item.total));
+			addCell(row, "td", util.formatPercent((100 * item.total) / result.total));
+		});
+
+		var total = table.createTFoot().insertRow();
+		addCell(total, "td", "All " + result.term.name);
+		addCell(total, "td", "");
+		addCell(total, "td", util.formatNumber(result.total));
+		addCell(total, "td", "100%");
+
+		elements.genesTable.appendChild(table);
+	}
+
+	// ---- Gene panel ----
+
+	// The papers behind one gene's count: of every year shown, or of one.
+	function openGene(item, year) {
+		state.gene = {id: item.gene_id, year: year};
+		elements.genePanel.hidden = false;
+		elements.geneTitle.textContent = item.symbol + ": " + item.name;
+		loadGene(0);
+		elements.genePanel.scrollIntoView({behavior: "smooth", block: "start"});
+	}
+
+	function loadGene(offset) {
+		var listed = state.genes; // The panel lists what the chart counts, whatever is typed in the filters since.
+		var asked = state.gene;
+
+		gene.load(function () {
+			return api.genePapers(listed.term.ui, asked.id, {
+				includeNarrower: listed.include_narrower,
+				majorOnly: listed.major_only,
+				startYear: asked.year || listed.start_year,
+				endYear: asked.year || listed.end_year,
+				limit: PAPERS_PER_PAGE,
+				offset: offset,
+			});
+		}, function (body) {
+			state.geneBody = state.gene ? body : null; // Null when closed while it was loading.
+		});
+	}
+
+	function closeGene() {
+		state.gene = null;
+		state.geneBody = null;
+		elements.genePanel.hidden = true;
+	}
+
+	function renderGene() {
+		var body = state.geneBody;
+
+		if (!body) {
+			return;
+		}
+
+		var one = body.total === 1;
+
+		elements.geneTitle.textContent = body.gene.symbol + ": " + body.gene.name;
+		elements.geneMessage.textContent = util.formatNumber(body.total) + (one ? " paper ties " : " papers tie ") + body.gene.symbol + " to " + body.term.name +
+			(body.start_year === body.end_year ? " in " + body.start_year : " from " + body.start_year + " to " + body.end_year) + (one ? "." : ", newest first.");
+
+		elements.geneLinks.innerHTML = "";
+
+		if (body.papers.length > 1) {
+			elements.geneLinks.appendChild(util.outsideLink(
+				PUBMED_URL + "?term=" + body.papers.map(function (paper) { return paper.pmid; }).join(","),
+				"Open These " + body.papers.length + " Papers in PubMed"
+			));
+			elements.geneLinks.appendChild(document.createTextNode(" "));
+		}
+
+		elements.geneLinks.appendChild(util.outsideLink(GENE_URL + body.gene.gene_id, "About This Gene"));
+
+		var table = document.createElement("table");
+		table.className = "papers";
+		var head = table.createTHead().insertRow();
+
+		["Paper", "Year", "Journal", "Tied To"].forEach(function (text) { addCell(head, "th", text); });
+
+		var rows = table.createTBody();
+
+		body.papers.forEach(function (paper) {
+			var row = rows.insertRow();
+
+			row.insertCell().appendChild(util.outsideLink(PUBMED_URL + paper.pmid + "/", "PMID " + paper.pmid, "Open the Paper on PubMed"));
+			addCell(row, "td", String(paper.year)).dataset.label = "Year";
+			addCell(row, "td", paper.journal || "–").dataset.label = "Journal";
+			addCell(row, "td", paper.cancers.map(function (cancer) { return cancer.name; }).join("; ")).dataset.label = "Tied To";
+		});
+
+		elements.geneTable.innerHTML = "";
+		elements.geneTable.appendChild(table);
+
+		var last = body.offset + body.papers.length;
+
+		elements.genePage.textContent = util.formatNumber(body.offset + 1) + "–" + util.formatNumber(last) + " of " + util.formatNumber(body.total);
+		elements.genePrevious.hidden = body.offset === 0;
+		elements.geneNext.hidden = last >= body.total;
 	}
 
 	// ---- Drugs and techniques ----
@@ -3090,6 +3366,7 @@
 
 		elements.measure.value = params.get("measure") === "share" ? "share" : "papers";
 		elements.includeOther.checked = params.get("other") === "1";
+		elements.genesMeasure.value = params.get("genes") === "papers" ? "papers" : "share";
 		elements.branch.value = params.get("branch") === "E" ? "E" : "D";
 		elements.topicMeasure.value = params.get("tmeasure") === "papers" ? "papers" : "share";
 		elements.trialsBy.value = TRIAL_SPLITS[params.get("tby")] ? params.get("tby") : "phase";
@@ -3130,6 +3407,10 @@
 
 		if (chosen.includeOther) {
 			params.set("other", "1");
+		}
+
+		if (chosen.genesMeasure !== "share") {
+			params.set("genes", chosen.genesMeasure);
 		}
 
 		if (chosen.branch !== "D") {
