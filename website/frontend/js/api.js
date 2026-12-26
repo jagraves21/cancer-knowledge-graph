@@ -611,8 +611,14 @@ var api = (function () {
 		return locations[ui];
 	}
 
+	// GET /api/v1/pubmed/terms-added: the year each cancer term was added to MeSH.
+	function termsAdded() {
+		return get("/pubmed/terms-added");
+	}
+
 	return {
 		docsUrl: DOCS_URL,
+		termsAdded: termsAdded,
 		treeBranch: treeBranch,
 		treeChildren: treeChildren,
 		treeLocations: treeLocations,

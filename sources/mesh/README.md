@@ -56,7 +56,7 @@ The tables are now in `data/mesh/build2026/`. See [Output Files](#output-files) 
 - **Files listed before they are served.** In December 2026 `desc2027.gz` was listed but redirected to a "URL Not Found" page, and only the 314 MB `desc2027.xml` was served. When the `.gz` is not served, `fetch.py` downloads the `.xml` and gzips it on the way to disk, so the local file is `desc{year}.gz` either way.
 - **No checksums.** NLM publishes none for these files, so a download is kept only if it is gzip, decompresses to the end (gzip's own check catches truncation), and holds a `DescriptorRecordSet`. A web page sent in its place is an error, not a saved file.
 - **The tree.** A tree number spells out a path: `C04.588` is under `C04`, which is in category `C` (Diseases). A descriptor can sit in several places, and has a tree number for each: *Lung Neoplasms* is in both C04 (Neoplasms) and C08 (Respiratory Tract Diseases). A few descriptors, such as *Male* and *Female*, have none.
-- **What is read.** Each descriptor's UI, name, class, and tree numbers. The scope notes, entry terms, and other details stay in the XML file. NLM's separate files of qualifiers and supplementary concepts are not downloaded.
+- **What is read.** Each descriptor's UI, name, class, the year it joined MeSH, and tree numbers. The scope notes, entry terms, and other details stay in the XML file. NLM's separate files of qualifiers and supplementary concepts are not downloaded.
 
 ## Scripts
 
@@ -154,7 +154,7 @@ Everything the scripts do is available as functions. Install the workspace with 
 
 | Subpackage | What It Provides |
 |---|---|
-| `ckg_mesh.models` | `Descriptor`: UI, preferred name, tree numbers, and class. |
+| `ckg_mesh.models` | `Descriptor`: UI, preferred name, tree numbers, class, and the year it joined MeSH. |
 | `ckg_mesh.parse` | `iter_descriptors` streams descriptors from a path, bytes, or a binary stream, gzipped or not; `read_descriptors` returns them as `{ui: Descriptor}`. |
 | `ckg_mesh.tree` | `resolve_roots` (a tree number, category letter, or descriptor UI to tree numbers), `descriptors_under`, `is_under`, and `parent`. |
 | `ckg_mesh.filters` | `write_mesh_filter`: writes a term list, one UI per line with the name as a `#` comment. |
@@ -249,6 +249,7 @@ The layout is the same as NLM's `MESH_FILES`, so `serve.py` can stand in for it.
 | `ui` | `VARCHAR` | The descriptor's UI, such as `D009369`. |
 | `name` | `VARCHAR` | Its preferred name, such as `Neoplasms`. |
 | `descriptor_class` | `VARCHAR` | `1` topical, `2` publication type, `3` check tag, or `4` geographic. |
+| `year_introduced` | `SMALLINT` | The year it joined MeSH, such as 2014 for *Triple Negative Breast Neoplasms*; `NULL` when the record has no `DateIntroduced`. |
 
 `tree_numbers.parquet` columns:
 

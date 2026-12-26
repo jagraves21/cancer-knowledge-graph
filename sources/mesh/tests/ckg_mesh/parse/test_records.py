@@ -24,7 +24,7 @@ def test_reads_every_record_in_order(descriptors):
 
 def test_reads_only_the_records_own_fields(descriptors):
 	# Concept, term and referred-to names deeper in the record are not the record's.
-	assert descriptors["D009369"] == Descriptor("D009369", "Neoplasms", ("C04",), TOPICAL)
+	assert descriptors["D009369"] == Descriptor("D009369", "Neoplasms", ("C04",), TOPICAL, 1966)
 	assert descriptors["D001943"].name == "Breast Neoplasms"
 	assert descriptors["D001249"] == Descriptor(
 		"D001249", "Asthma", ("C08.127.108", "C08.381.495.108"), TOPICAL
@@ -33,6 +33,10 @@ def test_reads_only_the_records_own_fields(descriptors):
 
 def test_record_without_tree_numbers(descriptors):
 	assert descriptors["D005260"] == Descriptor("D005260", "Female", (), CHECK_TAG)
+
+
+def test_record_without_a_date_has_no_year(descriptors):
+	assert descriptors["D001943"].year_introduced is None
 
 
 def test_reads_gzip_bytes():

@@ -3,7 +3,7 @@
 The output directory holds MeSH data only, keyed by descriptor UI:
 
 - ``descriptors.parquet``: one row per descriptor, its UI, preferred
-  name and ``DescriptorClass``. Sorted by ``ui``.
+  name, ``DescriptorClass`` and the year it joined MeSH. Sorted by ``ui``.
 - ``tree_numbers.parquet``: one row per descriptor and tree number, with
   the parent tree number (``NULL`` at the top of a category). A
   descriptor can sit in several places in the tree; check tags sit in
@@ -28,7 +28,7 @@ STATE_NAME = "build.json"
 DESCRIPTORS_NAME = "descriptors.parquet"
 TREE_NUMBERS_NAME = "tree_numbers.parquet"
 
-DESCRIPTOR_COLUMNS = {"ui": "VARCHAR", "name": "VARCHAR", "descriptor_class": "VARCHAR"}
+DESCRIPTOR_COLUMNS = {"ui": "VARCHAR", "name": "VARCHAR", "descriptor_class": "VARCHAR", "year_introduced": "SMALLINT"}
 TREE_NUMBER_COLUMNS = {"ui": "VARCHAR", "tree_number": "VARCHAR", "parent": "VARCHAR"}
 
 _YEAR = re.compile(r"^desc(\d{4})\b")
@@ -74,7 +74,14 @@ def build(source, out):
 	trees = []
 
 	for descriptor in iter_descriptors(source):
-		descriptors.append({"ui": descriptor.ui, "name": descriptor.name, "descriptor_class": descriptor.descriptor_class})
+		descriptors.append(
+			{
+				"ui": descriptor.ui,
+				"name": descriptor.name,
+				"descriptor_class": descriptor.descriptor_class,
+				"year_introduced": descriptor.year_introduced,
+			}
+		)
 
 		for number in descriptor.tree_numbers:
 			trees.append({"ui": descriptor.ui, "tree_number": number, "parent": parent(number)})

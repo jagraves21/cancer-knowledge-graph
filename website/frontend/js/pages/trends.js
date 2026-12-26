@@ -135,6 +135,7 @@
 		bindEvents();
 		util.onRedraw(chart.redraw);
 		util.checkStores(elements.message);
+		cautions.loadTerms(chart.redraw);
 		var anchor = window.location.hash.slice(1); // Before writeAddress drops it.
 		refresh();
 		layout.scrollToSection(anchor);
@@ -333,7 +334,11 @@
 			return cautions.find([cautions.trials(years, chosen.measure === "share-trials" ? "share" : "count")]);
 		}
 
-		return cautions.find([chosen.measure === "share-all" && cautions.covid(years), cautions.indexing(years)]);
+		return cautions.find([
+			cautions.added(view.series, years, {narrower: chosen.includeNarrower}),
+			chosen.measure === "share-all" && cautions.covid(years),
+			cautions.indexing(years),
+		]);
 	}
 
 	// The chosen measure, worked out for every term and year.

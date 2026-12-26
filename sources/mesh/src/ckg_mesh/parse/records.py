@@ -2,8 +2,8 @@
 
 The descriptor file is about 300 MB of XML, so records are streamed and
 each element is cleared once its fields are read. Only the record's own
-``DescriptorUI``, ``DescriptorName/String`` and ``TreeNumberList`` are
-read: the same element names also appear deeper in a record (concepts,
+``DescriptorUI``, ``DescriptorName/String``, ``DateIntroduced/Year`` and
+``TreeNumberList`` are read: the same element names also appear deeper in a record (concepts,
 terms, see-related and pharmacological-action references), so lookups
 are by direct child only.
 
@@ -80,11 +80,14 @@ def _descriptor(record, name):
 		if text
 	)
 
+	year = _text(record.find("DateIntroduced/Year"))
+
 	return Descriptor(
 		ui=ui,
 		name=label,
 		tree_numbers=tree_numbers,
 		descriptor_class=record.get("DescriptorClass", TOPICAL),
+		year_introduced=int(year) if year and year.isdigit() else None,
 	)
 
 

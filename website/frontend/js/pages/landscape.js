@@ -274,6 +274,7 @@
 
 		util.onRedraw(redrawTab);
 		util.checkStores(elements.message);
+		cautions.loadTerms(redrawTab);
 		var anchor = window.location.hash.slice(1); // Before writeAddress drops it.
 		tabs.show(startTab);
 		layout.scrollToSection(anchor);
@@ -445,6 +446,22 @@
 		renderGrowthTable(body, chosen);
 	}
 
+	// The terms added to MeSH since the earlier period began, the chosen ones named first.
+	function addedCaution(terms, body) {
+		var ids = chosenIds();
+		var isChosen = function (term) { return ids.indexOf(term.ui) !== -1; };
+		var ordered = terms.filter(isChosen).concat(terms.filter(function (term) { return !isChosen(term); }));
+
+		return cautions.added(ordered, [body.earlier.start_year, body.recent.end_year], {narrower: true});
+	}
+
+	// The tooltip row of a term added since the earlier period began.
+	function addedRow(term, body) {
+		var year = cautions.yearAdded(term.ui, body.earlier.start_year);
+
+		return year ? [{name: "Added to MeSH", value: String(year)}] : [];
+	}
+
 	function growthPoints(body, chosen) {
 		var field = MEASURES[chosen.measure].field;
 		var gaining = util.colorFor(1);
@@ -466,7 +483,7 @@
 					{name: "Papers a Year, " + recent, value: d3.format(",.1~f")(term.recent.per_year)},
 					{name: "Change in Papers", value: scatterChart.formatRatio(1 + term.growth)},
 					{name: "Change in Share", value: scatterChart.formatRatio(1 + term.share_growth)},
-				],
+				].concat(addedRow(term, body)),
 			};
 		});
 
@@ -550,6 +567,7 @@
 			notes.push("Major Topic Only: a paper counts only when the term, or a narrower one, is one of its main subjects, as marked by NLM's indexers. Cancer papers are counted the same way.");
 		}
 
+		cautions.show(growth, cautions.find([addedCaution(body.terms, body)]), notes);
 		panel.notes(elements.growthNotes, notes);
 	}
 
@@ -1063,7 +1081,7 @@
 		renderMapBreadcrumb(index);
 		renderMapLegend();
 		renderMapPicked(index);
-		renderMapNotes(body, items, shape);
+		renderMapNotes(body, index, items, shape);
 
 		if (state.mapMissing) {
 			map.warn(termName() + " is not on the map: it has " + tooFewPapers(body));
@@ -1111,9 +1129,23 @@
 					{name: "Change in Papers", value: scatterChart.formatRatio(1 + term.growth)},
 					{name: "Change in Share", value: scatterChart.formatRatio(1 + term.share_growth)},
 					{name: "Subterms Shown", value: subterms ? String(subterms) : "None"},
-				],
+				].concat(addedRow(term, body)),
 			};
 		});
+	}
+
+	// The terms drawn on the map, fastest growing first.
+	function mapTerms(index, items) {
+		var terms = new Set();
+
+		(function add(list) {
+			list.forEach(function (item) {
+				terms.add(index.byNumber[item.id]);
+				add(item.children);
+			});
+		})(items);
+
+		return Array.from(terms).sort(function (a, b) { return b.share_growth - a.share_growth; });
 	}
 
 	function papersAYear(period) {
@@ -1237,7 +1269,7 @@
 		));
 	}
 
-	function renderMapNotes(body, items, shape) {
+	function renderMapNotes(body, index, items, shape) {
 		var notes = [
 			"Color is the change in the term's share of cancer papers from " + periodLabel(body.earlier) + ": teal gained ground, orange lost it, and gray kept pace with cancer research. The color stops getting stronger past halving or doubling.",
 			shape.note(periodLabel(body.recent)),
@@ -1249,6 +1281,7 @@
 			notes.push(shape.zoomNote);
 		}
 
+		cautions.show(map, cautions.find([addedCaution(mapTerms(index, items), body)]), notes);
 		panel.notes(elements.mapNotes, notes);
 	}
 
@@ -1442,6 +1475,14 @@
 			notes.unshift(state.ranksMarked.name + " has no subterms, so these are the subterms of " + name + (shown ? ", with " + state.ranksMarked.name + " in bold." : ". It has too few papers to be listed among them."));
 		}
 
+		var last = columns.length - 1;
+		var newestFirst = series.slice().sort(function (a, b) {
+			return (a.ranks[last].rank || Infinity) - (b.ranks[last].rank || Infinity);
+		});
+
+		cautions.show(ranks, cautions.find([
+			cautions.added(newestFirst, [Math.max(columns[0].start, result.start_year), result.end_year], {narrower: true}),
+		]), notes);
 		panel.notes(elements.ranksNotes, notes);
 		renderRanksTable(result, columns, series);
 	}

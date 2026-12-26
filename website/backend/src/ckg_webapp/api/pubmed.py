@@ -29,6 +29,7 @@ from ..models import (
 	TreeChildrenResponse,
 	TreeLocationsResponse,
 	TreeNodeModel,
+	TermAddedModel,
 	TermGrowthModel,
 	TermGrowthResponse,
 	PublicationTypesPerYearResponse,
@@ -37,6 +38,7 @@ from ..models import (
 	SearchTermsResponse,
 	TermModel,
 	TermSeriesModel,
+	TermsAddedResponse,
 	YearCountModel,
 	YearTotalsModel,
 )
@@ -49,6 +51,7 @@ from ..services import (
 	search_terms,
 	subterm_counts,
 	term_growth,
+	terms_added,
 	tree_branch,
 	tree_children,
 	tree_locations,
@@ -996,5 +999,43 @@ def tree_locations_endpoint(
 				ancestors=[_place_model(place) for place in location.ancestors],
 			)
 			for location in result.locations
+		],
+	)
+
+
+@router.get(
+	"/terms-added",
+	response_model=TermsAddedResponse,
+	summary="List when each cancer term was added to MeSH",
+	description=(
+		"Returns the year every cancer term (under C04) was added to MeSH, and the "
+		"year the first of its narrower terms was. Papers from before a term was "
+		"added are mostly indexed with a broader one, so its counts start low. "
+		"Needs only the mesh store."
+	),
+	operation_id="get_pubmed_terms_added",
+	response_description="The cancer terms and the years they were added.",
+	responses={
+		503: {
+			"description": "The mesh store is not configured, could not be opened, or was built before it kept these years.",
+			"content": {
+				"application/json": {
+					"example": {"detail": "Store 'mesh' does not have the year each term was added. Build MeSH again (docs/local-setup/mesh.md)."},
+				},
+			},
+		},
+	},
+)
+def terms_added_endpoint(
+	database: Annotated[Database, Depends(get_database)],
+) -> TermsAddedResponse:
+	database.require("mesh")
+
+	terms = database.memo("terms_added", lambda: terms_added(database.cursor()))
+
+	return TermsAddedResponse(
+		terms=[
+			TermAddedModel(ui=term.ui, name=term.name, year=term.year, oldest_narrower=term.oldest_narrower)
+			for term in terms
 		],
 	)

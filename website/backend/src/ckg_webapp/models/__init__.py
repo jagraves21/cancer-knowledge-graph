@@ -79,6 +79,7 @@ from .reporter import (
 	YearAwardsModel,
 	YearDollarsModel,
 )
+from .terms_added import TermAddedModel, TermsAddedResponse
 from .tree import (
 	LocationModel,
 	PlaceModel,
@@ -170,6 +171,8 @@ __all__ = [
 	"PeriodModel",
 	"LocationModel",
 	"PlaceModel",
+	"TermAddedModel",
+	"TermsAddedResponse",
 	"TreeBranchResponse",
 	"TreeChildrenResponse",
 	"TreeLocationsResponse",

@@ -30,13 +30,13 @@ from ckg_webapp.main import create_app
 
 
 DESCRIPTORS = [
-	("D009369", "Neoplasms", ["C04"]),
-	("D009371", "Neoplasms by Site", ["C04.588"]),
-	("D001943", "Breast Neoplasms", ["C04.588.180"]),
-	("D008175", "Lung Neoplasms", ["C04.588.894.797.520", "C08.381.540"]),
-	("D055752", "Small Cell Lung Carcinoma", ["C04.588.894.797.520.109", "C08.381.540.140"]),
-	("D000077192", "Adenocarcinoma of Lung", ["C08.381.540.200"]),
-	("D008168", "Lung", ["A04.411"]),
+	("D009369", "Neoplasms", ["C04"], 1966),
+	("D009371", "Neoplasms by Site", ["C04.588"], 1998),
+	("D001943", "Breast Neoplasms", ["C04.588.180"], 1966),
+	("D008175", "Lung Neoplasms", ["C04.588.894.797.520", "C08.381.540"], 1966),
+	("D055752", "Small Cell Lung Carcinoma", ["C04.588.894.797.520.109", "C08.381.540.140"], 2014),
+	("D000077192", "Adenocarcinoma of Lung", ["C08.381.540.200"], 2019),
+	("D008168", "Lung", ["A04.411"], None),
 ]
 
 ARTICLES = [
@@ -74,11 +74,11 @@ def make_pubmed(path):
 
 def make_mesh(path):
 	with duckdb.connect(str(path)) as connection:
-		connection.execute("CREATE TABLE descriptors (ui VARCHAR PRIMARY KEY, name VARCHAR, descriptor_class VARCHAR)")
+		connection.execute("CREATE TABLE descriptors (ui VARCHAR PRIMARY KEY, name VARCHAR, descriptor_class VARCHAR, year_introduced SMALLINT)")
 		connection.execute("CREATE TABLE tree_numbers (ui VARCHAR, tree_number VARCHAR, parent VARCHAR)")
 
-		for ui, name, numbers in DESCRIPTORS:
-			connection.execute("INSERT INTO descriptors VALUES (?, ?, '1')", [ui, name])
+		for ui, name, numbers, introduced in DESCRIPTORS:
+			connection.execute("INSERT INTO descriptors VALUES (?, ?, '1', ?)", [ui, name, introduced])
 
 			for number in numbers:
 				parent = number.rpartition(".")[0] or None

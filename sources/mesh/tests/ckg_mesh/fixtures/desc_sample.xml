@@ -6,11 +6,11 @@
   <DescriptorName>
    <String>Neoplasms</String>
   </DescriptorName>
-  <DateCreated>
-   <Year>1999</Year>
+  <DateIntroduced>
+   <Year>1966</Year>
    <Month>01</Month>
    <Day>01</Day>
-  </DateCreated>
+  </DateIntroduced>
   <TreeNumberList>
    <TreeNumber>C04</TreeNumber>
   </TreeNumberList>
