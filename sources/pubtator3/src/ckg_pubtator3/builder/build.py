@@ -50,8 +50,8 @@ TABLES = {
 	},
 }
 
-# The files have no quoting: a quote mark is part of the value. A paper's genes can make a very long line.
-READ_OPTIONS = "delim = '\\t', quote = '', escape = '', auto_detect = false, max_line_size = 20000000"
+# The files have no quoting: a quote mark is part of the value.
+READ_OPTIONS = "delim = '\\t', quote = '', escape = '', auto_detect = false"
 
 # Punctuation PubTator3 leaves on the end of some names, such as "HER2+" and "HuR.".
 TRAILING = r"[\s.,;:)+-]+$"
@@ -184,16 +184,20 @@ def _load_misread(con, path):
 		"INSERT INTO names VALUES (?, ?, ?)",
 		[(name.gene_id, name.text, name.meant_gene_id) for name in load_misread_names()],
 	)
+	# Read the few rows needed into a table of their own, by a plain list of IDs. DuckDB guesses that the compressed
+	# file is tiny, so reading it as part of a join makes it hold most of the file in memory.
+	genes = ", ".join(f"'{_sql(gene)}'" for gene in sorted({name.gene_id for name in load_misread_names()}))
+	con.execute(f"""
+		CREATE TABLE mentions AS
+		SELECT pmid, gene_id, texts, coalesce(resource, '') AS resource
+		FROM read_csv('{_sql(path)}', {READ_OPTIONS}, header = false, columns = {{
+			pmid: 'BIGINT', type: 'VARCHAR', gene_id: 'VARCHAR', texts: 'VARCHAR', resource: 'VARCHAR'
+		}})
+		WHERE gene_id IN ({genes})
+	""")
 	con.execute(f"""
 		CREATE TABLE misread AS
-		WITH mentions AS (
-			SELECT pmid, gene_id, texts, coalesce(resource, '') AS resource
-			FROM read_csv('{_sql(path)}', {READ_OPTIONS}, header = false, columns = {{
-				pmid: 'BIGINT', type: 'VARCHAR', gene_id: 'VARCHAR', texts: 'VARCHAR', resource: 'VARCHAR'
-			}})
-			WHERE gene_id IN (SELECT gene_id FROM names)
-		),
-		kept AS (
+		WITH kept AS (
 			SELECT * FROM mentions
 			SEMI JOIN (
 				SELECT pmid, a_id AS gene_id FROM relations WHERE a_type = 'Gene'
