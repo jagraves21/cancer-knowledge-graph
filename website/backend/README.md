@@ -1041,11 +1041,22 @@ The human genes that the most of a term's papers tie to it, for the Genes tab of
 | `limit` | `20` | Most genes to return, 1 to 50. |
 
 ```bash
-curl 'http://127.0.0.1:8080/api/v1/genes/term-genes?term=D015464&start_year=2001&end_year=2001&limit=1'
+curl 'http://127.0.0.1:8080/api/v1/genes/term-genes?term=D015464&start_year=2002&end_year=2002&limit=1'
 ```
 
 ```json
-@@TG@@
+{
+  "term": {"ui": "D015464", "name": "Leukemia, Myelogenous, Chronic, BCR-ABL Positive"},
+  "include_narrower": true,
+  "major_only": false,
+  "start_year": 2002,
+  "end_year": 2002,
+  "total": 26,
+  "with_gene": 3,
+  "all_genes": 2,
+  "counts": [{"year": 2002, "papers": 26}],
+  "genes": [{"gene_id": "25", "symbol": "ABL1", "name": "ABL proto-oncogene 1, non-receptor tyrosine kinase", "total": 3, "counts": [{"year": 2002, "papers": 3}]}]
+}
 ```
 
 - **A paper counts for a gene** when it is indexed with the term, as on the other tabs, and PubTator3 ties the gene to the term in its title or abstract, or to a term below it. A gene tied only to another disease in the paper does not count, and neither does one named only in the full text.
@@ -1064,11 +1075,21 @@ A page of the papers `term-genes` counts for one gene, newest first. The paramet
 | `offset` | `0` | Papers to skip, for the next page. |
 
 ```bash
-curl 'http://127.0.0.1:8080/api/v1/genes/gene-papers?term=D015464&gene=25&start_year=2001&end_year=2001&limit=1'
+curl 'http://127.0.0.1:8080/api/v1/genes/gene-papers?term=D015464&gene=25&start_year=2002&end_year=2002&limit=1'
 ```
 
 ```json
-@@GP@@
+{
+  "term": {"ui": "D015464", "name": "Leukemia, Myelogenous, Chronic, BCR-ABL Positive"},
+  "gene": {"gene_id": "25", "symbol": "ABL1", "name": "ABL proto-oncogene 1, non-receptor tyrosine kinase"},
+  "include_narrower": true,
+  "major_only": false,
+  "start_year": 2002,
+  "end_year": 2002,
+  "total": 3,
+  "offset": 0,
+  "papers": [{"pmid": 12454751, "year": 2002, "journal": "Leukemia", "cancers": [{"ui": "D015464", "name": "Leukemia, Myelogenous, Chronic, BCR-ABL Positive"}]}]
+}
 ```
 
 - **`cancers`** are the terms the paper ties the gene to, at or below `term`.

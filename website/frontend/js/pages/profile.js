@@ -1599,6 +1599,7 @@
 				? "Each cell is the share of that year's " + name + " papers that tie the gene to it. Years with fewer than " + MIN_SHARE_PAPERS + " " + name + " papers are left blank, since one paper would swing them."
 				: "Each cell is papers that year. Counts grow with PubMed, so recent years are darker for most genes; switch Show to a share to compare years fairly.",
 			"Real numbers are higher. A paper that names a gene only in its full text is not counted, and neither is one without an abstract unless its title is enough.",
+			"Genes go by their official symbols, so HER2 is ERBB2, and PD-L1 is CD274. The table has their full names.",
 			"A paper with several genes counts for each. A name that covers several genes counts for one of them: MEK as MAP2K1, and AKT as AKT1. Only human genes count, so many studies in mice are missing.",
 			"Shading runs on a square-root scale, so a few dark cells do not wash out the rest.",
 		];
@@ -1619,9 +1620,10 @@
 		elements.genesTableTitle.textContent = "Genes Tied to " + result.term.name + ", " + result.start_year + " to " + result.end_year;
 
 		var table = document.createElement("table");
+		table.className = "places";
 		var head = table.createTHead().insertRow();
 
-		["Gene", "Full Name", "Papers", "Share of the Term"].forEach(function (text) { addCell(head, "th", text); });
+		["Gene", "Full Name", "Papers", "Share of the Term"].forEach(function (text, index) { addCell(head, "th", text, index > 1 ? "number" : null); });
 
 		var body = table.createTBody();
 
@@ -1637,15 +1639,15 @@
 			row.insertCell().appendChild(button);
 
 			addCell(row, "td", item.name);
-			addCell(row, "td", util.formatNumber(item.total));
-			addCell(row, "td", util.formatPercent((100 * item.total) / result.total));
+			addCell(row, "td", util.formatNumber(item.total), "number");
+			addCell(row, "td", util.formatPercent((100 * item.total) / result.total), "number");
 		});
 
 		var total = table.createTFoot().insertRow();
 		addCell(total, "td", "All " + result.term.name);
 		addCell(total, "td", "");
-		addCell(total, "td", util.formatNumber(result.total));
-		addCell(total, "td", "100%");
+		addCell(total, "td", util.formatNumber(result.total), "number");
+		addCell(total, "td", "100%", "number");
 
 		elements.genesTable.appendChild(table);
 	}
