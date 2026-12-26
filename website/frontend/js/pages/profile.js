@@ -1705,7 +1705,6 @@
 				PUBMED_URL + "?term=" + body.papers.map(function (paper) { return paper.pmid; }).join(","),
 				"Open These " + body.papers.length + " Papers in PubMed"
 			));
-			elements.geneLinks.appendChild(document.createTextNode(" "));
 		}
 
 		elements.geneLinks.appendChild(util.outsideLink(GENE_URL + body.gene.gene_id, "About This Gene"));
