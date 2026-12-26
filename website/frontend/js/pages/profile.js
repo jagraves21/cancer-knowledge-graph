@@ -615,6 +615,7 @@
 		util.onRedraw(redrawTab);
 		util.checkStores(elements.message);
 		loadProvisional();
+		cautions.loadTerms(redrawTab);
 		var anchor = window.location.hash.slice(1); // Before writeAddress drops it.
 		tabs.show(startTab);
 		layout.scrollToSection(anchor);
@@ -916,6 +917,7 @@
 		}
 
 		cautions.show(timeline, cautions.find([
+			cautions.added([data.papers.term], years, {narrower: data.chosen.includeNarrower}),
 			data.trials && cautions.trials(years, "count"),
 			data.dollars && cautions.dollars(years),
 			cautions.indexing(years),
@@ -974,7 +976,11 @@
 		var share = chosen.measure === "share";
 		var groups = drawn(result, chosen);
 		var years = result.counts.map(function (item) { return item.year; });
-		var found = cautions.find([cautions.phases(years), cautions.indexing(years)]);
+		var found = cautions.find([
+			cautions.added([result.term], years, {narrower: chosen.includeNarrower, share: share}),
+			cautions.phases(years),
+			cautions.indexing(years),
+		]);
 
 		function valueOf(item, index) {
 			if (!share) {
@@ -1557,7 +1563,12 @@
 		var chosen = options();
 		var share = chosen.genesMeasure === "share";
 		var years = result.counts.map(function (item) { return item.year; });
-		var found = cautions.find([cautions.genes(name), cautions.abstracts(years), cautions.indexing(years)]);
+		var found = cautions.find([
+			cautions.genes(name),
+			cautions.added([result.term], years, {narrower: chosen.includeNarrower, share: share}),
+			cautions.abstracts(years),
+			cautions.indexing(years),
+		]);
 
 		elements.genesMessage.textContent =
 			util.formatPercent((100 * result.with_gene) / result.total) + " of " + name + " papers (" +
@@ -1792,7 +1803,10 @@
 		var name = result.term.name;
 		var kind = result.branch === "E" ? "techniques" : "drugs and chemicals";
 		var years = result.counts.map(function (item) { return item.year; });
-		var found = cautions.find([cautions.indexing(years)]);
+		var found = cautions.find([
+			cautions.added([result.term], years, {narrower: chosen.includeNarrower, share: share}),
+			cautions.indexing(years),
+		]);
 
 		if (!result.topics.length) {
 			topics.empty("None of the " + name + " papers in this range are indexed with " + kind + ".");
@@ -2839,7 +2853,11 @@
 				(result.other_funders ? "; " + util.formatNumber(result.other_funders) + " more are not shown." : ".") : "");
 
 		var years = result.counts.map(function (item) { return item.year; });
-		var found = cautions.find([cautions.funders(), cautions.indexing(years)]);
+		var found = cautions.find([
+			cautions.funders(),
+			cautions.added([result.term], years, {narrower: chosen.includeNarrower, share: share}),
+			cautions.indexing(years),
+		]);
 
 		function valueOf(papers, index) {
 			if (!share) {

@@ -446,6 +446,26 @@ curl 'http://127.0.0.1:8080/api/v1/pubmed/tree/locations?term=D008175'
 
 - **Every branch**, not only C04, in tree number order. A term with no tree numbers has an empty `locations`. `404` when `term` is not a descriptor.
 
+### `GET /api/v1/pubmed/terms-added`
+
+The year each cancer term was added to MeSH, for the website's warnings about new terms.
+
+```bash
+curl 'http://127.0.0.1:8080/api/v1/pubmed/terms-added'
+```
+
+```json
+{
+  "terms": [
+    {"ui": "D000077192", "name": "Adenocarcinoma of Lung", "year": 2019, "oldest_narrower": 1994},
+    {"ui": "D064726", "name": "Triple Negative Breast Neoplasms", "year": 2014, "oldest_narrower": null}
+  ]
+}
+```
+
+- **`oldest_narrower`** is the year the first of the term's narrower terms was added. When it is earlier than `year`, papers on the narrower terms still count for the years before the term was added.
+- **Needs only the `mesh` store**, with the `year_introduced` column. A store built before that column was added gets a `503` that says to build MeSH again.
+
 ### `GET /api/v1/reporter/dollars-per-year`
 
 NIH's dollars and awards per fiscal year, and the institutes that paid the most, from the RePORTER store. The denominators for a term's share of NIH's money, as `papers-per-year` is for papers.
@@ -1167,7 +1187,7 @@ A test fails when the committed file no longer matches the code.
 - **NIH dollars** and **% of NIH dollars** show each term's NIH dollars per fiscal year from `term-dollars` (one request per term, kept while the options stay the same), or their share of all of NIH's dollars from `dollars-per-year`. Every term is drawn over the same fiscal years, zeros included. Years in the table are fiscal years, the total row sums the dollars or gives their share over the range, the newest years are not shaded (provisional years are about papers), and a note explains how dollars are traced through papers.
 - **Trials** and **% of cancer trials** show the trials started on each term per year from `trials-per-year` (one request for all the terms, kept while they and the options stay the same), or their share of its `cancer_trials`. Shares start in the first year with 100 cancer trials, since few older trials are registered and one alone could be 100%. The provisional years are the trials' own, not the papers'. Trials have no major topics, so Major Topic Only is turned off while either is shown, and keeps its setting for the other measures.
 - **Major topic only** counts a paper only when the term is one of its main subjects, for the terms and for the totals behind the shares and the index alike. A note under the chart says so while it is on.
-- **Warnings about the sources.** A box above a chart says when the years or numbers on screen run into a known problem in the data, and only then: few abstracts before 1975 (Genes), no trial phases before the early 1990s (the evidence pipeline), few trials registered before 2005 (trial charts), COVID-19 papers from 2020 to 2022 (% of all papers), computers assigning MeSH terms since 2022 (papers by year), dollars over more than 10 years that are not adjusted for inflation, and funders that PubMed leaves out. A dashed line marks the year the data changes, where there is one. A chart has at most two boxes, and any others go near the top of How to Read This. They all come from `js/cautions.js`, so add or reword them there.
+- **Warnings about the sources.** A box above a chart says when the years or numbers on screen run into a known problem in the data, and only then: few abstracts before 1975 (Genes), no trial phases before the early 1990s (the evidence pipeline), few trials registered before 2005 (trial charts), terms added to MeSH after the years start (charts of papers, from `terms-added`), COVID-19 papers from 2020 to 2022 (% of all papers), computers assigning MeSH terms since 2022 (papers by year), dollars over more than 10 years that are not adjusted for inflation, and funders that PubMed leaves out. A dashed line marks the year the data changes, where there is one. A chart has at most two boxes, and any others go near the top of How to Read This. On Rising and Falling and the cancer map, the tooltip also has the year such a term was added. They all come from `js/cautions.js`, so add or reword them there.
 - **Provisional years.** From `provisional_from` on, lines are dashed over a shaded band, the table marks those years, and a note explains why their counts will still rise.
 - **The address bar** holds the view (`/trends.html?term=D008175&term=D001943&narrower=0&major=1&from=2000&to=2020&measure=index&base=2000`), so it can be bookmarked or shared.
 - **The table** under the chart has the same numbers in the chosen measure, newest year first, with totals for papers and the share over the whole range for the two shares.

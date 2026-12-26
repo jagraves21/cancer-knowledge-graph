@@ -11,10 +11,21 @@
  *                              puts them in boxes above the chart; those past
  *                              MAX_BOXES go near the top of notes instead
  *
+ *   cautions.loadTerms(redraw) gets the years terms were added to MeSH, then draws
+ *                              the page again; until then no term counts as new
+ *   cautions.yearAdded(ui, from)
+ *                              the year a term was added, or null when that was
+ *                              before the year from
+ *
  * Each caution takes the years shown, oldest first, and is null when it
  * does not apply:
  *
  *   cautions.abstracts(years)      few abstracts before 1975, for genes
+ *   cautions.added(terms, years, options)
+ *                                  the terms ({ui, name}, the ones to name first)
+ *                                  added to MeSH after the years start; options are
+ *                                  {narrower, share}: whether narrower terms count,
+ *                                  and whether the chart shows parts of the term
  *   cautions.covid(years)          COVID-19 papers, for shares of all papers
  *   cautions.dollars(years)        dollars not adjusted for inflation
  *   cautions.funders()             funders other than NIH are missing
@@ -34,6 +45,10 @@ var cautions = (function () {
 	var COVID_YEARS = [2020, 2022];
 	var INDEXING_FROM = 2022;
 	var INFLATION_YEARS = 10;
+	var FIRST_TERMS = 1966; // most of the first terms have this year, whatever they replaced
+	var MAX_NAMES = 3;
+
+	var termYears = {}; // by UI: {year, oldest_narrower}
 
 	var TRIAL_EFFECTS = {
 		count: "early growth is partly better record keeping.",
@@ -54,6 +69,60 @@ var cautions = (function () {
 			text: "Few papers before 1975 have abstracts, so their genes are mostly missing.",
 			mark: {year: ABSTRACTS_FROM, label: "Abstracts Begin"},
 		} : null;
+	}
+
+	async function loadTerms(redraw) {
+		try {
+			var body = await api.termsAdded();
+		} catch (error) {
+			return; // The charts still work; new terms are just not pointed out.
+		}
+
+		body.terms.forEach(function (term) { termYears[term.ui] = term; });
+		redraw();
+	}
+
+	function yearAdded(ui, from) {
+		var known = termYears[ui];
+
+		return known && known.year > FIRST_TERMS && known.year > from ? known.year : null;
+	}
+
+	function added(terms, years, options) {
+		var found = terms.filter(function (term) { return yearAdded(term.ui, first(years)); });
+
+		if (!found.length) {
+			return null;
+		}
+
+		if (found.length > 1) {
+			return {text: listTerms(found) + " were added to MeSH after these years start. Many earlier papers are under other terms, so any rise is partly new labeling."};
+		}
+
+		var known = termYears[found[0].ui];
+		var older = options.narrower && known.oldest_narrower !== null && known.oldest_narrower < known.year;
+		var effect = older
+			? "Earlier years count papers on its older, narrower terms, but may be missing others."
+			: "Many earlier papers are under broader terms, so " + (options.share ? "early years are missing them." : "its rise is partly new labeling.");
+
+		return {
+			text: found[0].name + " was added to MeSH in " + known.year + ". " + effect,
+			mark: {year: known.year, label: "Term Added"},
+		};
+	}
+
+	// "A (2014), B (2019), and 4 others".
+	function listTerms(terms) {
+		var names = terms.slice(0, MAX_NAMES).map(function (term) {
+			return term.name + " (" + termYears[term.ui].year + ")";
+		});
+		var left = terms.length - names.length;
+
+		if (left) {
+			names.push(left + (left === 1 ? " other" : " others"));
+		}
+
+		return names.length === 2 ? names.join(" and ") : names.slice(0, -1).join(", ") + ", and " + names[names.length - 1];
 	}
 
 	function covid(years) {
@@ -127,15 +196,18 @@ var cautions = (function () {
 
 	return {
 		abstracts: abstracts,
+		added: added,
 		covid: covid,
 		dollars: dollars,
 		find: find,
 		funders: funders,
 		genes: genes,
 		indexing: indexing,
+		loadTerms: loadTerms,
 		marks: marks,
 		phases: phases,
 		show: show,
 		trials: trials,
+		yearAdded: yearAdded,
 	};
 })();

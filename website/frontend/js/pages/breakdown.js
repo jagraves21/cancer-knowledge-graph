@@ -105,6 +105,7 @@
 		util.onRedraw(redrawAll);
 		util.checkStores(elements.message);
 		loadProvisional();
+		cautions.loadTerms(redrawAll);
 		var anchor = window.location.hash.slice(1); // Before writeAddress drops it.
 		refresh();
 		layout.scrollToSection(anchor);
@@ -291,7 +292,11 @@
 		var termCounts = result.counts;
 		var share = chosen.measure === "share";
 		var list = parts(result);
-		var found = cautions.find([cautions.indexing(termCounts.map(function (item) { return item.year; }))]);
+		var years = termCounts.map(function (item) { return item.year; });
+		var found = cautions.find([
+			cautions.added([result.term].concat(result.subterms), years, {narrower: true}),
+			cautions.indexing(years),
+		]);
 
 		function valueOf(item, index) {
 			var value = chosen.counting === "full" ? item.papers : item.fractional;
@@ -507,6 +512,9 @@
 			notes.push("By default the periods are the newest " + PERIOD_YEARS + " years that are not provisional, and the " + PERIOD_YEARS + " before them. Type years above to compare others.");
 		}
 
+		cautions.show(drivers, cautions.find([
+			cautions.added([result.term].concat(result.subterms), [periods.earlier[0], periods.recent[1]], {narrower: true}),
+		]), notes);
 		panel.notes(elements.driversNotes, notes);
 	}
 

@@ -41,9 +41,10 @@ def test_descriptors_match_the_file(descriptors, desc_file, tmp_path):
 	out = tmp_path / "out"
 	result = build(desc_file, out)
 
-	expected = sorted((item.ui, item.name, item.descriptor_class) for item in descriptors.values())
+	expected = sorted((item.ui, item.name, item.descriptor_class, item.year_introduced) for item in descriptors.values())
 
 	assert rows(out / "descriptors.parquet") == expected
+	assert ("D009369", "Neoplasms", "1", 1966) in expected
 	assert result.descriptors == len(descriptors)
 
 

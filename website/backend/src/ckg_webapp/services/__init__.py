@@ -16,6 +16,7 @@ from .pubmed import (
 )
 from .recipients import term_investigators, term_recipients
 from .reporter import cancer_term_dollars, dollars_per_year, term_dollars, term_dollars_by
+from .terms_added import terms_added
 from .tree import tree_branch, tree_children, tree_locations
 from .trial_records import project_trials, term_trials, trial
 from .trials import cancer_term_trials, term_countries, term_results, term_treatments, term_trial_years, term_trials_by, trial_totals, trials_per_year
@@ -48,6 +49,7 @@ __all__ = [
 	"term_investigators",
 	"term_papers",
 	"term_recipients",
+	"terms_added",
 	"tree_branch",
 	"tree_children",
 	"tree_locations",

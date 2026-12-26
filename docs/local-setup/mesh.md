@@ -57,7 +57,7 @@ This writes three files to `data/mesh/build2026/`:
 
 | File | One Row Per | Columns |
 |---|---|---|
-| `descriptors.parquet` | Descriptor | `ui`, `name`, `descriptor_class` |
+| `descriptors.parquet` | Descriptor | `ui`, `name`, `descriptor_class`, `year_introduced` |
 | `tree_numbers.parquet` | Descriptor and Tree Number | `ui`, `tree_number`, `parent` |
 | `build.json` | Build | `built_utc`, `source_file`, `mesh_year`, `descriptors`, `tree_numbers` (under `summary`) |
 
