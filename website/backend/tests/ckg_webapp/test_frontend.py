@@ -113,6 +113,24 @@ def test_home_page_examples_open_sections_that_exist():
 		assert f'id="{section}"' in (FRONTEND / page).read_text(encoding="utf-8"), f"{page}#{section}"
 
 
+def test_home_page_examples_name_the_page_and_tab_they_open():
+	index = (FRONTEND / "index.html").read_text(encoding="utf-8")
+	cards = re.findall(r'<li><a href="([\w.]+)\?([^"#]*)[^"]*"><strong>.*?</span> <small>(.*?)</small>', index)
+
+	assert len(cards) == index.count("<small>")
+
+	for page, query, label in cards:
+		html = (FRONTEND / page).read_text(encoding="utf-8")
+		tab = re.search(r"\btab=(\w+)", query)
+		names = [page.removesuffix(".html").capitalize()]
+
+		if tab:
+			names += re.findall(rf'data-tab="{tab.group(1)}"[^>]*>(.*?)</button>', html)
+			assert len(names) == 2, f"{page} has no tab {tab.group(1)}"
+
+		assert label == ", ".join(names)
+
+
 def test_links_to_other_websites_open_in_a_new_tab():
 	for page in PAGES:
 		for link in re.findall(r'<a\b[^>]*href="https?://[^>]*>', page.read_text(encoding="utf-8")):
