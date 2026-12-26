@@ -111,6 +111,8 @@ def test_home_page_examples_open_sections_that_exist():
 
 	for page, section in anchors:
 		assert f'id="{section}"' in (FRONTEND / page).read_text(encoding="utf-8"), f"{page}#{section}"
+		script = FRONTEND / "js" / "pages" / f"{Path(page).stem}.js"
+		assert "layout.scrollToSection(" in script.read_text(encoding="utf-8"), f"{script.name} cannot open at #{section}"
 
 
 def test_home_page_examples_name_the_page_and_tab_they_open():
