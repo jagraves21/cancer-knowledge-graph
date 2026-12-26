@@ -6,6 +6,7 @@
  *
  *   var picker = termPicker.create({
  *       search, results, chips,  // the <input>, the suggestions <ul>, the chips <ul>
+ *                                // (without chips, the page shows what is chosen itself)
  *       marks,                   // true on a page about one term: the chip of the term it
  *                                // shows is marked, and clicking another shows that one
  *       onChange(moved),         // after a term is added, removed, or marked; moved says
@@ -64,11 +65,19 @@ var termPicker = (function () {
 
 		search.addEventListener("input", function () {
 			clearTimeout(searchTimer);
-			searchTimer = setTimeout(runSearch, SEARCH_DELAY_MS);
+
+			if (search.value.trim()) {
+				searchTimer = setTimeout(runSearch, SEARCH_DELAY_MS);
+			} else {
+				hideResults();
+			}
 		});
 
 		search.addEventListener("focus", function () {
-			if (search.value.trim()) {
+			// Without chips, the page can keep the chosen name in the box, which is not a search.
+			var isName = !chips && marked && search.value === find(marked).name;
+
+			if (search.value.trim() && !isName) {
 				runSearch();
 			}
 		});
@@ -308,6 +317,10 @@ var termPicker = (function () {
 		}
 
 		function renderChips() {
+			if (!chips) {
+				return;
+			}
+
 			chips.innerHTML = "";
 
 			terms.forEach(function (term) {
