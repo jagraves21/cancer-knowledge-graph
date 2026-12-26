@@ -25,13 +25,14 @@ def test_example_configs_are_valid(pubmed, pubmed_build, reporter, reporter_buil
 	example = Path(__file__).parents[2] / "examples" / f"2026-pubmed-{pubmed}-reporter-{reporter}.toml"
 	stores = load_settings(example).stores
 
-	assert set(stores) == {"pubmed", "mesh", "reporter", "clinicaltrials", "drugsfda", "chembl"}
+	assert set(stores) == {"pubmed", "mesh", "reporter", "clinicaltrials", "drugsfda", "chembl", "pubtator3"}
 	assert stores["pubmed"].path == Path(f"data/pubmed/{pubmed_build}/pubmed.duckdb")
 	assert stores["mesh"].path == Path("data/mesh/build2026/mesh.duckdb")
 	assert stores["reporter"].path == Path(f"data/reporter/{reporter_build}/reporter.duckdb")
-	# The drug sources have one build each.
+	# The drug sources and PubTator3 have one build each.
 	assert stores["drugsfda"].path == Path("data/drugsfda/build/drugsfda.duckdb")
 	assert stores["chembl"].path == Path("data/chembl/build/chembl.duckdb")
+	assert stores["pubtator3"].path == Path("data/pubtator3/build/pubtator3.duckdb")
 	# The trials build is the same kind as the RePORTER one.
 	assert stores["clinicaltrials"].path == Path(f"data/clinicaltrials/{reporter_build}/clinicaltrials.duckdb")
 

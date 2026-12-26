@@ -4,6 +4,7 @@ from .cotopics import co_topics
 from .drugs import drug_approvals_per_year, fda_approvals, term_drugs
 from .evidence import publication_types_per_year
 from .funding import funding
+from .genes import gene_papers, term_genes
 from .landscape import term_growth, term_year_counts
 from .papers import term_papers
 from .projects import project
@@ -30,6 +31,7 @@ __all__ = [
 	"drug_approvals_per_year",
 	"fda_approvals",
 	"funding",
+	"gene_papers",
 	"get_status",
 	"papers_per_year",
 	"project",
@@ -41,6 +43,7 @@ __all__ = [
 	"term_dollars",
 	"term_dollars_by",
 	"term_drugs",
+	"term_genes",
 	"term_growth",
 	"term_investigators",
 	"term_papers",

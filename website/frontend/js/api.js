@@ -468,6 +468,41 @@ var api = (function () {
 		return get("/clinicaltrials/term-results", params);
 	}
 
+	// GET /api/v1/genes/term-genes: the genes in the most of a term's papers, per year.
+	function termGenes(ui, options) {
+		var params = geneParams(ui, options);
+		params.set("limit", String(options.limit));
+
+		return get("/genes/term-genes", params);
+	}
+
+	// GET /api/v1/genes/gene-papers: a page of the papers that tie a gene to a term, newest first.
+	function genePapers(ui, gene, options) {
+		var params = geneParams(ui, options);
+		params.set("gene", gene);
+		params.set("limit", String(options.limit));
+		params.set("offset", String(options.offset));
+
+		return get("/genes/gene-papers", params);
+	}
+
+	function geneParams(ui, options) {
+		var params = new URLSearchParams();
+		params.set("term", ui);
+		params.set("include_narrower", options.includeNarrower ? "true" : "false");
+		params.set("major_only", options.majorOnly ? "true" : "false");
+
+		if (options.startYear) {
+			params.set("start_year", String(options.startYear));
+		}
+
+		if (options.endYear) {
+			params.set("end_year", String(options.endYear));
+		}
+
+		return params;
+	}
+
 	// GET /api/v1/drugs/term-drugs: a page of the drugs approved for a term, latest first.
 	function termDrugs(ui, options) {
 		var params = new URLSearchParams();
@@ -595,6 +630,8 @@ var api = (function () {
 		termCountries: termCountries,
 		approvalsPerYear: approvalsPerYear,
 		termDrugs: termDrugs,
+		termGenes: termGenes,
+		genePapers: genePapers,
 		termResults: termResults,
 		termTreatments: termTreatments,
 		termTrials: termTrials,

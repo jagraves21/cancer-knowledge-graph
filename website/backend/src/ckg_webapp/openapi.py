@@ -51,6 +51,13 @@ Use `GET /api/v1/drugs/term-drugs?term=D015464` for the drugs approved
 for a cancer term, from ChEMBL, with the date of each one's first FDA
 approval from Drugs@FDA, and `approvals-per-year` for the same drugs by
 year.
+
+## Genes
+
+Use `GET /api/v1/genes/term-genes?term=D015464` for the genes that the
+most of a cancer term's papers tie to it, per year, as PubTator3 reads
+their abstracts, and `gene-papers?term=D015464&gene=25` for the papers
+behind one of them.
 """
 
 OPENAPI_TAGS = [
@@ -73,5 +80,9 @@ OPENAPI_TAGS = [
 	{
 		"name": "Drugs",
 		"description": "Drugs approved for cancer terms.",
+	},
+	{
+		"name": "Genes",
+		"description": "Genes tied to cancer terms.",
 	},
 ]

@@ -4,7 +4,7 @@
 
 This guide makes **a DuckDB file** of those ties for cancers. It joins to PubMed, RePORTER, and ClinicalTrials.gov on the PMID, and to MeSH on the disease.
 
-The website does not use this database yet, so you can skip this guide if you only want the website.
+The website needs this database for the Genes tab of its Profile page.
 
 See [`sources/pubtator3/README.md`](../../sources/pubtator3/README.md) for every option and every column, and for [what the data can and cannot tell you](../../sources/pubtator3/README.md#about-the-data).
 
@@ -29,7 +29,7 @@ To keep every disease instead, see [Other Options](#other-options).
 | Path | What It Holds | Used By |
 |---|---|---|
 | `data/pubtator3/raw/` | The Downloads | The Build |
-| `data/pubtator3/build/pubtator3.duckdb` | The `relations`, `genes`, and `database_info` Tables | Your Own Queries |
+| `data/pubtator3/build/pubtator3.duckdb` | The `relations`, `genes`, and `database_info` Tables | The Website's API, and Your Own Queries |
 
 The build directory also has the Parquet files the database was made from, and `build.json`, a record of the build. Folder names are up to you.
 

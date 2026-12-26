@@ -1,12 +1,12 @@
 # Running Everything Locally
 
-These guides take you from a fresh clone to the website running on your machine, reading MeSH, PubMed, RePORTER, ClinicalTrials.gov, and drug approval databases you built yourself. One more guide builds a PubTator3 database, which the website does not use yet.
+These guides take you from a fresh clone to the website running on your machine, reading MeSH, PubMed, RePORTER, ClinicalTrials.gov, drug approval, and PubTator3 databases you built yourself.
 
 Every command runs from the repository root, and everything the guides download or build goes under `data/`, which git ignores.
 
 ## Quick Start
 
-The fastest way to a working website, with a small part of the data. It takes a few minutes, plus up to 10 for step 5, which you can skip. It downloads about 435 MB, and needs only Python and uv, with the repository installed as in [Setup](../../README.md#setup).
+The fastest way to a working website, with a small part of the data. It takes a few minutes, plus up to 10 for step 5, which you can skip. It downloads about 1.5 GB, most of it for step 6, and needs only Python and uv, with the repository installed as in [Setup](../../README.md#setup).
 
 ```bash
 # 1. MeSH
@@ -47,7 +47,14 @@ uv run sources/chembl/scripts/build.py --in data/chembl/raw --out data/chembl/bu
 uv run libs/ckg_duckdb/scripts/load.py data/chembl/build \
 	--out data/chembl/build/chembl.duckdb --overwrite
 
-# 6. The website
+# 6. PubTator3
+uv run sources/pubtator3/scripts/fetch.py --out data/pubtator3/raw
+uv run sources/pubtator3/scripts/build.py --in data/pubtator3/raw --out data/pubtator3/build \
+	--mesh-filter data/mesh/build2026/neoplasms.txt
+uv run libs/ckg_duckdb/scripts/load.py data/pubtator3/build \
+	--out data/pubtator3/build/pubtator3.duckdb --overwrite
+
+# 7. The website
 cp website/backend/examples/2026-pubmed-quick-reporter-quick.toml \
 	website/backend/webapp.toml
 cp website/frontend/examples/one-server.js \
@@ -57,7 +64,7 @@ uv run website/backend/scripts/serve.py \
 	--frontend website/frontend
 ```
 
-Then open <http://127.0.0.1:8080/>. The charts are sparse, because the data is a small part of PubMed, one year of RePORTER, and the trials first posted in one year. [PubTator3](pubtator3.md) is not included, because the website does not use it yet and its download is 1.1 GB. The guides below explain each step and cover the larger builds.
+Then open <http://127.0.0.1:8080/>. The charts are sparse, because the data is a small part of PubMed, one year of RePORTER, and the trials first posted in one year. The guides below explain each step and cover the larger builds.
 
 ## Dependencies
 
@@ -86,7 +93,7 @@ Do them in this order:
 | 3 | [Setting Up RePORTER](reporter.md) | Builds the database of NIH's funded projects, and the papers, clinical studies, and patents that go with them. Has a quick build of under a minute and a full build of about 10 minutes. | `data/reporter/build-quick/` or `data/reporter/build/`, each with `reporter.duckdb` |
 | 4 | [Setting Up ClinicalTrials.gov](clinicaltrials.md) | Builds the database of clinical trials, and the MeSH terms, treatments, papers, and grants that go with them. Optional: without it, only the website's trial charts are missing. Has a quick build and a full build, each of a few minutes plus the download. | `data/clinicaltrials/build-quick/` or `data/clinicaltrials/build/`, each with `clinicaltrials.duckdb` |
 | 5 | [Setting Up Drug Approvals](drugs.md) | Builds two databases: the FDA's drug approvals, and the diseases each drug treats, from ChEMBL. Optional: without it, only the website's Approved Drugs tab is missing. Takes up to about 10 minutes, nearly all of it downloading. | `data/drugsfda/build/`, with `drugsfda.duckdb`, and `data/chembl/build/`, with `chembl.duckdb` |
-| 6 | [Setting Up PubTator3](pubtator3.md) | Builds the database of genes, drugs, and mutations that PubMed abstracts tie to cancers. Optional: the website does not use it yet. Takes a few minutes, plus a download of 1.1 GB. | `data/pubtator3/build/`, with `pubtator3.duckdb` |
+| 6 | [Setting Up PubTator3](pubtator3.md) | Builds the database of genes, drugs, and mutations that PubMed abstracts tie to cancers. Takes a few minutes, plus a download of 1.1 GB. | `data/pubtator3/build/`, with `pubtator3.duckdb` |
 | 7 | [Running the Website](website.md) | Starts the API and the website, on one server or two. | Nothing; it reads the DuckDB files |
 
 The guides share one layout: what you need first, the choices, what you end up with, the steps with a check and a summary of the commands, other options, Windows, and troubleshooting. If you only want the commands, go to the `Summary` at the end of each build.
@@ -102,18 +109,19 @@ flowchart LR
     E["4. ClinicalTrials.gov"] -->|clinicaltrials.duckdb| D
     F["5. Drug Approvals"] -->|drugsfda.duckdb and chembl.duckdb| D
     A -->|neoplasms.txt| G["6. PubTator3"]
+    G -->|pubtator3.duckdb| D
 ```
 
 - **PubMed needs MeSH.** The PubMed build reads `neoplasms.txt` to decide which papers go into the graph.
 - **RePORTER needs nothing.** You can do it at any point before the website.
 - **ClinicalTrials.gov needs nothing.** You can do it at any point before the website, or skip it: only the trial charts are missing then.
 - **Drug approvals need nothing.** You can do that guide at any point before the website, or skip it: only the Approved Drugs tab is missing then.
-- **PubTator3 needs MeSH.** Its build reads `neoplasms.txt` to decide which relations to keep. You can do it at any point after MeSH, or skip it: the website does not use it yet.
-- **The website needs the MeSH, PubMed, and RePORTER databases,** the ClinicalTrials.gov one for its trial charts, and the two drug ones for its Approved Drugs tab. [`website/README.md`](../../website/README.md#files-the-website-uses) says which files it uses, which it ignores, and what happens when a database is missing.
+- **PubTator3 needs MeSH.** Its build reads `neoplasms.txt` to decide which relations to keep. You can do it at any point after MeSH and before the website.
+- **The website needs the MeSH, PubMed, RePORTER, and PubTator3 databases,** the ClinicalTrials.gov one for its trial charts, and the two drug ones for its Approved Drugs tab. [`website/README.md`](../../website/README.md#files-the-website-uses) says which files it uses, which it ignores, and what happens when a database is missing.
 
 ## Which Builds Go Together
 
-Any PubMed build works with any RePORTER build. The website has a config file for each pair in [`website/backend/examples/`](../../website/backend/examples/), all with the 2026 MeSH data. Each uses the trials build of the same kind as its RePORTER one: quick with quick, and full with full. The drug databases have one build each, which every file uses. You copy the one for your builds and don't edit it (see [Configuring the API](website.md#configuring-the-api)).
+Any PubMed build works with any RePORTER build. The website has a config file for each pair in [`website/backend/examples/`](../../website/backend/examples/), all with the 2026 MeSH data. Each uses the trials build of the same kind as its RePORTER one: quick with quick, and full with full. The drug databases and PubTator3 have one build each, which every file uses. You copy the one for your builds and don't edit it (see [Configuring the API](website.md#configuring-the-api)).
 
 | File | PubMed | RePORTER | Good For |
 |---|---|---|---|
