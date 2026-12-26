@@ -14,6 +14,8 @@
  *                                     its links and buttons, and name is for screen readers
  *   layout.warnAt(element, text)      a warning beside what was clicked, so it is in view: it
  *                                     goes away on the next click or scroll, or by itself
+ *   layout.scrollToSection(id)        brings a .panel on show into view, for a link that ends
+ *                                     with #id, and keeps it there while the page loads
  *
  * Every .table-wrap and .scroll-x element also gets the class more-right
  * while there is more of it to scroll to, which style.css fades out.
@@ -74,6 +76,39 @@ var layout = (function () {
 	// Scrolls a sideways list, and only it, until the item is in the middle.
 	function keepInView(list, item) {
 		list.scrollLeft = item.offsetLeft - list.offsetLeft - (list.clientWidth - item.offsetWidth) / 2;
+	}
+
+	// ---- Links to a section ----
+
+	// Brings a section into view, and keeps it there while the sections on show
+	// load and grow, until the reader moves.
+	function scrollToSection(id) {
+		var roots = Array.from(document.querySelectorAll(".panel")).filter(function (root) { return !root.closest("[hidden]"); });
+		var target = roots.find(function (root) { return root.id === id; });
+
+		if (!target) {
+			return;
+		}
+
+		var moves = ["wheel", "touchstart", "pointerdown", "keydown"];
+		var observer = new MutationObserver(follow);
+
+		function stop() {
+			observer.disconnect();
+			moves.forEach(function (name) { window.removeEventListener(name, stop); });
+		}
+
+		function follow() {
+			target.scrollIntoView({block: "start"});
+
+			if (!roots.some(function (root) { return root.dataset.state === "loading"; })) {
+				stop();
+			}
+		}
+
+		moves.forEach(function (name) { window.addEventListener(name, stop, {passive: true}); });
+		roots.forEach(function (root) { observer.observe(root, {attributes: true, attributeFilter: ["data-state"]}); });
+		follow();
 	}
 
 	// ---- Filters ----
@@ -301,6 +336,7 @@ var layout = (function () {
 		filters: filters,
 		keepInView: keepInView,
 		menuButton: menuButton,
+		scrollToSection: scrollToSection,
 		tabs: tabs,
 		turnOff: turnOff,
 		warnAt: warnAt,

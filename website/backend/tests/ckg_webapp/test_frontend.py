@@ -111,11 +111,14 @@ def test_home_page_examples_open_sections_that_exist():
 
 	for page, section in anchors:
 		assert f'id="{section}"' in (FRONTEND / page).read_text(encoding="utf-8"), f"{page}#{section}"
+		script = FRONTEND / "js" / "pages" / f"{Path(page).stem}.js"
+		assert "layout.scrollToSection(" in script.read_text(encoding="utf-8"), f"{script.name} cannot open at #{section}"
 
 
 def test_home_page_examples_name_the_page_and_tab_they_open():
 	index = (FRONTEND / "index.html").read_text(encoding="utf-8")
-	cards = re.findall(r'<li><a href="([\w.]+)\?([^"#]*)[^"]*"><strong>.*?</span> <small>(.*?)</small>', index)
+	# Each link ends with the section to open at, which the test above checks.
+	cards = re.findall(r'<li><a href="([\w.]+)\?([^"#]*)#[\w-]+"><strong>.*?</span> <small>(.*?)</small>', index)
 
 	assert len(cards) == index.count("<small>")
 

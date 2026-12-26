@@ -51,7 +51,8 @@
  * The view is kept in the address bar
  * (landscape.html?tab=growth&earlier=2010-2014&recent=2018-2022&measure=papers&min=50&major=1&dyears=2015-2019&centers=1&tyears=2015-2019&tmin=50&term=D009371&map=C04.588&shape=boxes&cyears=2015-2019).
  * map is the one place of the term that the map shows, when it was chosen there.
- * An older link can have ranks in place of term.
+ * An older link can have ranks in place of term. A link can end with the section
+ * of its tab to open there, such as #trials-panel.
  */
 
 (function () {
@@ -273,7 +274,9 @@
 
 		util.onRedraw(redrawTab);
 		util.checkStores(elements.message);
+		var anchor = window.location.hash.slice(1); // Before writeAddress drops it.
 		tabs.show(startTab);
+		layout.scrollToSection(anchor);
 	}
 
 	function openTab(id) {

@@ -577,38 +577,7 @@
 		loadProvisional();
 		var anchor = window.location.hash.slice(1); // Before writeAddress drops it.
 		tabs.show(startTab);
-		scrollToSection(anchor);
-	}
-
-	// Brings a section of the open tab into view, and keeps it there while the
-	// sections above it load and grow, until the reader moves.
-	function scrollToSection(id) {
-		var roots = Array.from(document.querySelectorAll(".tab-panel:not([hidden]) .panel"));
-		var target = roots.find(function (root) { return root.id === id; });
-
-		if (!target) {
-			return;
-		}
-
-		var moves = ["wheel", "touchstart", "pointerdown", "keydown"];
-		var observer = new MutationObserver(follow);
-
-		function stop() {
-			observer.disconnect();
-			moves.forEach(function (name) { window.removeEventListener(name, stop); });
-		}
-
-		function follow() {
-			target.scrollIntoView({block: "start"});
-
-			if (!roots.some(function (root) { return root.dataset.state === "loading"; })) {
-				stop();
-			}
-		}
-
-		moves.forEach(function (name) { window.addEventListener(name, stop, {passive: true}); });
-		roots.forEach(function (root) { observer.observe(root, {attributes: true, attributeFilter: ["data-state"]}); });
-		follow();
+		layout.scrollToSection(anchor);
 	}
 
 	function openTab(id) {

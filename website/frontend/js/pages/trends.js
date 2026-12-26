@@ -21,7 +21,8 @@
  *
  * The chosen terms and options are kept in the address bar
  * (?term=D008175&term=D001943&narrower=0&major=1&from=2000&to=2020&measure=index&base=2000),
- * so a view can be bookmarked or shared and survives a reload.
+ * so a view can be bookmarked or shared and survives a reload. A link can end with
+ * #trends-panel to open at the chart.
  */
 
 (function () {
@@ -134,7 +135,9 @@
 		bindEvents();
 		util.onRedraw(chart.redraw);
 		util.checkStores(elements.message);
+		var anchor = window.location.hash.slice(1); // Before writeAddress drops it.
 		refresh();
+		layout.scrollToSection(anchor);
 	}
 
 	function bindEvents() {
