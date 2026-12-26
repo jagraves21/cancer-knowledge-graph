@@ -117,7 +117,8 @@ def test_home_page_examples_open_sections_that_exist():
 
 def test_home_page_examples_name_the_page_and_tab_they_open():
 	index = (FRONTEND / "index.html").read_text(encoding="utf-8")
-	cards = re.findall(r'<li><a href="([\w.]+)\?([^"#]*)[^"]*"><strong>.*?</span> <small>(.*?)</small>', index)
+	# Each link ends with the section to open at, which the test above checks.
+	cards = re.findall(r'<li><a href="([\w.]+)\?([^"#]*)#[\w-]+"><strong>.*?</span> <small>(.*?)</small>', index)
 
 	assert len(cards) == index.count("<small>")
 
