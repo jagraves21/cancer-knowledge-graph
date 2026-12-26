@@ -22,7 +22,7 @@ Runtime dependencies: `ckg_utils`, `duckdb`, `tqdm`.
 
 ## Quick Start
 
-From the repository root, after `uv sync --all-packages`. The download is about 1.1 GB, and the build takes a minute or two. The filter file is the list of cancers from [Setting Up MeSH](../../docs/local-setup/mesh.md).
+From the repository root, after `uv sync --all-packages`. The download is about 1.1 GB, and the build takes a minute or two. The filter file is the list of cancers from [Setting Up MeSH](../../docs/local-setup/mesh.md). [Setting Up PubTator3](../../docs/local-setup/pubtator3.md) goes through every step, and makes a DuckDB file.
 
 ```bash
 # 1. NCBI's files:

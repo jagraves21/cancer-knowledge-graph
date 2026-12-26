@@ -70,9 +70,10 @@ These files are built too, but no page or API route in the current version reads
 | `latest` in `pubmed.duckdb` | [Setting Up PubMed](../docs/local-setup/pubmed.md) | Which input file each paper's newest record came from. |
 | `patents` in `reporter.duckdb` | [Setting Up RePORTER](../docs/local-setup/reporter.md) | The patents NIH ties to each project. |
 | `submissions` in `drugsfda.duckdb` | [Setting Up Drug Approvals](../docs/local-setup/drugs.md) | Every approval and later change of each application. |
+| `pubtator3.duckdb` | [Setting Up PubTator3](../docs/local-setup/pubtator3.md) | The genes, drugs, and mutations that PubMed abstracts tie to cancers. |
 | `database_info` in every database | Every Guide | What each database was built from, for people to check. |
 | The Parquet files and `build.json` | Every Guide | Making the DuckDB files. The website does not open them itself. |
-| `neoplasms.txt` | [Setting Up MeSH](../docs/local-setup/mesh.md) | Choosing which papers go into the RDF when PubMed is built. |
+| `neoplasms.txt` | [Setting Up MeSH](../docs/local-setup/mesh.md) | Choosing which papers go into the RDF when PubMed is built, and which relations are kept when PubTator3 is. |
 
 When a page starts or stops using one of these, update this section and the tables above in the same pull request.
 
