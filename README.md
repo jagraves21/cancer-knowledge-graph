@@ -26,6 +26,7 @@ Every package in `sources/` provides the same four things for its data source:
 | [ClinicalTrials.gov](sources/clinicaltrials/) | `ckg_clinicaltrials` | Registered clinical trials: phases, status, conditions, treatments, sponsors, papers, and results. |
 | [Drugs@FDA](sources/drugsfda/) | `ckg_drugsfda` | The FDA's drug approvals: applications, products and their active ingredients, and the date of each approval. |
 | [ChEMBL](sources/chembl/) | `ckg_chembl` | Approved drugs, every name they go by, and the diseases they are approved for, as MeSH terms. |
+| [PubTator3](sources/pubtator3/) | `ckg_pubtator3` | Genes, drugs, and mutations tied to diseases in PubMed abstracts, found by NCBI's text mining. |
 
 ## Project Tree
 
@@ -47,7 +48,8 @@ cancer-knowledge-graph/
 │   ├── reporter/          # NIH RePORTER: ExPORTER downloads, sampling by project, builds
 │   ├── clinicaltrials/    # ClinicalTrials.gov: downloads, sampling by trial, builds
 │   ├── drugsfda/          # Drugs@FDA: downloads, builds
-│   └── chembl/            # ChEMBL: approved drugs and their diseases, builds
+│   ├── chembl/            # ChEMBL: approved drugs and their diseases, builds
+│   └── pubtator3/         # PubTator3: genes and drugs tied to diseases, downloads, builds
 ├── website/               # the API and the website
 │   ├── backend/           # ckg_webapp: the FastAPI app (API routes, services, data stores)
 │   │   └── examples/      # webapp configs for the builds in docs/local-setup/
@@ -98,7 +100,8 @@ The guides in [`docs/local-setup/`](docs/local-setup/) build every database on y
 3. [Setting Up RePORTER](docs/local-setup/reporter.md): the database of NIH's funded projects, as a quick build or a full build.
 4. [Setting Up ClinicalTrials.gov](docs/local-setup/clinicaltrials.md): the database of clinical trials, as a quick build or a full build. Optional: without it, only the website's trial charts are missing.
 5. [Setting Up Drug Approvals](docs/local-setup/drugs.md): the FDA's drug approvals and, from ChEMBL, the diseases each drug treats. Optional: without it, only the website's Approved Drugs tab is missing.
-6. [Running the Website](docs/local-setup/website.md): the API and the website, on one server or two.
+6. [Setting Up PubTator3](docs/local-setup/pubtator3.md): the genes, drugs, and mutations that PubMed abstracts tie to cancers. Optional: the website does not use it yet.
+7. [Running the Website](docs/local-setup/website.md): the API and the website, on one server or two.
 
 To see it working first, the overview's [Quick Start](docs/local-setup/README.md#quick-start) has every command for a small version. [The website's README](website/README.md) says what each page shows, and which of the files you build it uses.
 

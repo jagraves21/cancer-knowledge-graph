@@ -29,7 +29,7 @@ See [`sources/mesh/README.md`](../../sources/mesh/README.md) for every option an
 |---|---|---|
 | `data/mesh/raw/xmlmesh/desc2026.gz` | NLM's Descriptor File, as Downloaded | The steps below |
 | `data/mesh/build2026/*.parquet` and `build.json` | The Descriptors, the Tree Numbers, and a Record of the Build | The DuckDB step |
-| `data/mesh/build2026/neoplasms.txt` | Descriptor UIs Under C04 Neoplasms | The PubMed build |
+| `data/mesh/build2026/neoplasms.txt` | Descriptor UIs Under C04 Neoplasms | The PubMed and PubTator3 builds |
 | `data/mesh/build2026/mesh.duckdb` | The `descriptors`, `tree_numbers`, and `database_info` Tables | The website's config files |
 
 `data/` is git-ignored, and every script takes its paths as arguments, so you can put the files anywhere. These are the paths the other guides and the website's example configs expect.

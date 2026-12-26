@@ -1,4 +1,4 @@
-"""Which articles go into the RDF graph: those indexed with any of a list of MeSH descriptors."""
+"""Read a list of MeSH descriptors that says which records a build keeps."""
 
 import re
 from pathlib import Path

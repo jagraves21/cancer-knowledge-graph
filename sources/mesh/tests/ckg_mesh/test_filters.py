@@ -1,6 +1,6 @@
 import pytest
 
-from ckg_pubmed.builder import load_mesh_filter
+from ckg_utils.filters import load_mesh_filter
 
 from ckg_mesh.filters import format_mesh_filter, write_mesh_filter
 from ckg_mesh.models import Descriptor
