@@ -823,6 +823,11 @@ summary {
 	gap: 12px;
 }
 
+/* Nine questions, in three rows on a laptop. */
+.questions {
+	grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+}
+
 .page-cards a {
 	display: block;
 	height: 100%;
