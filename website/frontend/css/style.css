@@ -823,11 +823,6 @@ summary {
 	gap: 12px;
 }
 
-/* One card per page, all in one row on a laptop. */
-.questions {
-	grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-}
-
 .page-cards a {
 	display: block;
 	height: 100%;
@@ -856,6 +851,10 @@ summary {
 /* The groups of examples, and the page each card opens. */
 .examples-section h3 {
 	margin: 18px 0 8px;
+}
+
+.examples-section .selected-terms {
+	margin-top: 8px;
 }
 
 .examples-section .page-cards a {
