@@ -869,6 +869,7 @@
 			notes.push("These years include provisional ones (from " + body.provisional_from + " on): many trials are registered after they start, and many recent papers have no MeSH terms yet, so both counts will still rise.");
 		}
 
+		cautions.show(trials, cautions.find([cautions.trials([body.start_year, body.end_year], "total")]), notes);
 		panel.notes(elements.trialsNotes, notes);
 	}
 

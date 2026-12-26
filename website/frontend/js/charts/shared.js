@@ -7,6 +7,8 @@
  *   chartParts.valueAxis(plot, y, format, frame) values up the left, with grid lines
  *   chartParts.axisTitle(frame, text)           the y axis title: rotated, or on a phone above the plot
  *   chartParts.provisionalBand(plot, x, years, from, frame)
+ *   chartParts.markYears(plot, years, marks, position, frame)
+ *                                               dashed, named lines at the years where the data changes; position(year) is a line's x
  *   chartParts.endLabels(plot, labels, frame)   names at the right of the plot
  *   chartParts.tooltip(frame)                   a hover box: {show(title, rows, px, py), hide()}
  *   chartParts.hover(marks, container, show, hide)
@@ -33,19 +35,24 @@ var chartParts = (function () {
 	var NARROW = 560;
 	var END_LABEL_WIDTH = 170;
 	var LABEL_GAP = 14;
+	var MARK_HEIGHT = 13; // between the names of marked years
 	var LINE_HEIGHT = 13; // between the lines of a wrapped name
 
 	function isNarrow(container) {
 		return container.clientWidth < NARROW;
 	}
 
-	// The svg and plot area. options.endLabels leaves room on the right for names.
+	// The svg and plot area. options.endLabels leaves room on the right for names,
+	// and options.marks, the years to mark, room above the plot for theirs.
 	function frame(container, options) {
 		options = options || {};
 
 		var width = container.clientWidth;
 		var height = container.clientHeight;
-		var margin = isNarrow(container) ? NARROW_MARGIN : MARGIN;
+		var margin = Object.assign({}, isNarrow(container) ? NARROW_MARGIN : MARGIN);
+
+		margin.top += markRoom(options.marks);
+
 		var right = margin.right + (options.endLabels ? END_LABEL_WIDTH : 0);
 
 		var svg = d3.select(container)
@@ -145,11 +152,56 @@ var chartParts = (function () {
 			.attr("width", Math.max(0, frameInfo.plotWidth - left))
 			.attr("height", frameInfo.plotHeight);
 
-		band.append("text")
+		plot.append("text")
+			.attr("class", "provisional-label")
 			.attr("x", frameInfo.plotWidth - 4)
 			.attr("y", -8)
 			.attr("text-anchor", "end")
 			.text("Provisional");
+	}
+
+	function markRoom(marks) {
+		return (marks || []).length * MARK_HEIGHT;
+	}
+
+	// A dashed line before each marked year that has a year shown before it, named
+	// above the plot. marks: [{year, label}]; position(year) is the line's x. Names
+	// that would run into another, or into "Provisional", go a line higher.
+	function markYears(plot, years, marks, position, frameInfo) {
+		var shown = (marks || []).filter(function (mark) {
+			return mark.year > years[0] && mark.year <= years[years.length - 1];
+		});
+		var taken = [];
+
+		var provisional = plot.selectAll(".provisional-label");
+
+		provisional.each(function () {
+			var right = Number(this.getAttribute("x"));
+			taken.push({row: 0, left: right - this.getComputedTextLength(), right: right});
+		});
+
+		shown.forEach(function (mark) {
+			var at = position(mark.year);
+			var line = plot.append("line").attr("class", "year-mark").attr("x1", at).attr("x2", at).attr("y2", frameInfo.plotHeight);
+			var text = plot.append("text").attr("class", "year-mark").text(mark.label);
+			var width = text.node().getComputedTextLength();
+			var toLeft = at + 4 + width > frameInfo.plotWidth;
+			var box = {row: 0, left: toLeft ? at - 4 - width : at + 4, right: toLeft ? at - 4 : at + 4 + width};
+
+			while (taken.some(function (other) {
+				return other.row === box.row && box.left < other.right + 8 && box.right > other.left - 8;
+			})) {
+				box.row++;
+			}
+
+			taken.push(box);
+			text.attr("x", box.left).attr("y", -10 - box.row * MARK_HEIGHT);
+			line.attr("y1", -16 - box.row * MARK_HEIGHT);
+		});
+
+		// A line can cross another name: the names go on top.
+		plot.selectAll("text.year-mark").raise();
+		provisional.raise();
 	}
 
 	// Names at the right of the plot, each at its target height, nudged
@@ -410,6 +462,8 @@ var chartParts = (function () {
 		hasProvisional: hasProvisional,
 		hover: hover,
 		isNarrow: isNarrow,
+		markRoom: markRoom,
+		markYears: markYears,
 		middle: middle,
 		onChosen: onChosen,
 		provisionalBand: provisionalBand,

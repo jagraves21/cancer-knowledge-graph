@@ -291,6 +291,7 @@
 		var termCounts = result.counts;
 		var share = chosen.measure === "share";
 		var list = parts(result);
+		var found = cautions.find([cautions.indexing(termCounts.map(function (item) { return item.year; }))]);
 
 		function valueOf(item, index) {
 			var value = chosen.counting === "full" ? item.papers : item.fractional;
@@ -321,6 +322,7 @@
 				formatValue: formatValue,
 				totalName: result.term.name,
 				provisionalFrom: state.provisionalFrom,
+				marks: cautions.marks(found),
 			});
 		} else {
 			// Unspecified is left out of the lines: in full counting the term's own line
@@ -340,6 +342,7 @@
 				formatAxis: formatAxis,
 				formatValue: formatValue,
 				provisionalFrom: state.provisionalFrom,
+				marks: cautions.marks(found),
 				reference: share ? null : {
 					name: "All " + result.term.name,
 					values: termCounts.map(function (item) { return {year: item.year, value: item.papers}; }),
@@ -348,7 +351,7 @@
 		}
 
 		renderLegend(list, chosen);
-		renderNotes(result, chosen);
+		renderNotes(result, chosen, found);
 		renderTable(result);
 	}
 
@@ -535,7 +538,7 @@
 		});
 	}
 
-	function renderNotes(result, chosen) {
+	function renderNotes(result, chosen, found) {
 		var notes = [COUNTING[chosen.counting]];
 		var overlap = result.overlap;
 
@@ -569,6 +572,7 @@
 			);
 		}
 
+		cautions.show(breakdown, found, notes);
 		panel.notes(elements.notes, notes);
 	}
 

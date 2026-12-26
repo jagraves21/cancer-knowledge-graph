@@ -690,6 +690,8 @@ summary {
 }
 
 .panel-warning:not(:empty) {
+	display: grid;
+	gap: 8px;
 	margin-bottom: 12px;
 }
 
@@ -924,9 +926,34 @@ summary {
 	fill: var(--surface-2);
 }
 
-.chart .provisional-band text {
+.chart .provisional-label {
 	fill: var(--text-secondary);
 	font-size: 12px;
+}
+
+/* A year where the data changes. It never takes the pointer from the marks under it. */
+
+.year-mark {
+	pointer-events: none;
+}
+
+line.year-mark {
+	stroke: var(--warning);
+	stroke-dasharray: 3 3;
+}
+
+text.year-mark {
+	fill: var(--warning);
+	font-size: 12px;
+}
+
+/* An edge in the background's color, so a line behind a name does not strike it out. */
+
+text.year-mark,
+.provisional-label {
+	stroke: var(--surface-1);
+	stroke-width: 4px;
+	paint-order: stroke;
 }
 
 /* The gray reference line, such as all papers in the growth index. */

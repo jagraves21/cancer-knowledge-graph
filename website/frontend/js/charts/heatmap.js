@@ -14,6 +14,8 @@
  *   details(r, i)    extra tooltip rows [{name, value}] for row r, year index i
  *   legendLabel      what the shading means, beside the legend
  *   provisionalFrom  first year whose numbers are provisional, marked above
+ *   marks            years where the data changes, [{year, label}, ...]: a
+ *                    dashed line before each, named above the cells
  *   onSelect(r, i)   called when row r's name is chosen (i is then undefined), or its
  *                    cell for year index i is clicked; a tap on a cell shows its value
  *   selectTitle(r)   what choosing row r's name does, for its tooltip
@@ -54,8 +56,9 @@ var heatmapChart = (function () {
 		var cellWidth = narrow ? NARROW_CELL_WIDTH : CELL_WIDTH;
 		var width = Math.max(container.clientWidth - names.width, years.length * cellWidth + MARGIN.right);
 		var plotWidth = width - MARGIN.right;
+		var top = MARGIN.top + chartParts.markRoom(options.marks);
 		var plotHeight = rows.length * ROW_HEIGHT;
-		var height = plotHeight + MARGIN.top + MARGIN.bottom;
+		var height = plotHeight + top + MARGIN.bottom;
 
 		chartParts.rampLegend(container, shade, max, formatValue, options.legendLabel);
 
@@ -66,7 +69,7 @@ var heatmapChart = (function () {
 			.attr("width", names.width)
 			.attr("height", height)
 			.append("g")
-			.attr("transform", "translate(" + names.width + "," + MARGIN.top + ")");
+			.attr("transform", "translate(" + names.width + "," + top + ")");
 
 		var scroller = body.append("div").attr("class", "heat-scroll scroll-x").node();
 
@@ -77,7 +80,7 @@ var heatmapChart = (function () {
 			.attr("role", "img")
 			.attr("aria-label", options.label || "Heatmap");
 
-		var plot = svg.append("g").attr("transform", "translate(0," + MARGIN.top + ")");
+		var plot = svg.append("g").attr("transform", "translate(0," + top + ")");
 
 		var x = d3.scaleBand().domain(years).range([0, plotWidth]).paddingInner(years.length > 60 ? 0 : 0.06);
 		var y = d3.scaleBand().domain(d3.range(rows.length)).range([0, plotHeight]).paddingInner(0.12);
@@ -115,7 +118,7 @@ var heatmapChart = (function () {
 		var tooltip = chartParts.tooltip({
 			container: container,
 			svg: svg,
-			margin: {left: names.width, top: body.node().offsetTop + MARGIN.top},
+			margin: {left: names.width, top: body.node().offsetTop + top},
 			width: container.clientWidth,
 		});
 
@@ -185,6 +188,8 @@ var heatmapChart = (function () {
 				.attr("text-anchor", "end")
 				.text("Provisional");
 		}
+
+		chartParts.markYears(plot, years, options.marks, x, {plotWidth: plotWidth, plotHeight: plotHeight});
 
 		scroller.scrollLeft = width;
 		layout.watchEdges(scroller);
