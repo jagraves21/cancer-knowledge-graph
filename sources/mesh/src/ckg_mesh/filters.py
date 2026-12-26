@@ -2,7 +2,7 @@
 
 One UI per line, with the descriptor's name after ``#`` so the file can
 be read by people; ``#`` lines at the top say how it was made.
-``ckg_pubmed.builder.load_mesh_filter`` ignores everything after ``#``.
+``ckg_utils.filters.load_mesh_filter`` ignores everything after ``#``.
 """
 
 import os
