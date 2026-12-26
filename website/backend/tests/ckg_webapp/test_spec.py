@@ -44,6 +44,8 @@ def test_documents_every_route():
 		"/api/v1/clinicaltrials/trials-per-year",
 		"/api/v1/drugs/approvals-per-year",
 		"/api/v1/drugs/term-drugs",
+		"/api/v1/genes/gene-papers",
+		"/api/v1/genes/term-genes",
 		"/api/v1/reporter/cancer-categories",
 		"/api/v1/reporter/dollars-per-year",
 		"/api/v1/reporter/projects/{core_project_num}",

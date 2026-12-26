@@ -55,6 +55,13 @@ info:
     for a cancer term, from ChEMBL, with the date of each one's first FDA
     approval from Drugs@FDA, and `approvals-per-year` for the same drugs by
     year.
+
+    ## Genes
+
+    Use `GET /api/v1/genes/term-genes?term=D015464` for the genes that the
+    most of a cancer term's papers tie to it, per year, as PubTator3 reads
+    their abstracts, and `gene-papers?term=D015464&gene=25` for the papers
+    behind one of them.
   version: 0.1.0
 paths:
   /api/v1/status:
@@ -2664,6 +2671,229 @@ paths:
             application/json:
               example:
                 detail: 'Store ''chembl'' is unavailable: No file at data/chembl/build/chembl.duckdb'
+  /api/v1/genes/term-genes:
+    get:
+      tags:
+      - Genes
+      summary: Find the genes tied to a MeSH term
+      description: Returns the human genes that the most of the term's papers tie to it, with papers per
+        year for each and for the term. PubTator3 finds the ties by machine in each paper's title and
+        abstract, so a paper that names a gene only in its full text does not count. With include_narrower,
+        a gene tied to a term below the term counts too.
+      operationId: get_genes_term_genes
+      parameters:
+      - name: term
+        in: query
+        required: true
+        schema:
+          type: string
+          pattern: ^D[0-9]+$
+          description: MeSH descriptor UI.
+          examples:
+          - D015464
+          title: Term
+        description: MeSH descriptor UI.
+      - name: include_narrower
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Also count papers on terms below the term in the MeSH tree, and genes tied to those
+            terms.
+          default: true
+          title: Include Narrower
+        description: Also count papers on terms below the term in the MeSH tree, and genes tied to those
+          terms.
+      - name: major_only
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Match the term only when it is a major topic of the paper.
+          default: false
+          title: Major Only
+        description: Match the term only when it is a major topic of the paper.
+      - name: start_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: First publication year to count.
+          title: Start Year
+        description: First publication year to count.
+      - name: end_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: Last publication year to count.
+          title: End Year
+        description: Last publication year to count.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 50
+          minimum: 1
+          description: Most genes to return.
+          default: 20
+          title: Limit
+        description: Most genes to return.
+      responses:
+        '200':
+          description: The genes in the most of the term's papers, per year.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TermGenesResponse'
+        '404':
+          description: The term is not a MeSH descriptor.
+          content:
+            application/json:
+              example:
+                detail: 'Not a MeSH descriptor: D999999'
+        '422':
+          description: A missing or malformed ID, start_year after end_year, or a limit out of range.
+          content:
+            application/json:
+              example:
+                detail: start_year (2020) is after end_year (2010)
+        '503':
+          description: The pubtator3, pubmed, or mesh store is not configured or could not be opened.
+          content:
+            application/json:
+              example:
+                detail: 'Store ''pubtator3'' is unavailable: No file at data/pubtator3/build/pubtator3.duckdb'
+  /api/v1/genes/gene-papers:
+    get:
+      tags:
+      - Genes
+      summary: List the papers that tie a gene to a MeSH term
+      description: Returns the papers term-genes counts for one gene, newest first, one page at a time,
+        each with the terms the gene is tied to in it.
+      operationId: get_genes_gene_papers
+      parameters:
+      - name: term
+        in: query
+        required: true
+        schema:
+          type: string
+          pattern: ^D[0-9]+$
+          description: MeSH descriptor UI.
+          examples:
+          - D015464
+          title: Term
+        description: MeSH descriptor UI.
+      - name: gene
+        in: query
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-9]+$
+          description: NCBI Gene ID.
+          examples:
+          - '25'
+          title: Gene
+        description: NCBI Gene ID.
+      - name: include_narrower
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Also count papers on terms below the term in the MeSH tree, and genes tied to those
+            terms.
+          default: true
+          title: Include Narrower
+        description: Also count papers on terms below the term in the MeSH tree, and genes tied to those
+          terms.
+      - name: major_only
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Match the term only when it is a major topic of the paper.
+          default: false
+          title: Major Only
+        description: Match the term only when it is a major topic of the paper.
+      - name: start_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: First publication year to count.
+          title: Start Year
+        description: First publication year to count.
+      - name: end_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: Last publication year to count.
+          title: End Year
+        description: Last publication year to count.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          description: Most papers to return.
+          default: 25
+          title: Limit
+        description: Most papers to return.
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          description: Papers to skip, for the next page.
+          default: 0
+          title: Offset
+        description: Papers to skip, for the next page.
+      responses:
+        '200':
+          description: A page of the papers that tie the gene to the term.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenePapersResponse'
+        '404':
+          description: The term is not a MeSH descriptor, or the gene is not a human gene.
+          content:
+            application/json:
+              example:
+                detail: 'Not a MeSH descriptor: D999999'
+        '422':
+          description: A missing or malformed ID, start_year after end_year, or a limit out of range.
+          content:
+            application/json:
+              example:
+                detail: start_year (2020) is after end_year (2010)
+        '503':
+          description: The pubtator3, pubmed, or mesh store is not configured or could not be opened.
+          content:
+            application/json:
+              example:
+                detail: 'Store ''pubtator3'' is unavailable: No file at data/pubtator3/build/pubtator3.duckdb'
 components:
   schemas:
     ApprovedDrugModel:
@@ -3459,6 +3689,176 @@ components:
       - papers
       - with_grant
       title: FundingYearModel
+    GeneModel:
+      properties:
+        gene_id:
+          type: string
+          title: Gene Id
+          description: NCBI Gene ID.
+          examples:
+          - '25'
+        symbol:
+          type: string
+          title: Symbol
+          description: The gene's official symbol.
+          examples:
+          - ABL1
+        name:
+          type: string
+          title: Name
+          description: The gene's full name.
+          examples:
+          - ABL proto-oncogene 1, non-receptor tyrosine kinase
+      type: object
+      required:
+      - gene_id
+      - symbol
+      - name
+      title: GeneModel
+    GenePaperModel:
+      properties:
+        pmid:
+          type: integer
+          title: Pmid
+          description: PubMed ID.
+          examples:
+          - 11287972
+        year:
+          type: integer
+          title: Year
+          description: Publication year.
+          examples:
+          - 2001
+        journal:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Journal
+          description: Journal title.
+          examples:
+          - The New England journal of medicine
+        cancers:
+          items:
+            $ref: '#/components/schemas/NamedTermModel'
+          type: array
+          title: Cancers
+          description: What the paper ties the gene to, at or below the term.
+      type: object
+      required:
+      - pmid
+      - year
+      - journal
+      - cancers
+      title: GenePaperModel
+    GenePapersResponse:
+      properties:
+        term:
+          $ref: '#/components/schemas/NamedTermModel'
+          description: The term.
+        gene:
+          $ref: '#/components/schemas/GeneModel'
+          description: The gene.
+        include_narrower:
+          type: boolean
+          title: Include Narrower
+          description: Whether narrower terms were included.
+          examples:
+          - true
+        major_only:
+          type: boolean
+          title: Major Only
+          description: Whether the term was matched only as a major topic.
+          examples:
+          - false
+        start_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Start Year
+          description: First year asked for, if any.
+          examples:
+          - 2000
+        end_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: End Year
+          description: Last year asked for, if any.
+          examples:
+          - 2026
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          description: Papers in the range that tie the gene to the term.
+          examples:
+          - 4977
+        offset:
+          type: integer
+          minimum: 0.0
+          title: Offset
+          description: Papers skipped before these.
+          examples:
+          - 0
+        papers:
+          items:
+            $ref: '#/components/schemas/GenePaperModel'
+          type: array
+          title: Papers
+          description: Papers, newest first, up to limit.
+      type: object
+      required:
+      - term
+      - gene
+      - include_narrower
+      - major_only
+      - start_year
+      - end_year
+      - total
+      - offset
+      - papers
+      title: GenePapersResponse
+    GeneSeriesModel:
+      properties:
+        gene_id:
+          type: string
+          title: Gene Id
+          description: NCBI Gene ID.
+          examples:
+          - '25'
+        symbol:
+          type: string
+          title: Symbol
+          description: The gene's official symbol.
+          examples:
+          - ABL1
+        name:
+          type: string
+          title: Name
+          description: The gene's full name.
+          examples:
+          - ABL proto-oncogene 1, non-receptor tyrosine kinase
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          description: The term's papers that tie this gene to it, over the whole year range.
+          examples:
+          - 4977
+        counts:
+          items:
+            $ref: '#/components/schemas/TermYearModel'
+          type: array
+          title: Counts
+          description: One entry per year from start_year to end_year, zeros included.
+      type: object
+      required:
+      - gene_id
+      - symbol
+      - name
+      - total
+      - counts
+      title: GeneSeriesModel
     GetStatusResponse:
       properties:
         stores:
@@ -4823,6 +5223,85 @@ components:
       - papers
       - paper_share
       title: TermFundingModel
+    TermGenesResponse:
+      properties:
+        term:
+          $ref: '#/components/schemas/NamedTermModel'
+          description: The term.
+        include_narrower:
+          type: boolean
+          title: Include Narrower
+          description: Whether narrower terms were included.
+          examples:
+          - true
+        major_only:
+          type: boolean
+          title: Major Only
+          description: Whether the term was matched only as a major topic.
+          examples:
+          - false
+        start_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Start Year
+          description: First year counted; null when the term has no papers.
+          examples:
+          - 1990
+        end_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: End Year
+          description: Last year counted; null when the term has no papers.
+          examples:
+          - 2026
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          description: The term's papers over the whole year range.
+          examples:
+          - 31000
+        with_gene:
+          type: integer
+          minimum: 0.0
+          title: With Gene
+          description: Of those, the papers that tie at least one gene to the term.
+          examples:
+          - 7900
+        all_genes:
+          type: integer
+          minimum: 0.0
+          title: All Genes
+          description: Different genes tied to the term in those papers.
+          examples:
+          - 1800
+        counts:
+          items:
+            $ref: '#/components/schemas/TermYearModel'
+          type: array
+          title: Counts
+          description: The term's papers per year, the base for shares.
+        genes:
+          items:
+            $ref: '#/components/schemas/GeneSeriesModel'
+          type: array
+          title: Genes
+          description: The genes in the most of those papers, most first, up to limit.
+      type: object
+      required:
+      - term
+      - include_narrower
+      - major_only
+      - start_year
+      - end_year
+      - total
+      - with_gene
+      - all_genes
+      - counts
+      - genes
+      title: TermGenesResponse
     TermGrowthModel:
       properties:
         ui:
@@ -6612,3 +7091,5 @@ tags:
   description: Clinical trials of cancer terms.
 - name: Drugs
   description: Drugs approved for cancer terms.
+- name: Genes
+  description: Genes tied to cancer terms.

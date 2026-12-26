@@ -26,6 +26,13 @@ from .funding import (
 	FundingResponse,
 	FundingYearModel,
 )
+from .genes import (
+	GeneModel,
+	GenePaperModel,
+	GenePapersResponse,
+	GeneSeriesModel,
+	TermGenesResponse,
+)
 from .landscape import (
 	PeriodModel,
 	TermGrowthModel,
@@ -117,6 +124,11 @@ __all__ = [
 	"YearDrugsModel",
 	"FdaApprovalModel",
 	"TermDrugsResponse",
+	"GeneModel",
+	"GenePaperModel",
+	"GenePapersResponse",
+	"GeneSeriesModel",
+	"TermGenesResponse",
 	"CancerTermTrialsModel",
 	"CancerTermTrialsResponse",
 	"ProjectPaperModel",
