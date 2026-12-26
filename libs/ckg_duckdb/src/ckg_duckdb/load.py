@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import shutil
 from pathlib import Path
 
 import duckdb
@@ -181,9 +182,10 @@ def _check(tables, out_path, *, info, overwrite):
 
 
 def _remove(part):
-	"""Remove a DuckDB file and its write-ahead log."""
+	"""Remove a DuckDB file, its write-ahead log, and its directory of temporary files."""
 	part.unlink(missing_ok=True)
 	part.with_name(f"{part.name}.wal").unlink(missing_ok=True)
+	shutil.rmtree(part.with_name(f"{part.name}.tmp"), ignore_errors=True)
 
 
 def _sql(value):

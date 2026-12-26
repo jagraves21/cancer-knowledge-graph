@@ -19,11 +19,11 @@ Examples:
 import argparse
 import logging
 import sys
-import tempfile
 from pathlib import Path
 
 import duckdb
 from ckg_utils.http import HTTPError
+from ckg_utils.io import work_directory
 from ckg_utils.progress import TqdmProgress
 
 from ckg_drugsfda.builder import build
@@ -47,9 +47,7 @@ def main():
 
 	try:
 		if args.source.startswith(("http://", "https://")):
-			args.out.mkdir(parents=True, exist_ok=True)
-
-			with tempfile.TemporaryDirectory(prefix=".fetch-", dir=args.out) as copy:
+			with work_directory(args.out, "fetch") as copy:
 				fetch(DrugsClient(args.source), copy, progress=progress)
 				result = build(copy, args.out, progress=progress)
 		else:

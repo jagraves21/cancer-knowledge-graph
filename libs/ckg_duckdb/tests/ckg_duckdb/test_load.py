@@ -242,3 +242,15 @@ class TestScript:
 		assert result.returncode == 1
 		assert result.stderr.startswith("Error:")
 		assert out.read_text(encoding="utf-8") == "keep"
+
+
+def test_removes_what_a_killed_load_left(build_dir, tmp_path):
+	out = tmp_path / "mesh.duckdb"
+	spill = tmp_path / "mesh.duckdb.part.tmp"
+	spill.mkdir()
+	(spill / "duckdb_temp_1_0_owner").write_bytes(b"")
+	(tmp_path / "mesh.duckdb.part").write_bytes(b"half a file")
+
+	load(build_dir, out)
+
+	assert sorted(path.name for path in tmp_path.iterdir()) == ["build", "mesh.duckdb"]

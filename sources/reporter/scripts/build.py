@@ -25,11 +25,11 @@ Examples:
 import argparse
 import logging
 import sys
-import tempfile
 from pathlib import Path
 
 import duckdb
 from ckg_utils.http import HTTPError, HTTPTransport
+from ckg_utils.io import work_directory
 from ckg_utils.progress import TqdmProgress
 
 from ckg_reporter.builder import build
@@ -65,9 +65,7 @@ def main():
 
 	try:
 		if is_url:
-			args.out.mkdir(parents=True, exist_ok=True)
-
-			with tempfile.TemporaryDirectory(prefix=".fetch-", dir=args.out) as copy:
+			with work_directory(args.out, "fetch") as copy:
 				fetch_mirror(
 					ExporterClient(args.source, HTTPTransport(timeout=300)),
 					copy,
