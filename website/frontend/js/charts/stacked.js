@@ -16,6 +16,8 @@
  *   formatValue(v)   tooltip text (default: formatAxis)
  *   totalName        the name of the whole in the tooltip (default "Total")
  *   provisionalFrom  first year whose numbers are provisional, shaded
+ *   marks            years where the data changes, [{year, label}, ...]: a
+ *                    dashed line before each, named above the plot
  *
  * Hovering shows a dashed line at the nearest year and a box with every
  * layer's value, top layer first, and the total.
@@ -33,6 +35,7 @@ var stackedChart = (function () {
 		var formatAxis = options.formatAxis || d3.format(",d");
 		var formatValue = options.formatValue || formatAxis;
 		var frame = chartParts.frame(container, {
+			marks: options.marks,
 			label: (options.yLabel || "Values") + " for " + layers.map(function (l) { return l.name; }).join(", "),
 		});
 		var plot = frame.plot;
@@ -82,6 +85,7 @@ var stackedChart = (function () {
 			plot.select(".provisional-band").classed("over", true);
 		}
 
+		chartParts.markYears(plot, years, options.marks, function (year) { return x(year - 0.5); }, frame);
 		chartParts.yearAxis(plot, x, years, frame);
 		chartParts.axisTitle(frame, options.yLabel);
 

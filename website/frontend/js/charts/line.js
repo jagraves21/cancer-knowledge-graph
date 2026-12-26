@@ -13,6 +13,8 @@
  *   formatValue(v)   tooltip text (default: formatAxis)
  *   provisionalFrom  first year whose numbers are provisional: from there
  *                    the lines are dashed over a shaded band
+ *   marks            years where the data changes, [{year, label}, ...]: a
+ *                    dashed line before each, named above the plot
  *   reference        {name, values}: a gray line to compare against, such
  *                    as all papers, drawn behind the series
  *
@@ -43,6 +45,7 @@ var lineChart = (function () {
 		var labelled = chartParts.fitsEndLabels(container, lines.length);
 		var frame = chartParts.frame(container, {
 			endLabels: labelled,
+			marks: options.marks,
 			label: (options.yLabel || "Values") + " for " + series.map(function (s) { return s.name; }).join(", "),
 		});
 		var plot = frame.plot;
@@ -103,6 +106,8 @@ var lineChart = (function () {
 		series.forEach(function (s) {
 			drawLine(s, "line", s.color);
 		});
+
+		chartParts.markYears(plot, years, options.marks, function (year) { return x(year - 0.5); }, frame);
 
 		if (labelled) {
 			chartParts.endLabels(plot, endLabelsFor(lines, y), frame);

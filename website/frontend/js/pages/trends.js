@@ -307,15 +307,33 @@
 			chart.warn(view.message);
 		}
 
+		var found = findCautions(chosen, view);
+
 		lineChart.draw(elements.chart, view.series, {
 			yLabel: measure.label,
 			formatAxis: view.formatAxis,
 			formatValue: view.formatValue,
 			provisionalFrom: view.provisionalFrom,
+			marks: cautions.marks(found),
 			reference: view.reference,
 		});
-		renderNotes(measure, view);
+		renderNotes(measure, view, found);
 		renderTable(view);
+	}
+
+	// What could mislead in the years shown, for the chosen measure.
+	function findCautions(chosen, view) {
+		var years = view.series[0].values.map(function (d) { return d.year; });
+
+		if (MEASURES[chosen.measure].dollars) {
+			return cautions.find([chosen.measure === "dollars" && cautions.dollars(years)]);
+		}
+
+		if (MEASURES[chosen.measure].trials) {
+			return cautions.find([cautions.trials(years, chosen.measure === "share-trials" ? "share" : "count")]);
+		}
+
+		return cautions.find([chosen.measure === "share-all" && cautions.covid(years), cautions.indexing(years)]);
 	}
 
 	// The chosen measure, worked out for every term and year.
@@ -540,7 +558,7 @@
 		return {message: "No year in this range has papers for every term, so there is no common base year. Remove a term or change the years."};
 	}
 
-	function renderNotes(measure, view) {
+	function renderNotes(measure, view, found) {
 		var notes = [measure.dollars ? measure.note + (options().includeNarrower ? " and its narrower terms." : ", not on its narrower terms.") : measure.note];
 
 		if (measure.dollars) {
@@ -578,6 +596,7 @@
 			);
 		}
 
+		cautions.show(chart, found, notes);
 		panel.notes(elements.notes, notes);
 	}
 

@@ -22,7 +22,8 @@
  *   section.redraw()           draws again, unless it is loading or has nothing loaded
  *   section.fail(error)        shows a failed request in place of the section
  *   section.empty(text)        says why there is nothing to show, in place of the section
- *   section.warn(text)         a warning above what is shown
+ *   section.warn(text)         adds a warning above what is shown, until it is drawn again
+ *   section.warnings()         how many warnings are above it
  *   section.setChart(shown)    whether there is a chart to switch to, or only a table
  *
  * The root holds a .panel-head, maybe .options, and a .panel-body. A
@@ -321,7 +322,8 @@ var panel = (function () {
 			redraw: redraw,
 			fail: fail,
 			empty: function (text) { setState("empty", {kind: "info", text: text}); },
-			warn: function (text) { show(warning, {kind: "warning", text: text}); },
+			warn: function (text) { warning.appendChild(callout({kind: "warning", text: text})); },
+			warnings: function () { return warning.childElementCount; },
 			setChart: function (shown) {
 				if (viewSwitch.hidden === shown) {
 					viewSwitch.hidden = !shown;

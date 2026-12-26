@@ -854,7 +854,7 @@
 			provisionalFrom: state.provisionalFrom,
 		});
 		renderTimelineTable(rows, years, name);
-		renderTimelineNotes(data, name, first);
+		renderTimelineNotes(data, name, first, years);
 	}
 
 	function renderTimelineTable(rows, years, name) {
@@ -884,7 +884,7 @@
 		elements.timelineTable.appendChild(table);
 	}
 
-	function renderTimelineNotes(data, name, first) {
+	function renderTimelineNotes(data, name, first, years) {
 		var notes = [
 			"The rows share the same years, so you can see what came before what. That alone does not show that one led to another: research takes many years to become a drug, and companies and other countries pay for much of it.",
 		];
@@ -915,6 +915,11 @@
 			notes.push("Major Topic Only applies to the papers and the dollars. Trials and drug approvals have no major topics.");
 		}
 
+		cautions.show(timeline, cautions.find([
+			data.trials && cautions.trials(years, "count"),
+			data.dollars && cautions.dollars(years),
+			cautions.indexing(years),
+		]), notes);
 		panel.notes(elements.timelineNotes, notes);
 	}
 
@@ -968,6 +973,8 @@
 		var chosen = options();
 		var share = chosen.measure === "share";
 		var groups = drawn(result, chosen);
+		var years = result.counts.map(function (item) { return item.year; });
+		var found = cautions.find([cautions.phases(years), cautions.indexing(years)]);
 
 		function valueOf(item, index) {
 			if (!share) {
@@ -992,10 +999,11 @@
 			formatValue: share ? util.formatPercent : d3.format(",d"),
 			totalName: chosen.includeOther ? "All " + result.term.name + " Papers" : "These Kinds Together",
 			provisionalFrom: state.provisionalFrom,
+			marks: cautions.marks(found),
 		});
 
 		renderLegend(groups.slice().reverse());
-		renderNotes(result, chosen);
+		renderNotes(result, chosen, found);
 		renderTable(result);
 	}
 
@@ -1016,7 +1024,7 @@
 		});
 	}
 
-	function renderNotes(result, chosen) {
+	function renderNotes(result, chosen, found) {
 		var name = result.term.name;
 		var other = result.groups.filter(function (group) { return group.id === "other"; })[0];
 		var notes = [
@@ -1056,6 +1064,7 @@
 			);
 		}
 
+		cautions.show(evidence, found, notes);
 		panel.notes(elements.notes, notes);
 	}
 
@@ -1548,6 +1557,7 @@
 		var chosen = options();
 		var share = chosen.genesMeasure === "share";
 		var years = result.counts.map(function (item) { return item.year; });
+		var found = cautions.find([cautions.genes(name), cautions.abstracts(years), cautions.indexing(years)]);
 
 		elements.genesMessage.textContent =
 			util.formatPercent((100 * result.with_gene) / result.total) + " of " + name + " papers (" +
@@ -1577,6 +1587,7 @@
 			formatValue: share ? util.formatPercent : d3.format(",d"),
 			legendLabel: share ? "of the Term's Papers That Year" : "Papers That Year",
 			provisionalFrom: state.provisionalFrom,
+			marks: cautions.marks(found),
 			details: function (row, index) {
 				var papers = row.gene.counts[index].papers;
 				var whole = result.counts[index].papers;
@@ -1594,7 +1605,6 @@
 		});
 
 		var notes = [
-			"A computer found these genes, and it is sometimes wrong. PubTator3, from the National Center for Biotechnology Information, reads each paper's title and abstract, and a paper counts for a gene when it ties the gene to " + name + " in any way: as a cause, a marker, or a drug's target, for example.",
 			share
 				? "Each cell is the share of that year's " + name + " papers that tie the gene to it. Years with fewer than " + MIN_SHARE_PAPERS + " " + name + " papers are left blank, since one paper would swing them."
 				: "Each cell is papers that year. Counts grow with PubMed, so recent years are darker for most genes; switch Show to a share to compare years fairly.",
@@ -1612,6 +1622,7 @@
 			notes.push("From " + state.provisionalFrom + " on, the numbers are provisional (marked above the chart): many recent papers are not indexed yet.");
 		}
 
+		cautions.show(genes, found, notes);
 		panel.notes(elements.genesNotes, notes);
 		renderGenesTable(result);
 	}
@@ -1781,6 +1792,7 @@
 		var name = result.term.name;
 		var kind = result.branch === "E" ? "techniques" : "drugs and chemicals";
 		var years = result.counts.map(function (item) { return item.year; });
+		var found = cautions.find([cautions.indexing(years)]);
 
 		if (!result.topics.length) {
 			topics.empty("None of the " + name + " papers in this range are indexed with " + kind + ".");
@@ -1811,6 +1823,7 @@
 			formatValue: share ? util.formatPercent : d3.format(",d"),
 			legendLabel: share ? "of the Term's Papers That Year" : "Papers That Year",
 			provisionalFrom: state.provisionalFrom,
+			marks: cautions.marks(found),
 			details: function (row, index) {
 				return [
 					{name: share ? "Papers" : "Share", value: share
@@ -1840,6 +1853,7 @@
 			notes.push("From " + state.provisionalFrom + " on, the numbers are provisional (marked above the chart): many recent papers are not indexed yet.");
 		}
 
+		cautions.show(topics, found, notes);
 		panel.notes(elements.topicsNotes, notes);
 
 		renderTopicsTable(result);
@@ -1936,9 +1950,14 @@
 		});
 
 		renderGroupLegend(elements.trialsLegend, groups);
-		renderTrialsNotes(result, share);
+		renderTrialsNotes(result, share, first);
 		elements.trialsTableTitle.textContent = name + " Trials by " + TRIAL_SPLITS[result.by].column + ", " + result.start_year + " to " + result.end_year;
 		renderGroupTable(elements.trialsTable, groups, [TRIAL_SPLITS[result.by].column, "Trials", "Share of the Term"], "All " + name, result.total);
+	}
+
+	// The years a chart of trials shows, from the one at index first on.
+	function shownYears(result, first) {
+		return result.counts.slice(first).map(function (item) { return item.year; });
 	}
 
 	// The color of a group given its [slot, shade]: how far the series color goes
@@ -1959,7 +1978,7 @@
 		});
 	}
 
-	function renderTrialsNotes(result, share) {
+	function renderTrialsNotes(result, share, first) {
 		var name = result.term.name;
 		var notes = [
 			TRIAL_SPLITS[result.by].note,
@@ -1982,6 +2001,7 @@
 			);
 		}
 
+		cautions.show(trials, cautions.find([cautions.trials(shownYears(result, first), share ? "share" : "count")]), notes);
 		panel.notes(elements.trialsNotes, notes);
 	}
 
@@ -2122,6 +2142,7 @@
 			);
 		}
 
+		cautions.show(treatments, cautions.find([cautions.trials(years, share ? "share" : "count")]), notes);
 		panel.notes(elements.treatmentsNotes, notes);
 	}
 
@@ -2232,11 +2253,11 @@
 			elements.countriesLegend.appendChild(item);
 		});
 
-		renderCountriesNotes(result, share);
+		renderCountriesNotes(result, share, first);
 		renderCountriesTable(result, lines);
 	}
 
-	function renderCountriesNotes(result, share) {
+	function renderCountriesNotes(result, share, first) {
 		var name = result.term.name;
 		var notes = [
 			"Each line is the " + (share ? "share of the " + name + " trials started each year that have" : name + " trials started each year with") +
@@ -2256,6 +2277,7 @@
 			);
 		}
 
+		cautions.show(countries, cautions.find([cautions.trials(shownYears(result, first), share ? "share" : "count")]), notes);
 		panel.notes(elements.countriesNotes, notes);
 	}
 
@@ -2365,12 +2387,12 @@
 		});
 
 		renderGroupLegend(elements.resultsLegend, groups);
-		renderResultsNotes(result, share);
+		renderResultsNotes(result, share, first);
 		elements.resultsTableTitle.textContent = "Results of " + name + " Trials Finished from " + result.start_year + " to " + result.end_year;
 		renderGroupTable(elements.resultsTable, groups, ["Results", "Trials", "Share of Finished Trials"], "All Finished", result.total);
 	}
 
-	function renderResultsNotes(result, share) {
+	function renderResultsNotes(result, share, first) {
 		var name = result.term.name;
 		var notes = [
 			"Years here are when a trial finished, not when it started: the day the last person was measured for its main outcome. A finished trial is completed or was stopped early (terminated), and those with no finish date are left out.",
@@ -2389,6 +2411,7 @@
 			);
 		}
 
+		cautions.show(results, cautions.find([cautions.trials(shownYears(result, first), share ? "share" : "count")]), notes);
 		panel.notes(elements.resultsNotes, notes);
 	}
 
@@ -2815,6 +2838,9 @@
 			(result.funders.length ? " These are the " + result.funders.length + " funding " + kind + " on the most papers" +
 				(result.other_funders ? "; " + util.formatNumber(result.other_funders) + " more are not shown." : ".") : "");
 
+		var years = result.counts.map(function (item) { return item.year; });
+		var found = cautions.find([cautions.funders(), cautions.indexing(years)]);
+
 		function valueOf(papers, index) {
 			if (!share) {
 				return papers;
@@ -2837,6 +2863,7 @@
 			formatAxis: share ? function (v) { return d3.format("~g")(v) + "%"; } : d3.format(",~g"),
 			formatValue: share ? util.formatPercent : d3.format(",d"),
 			provisionalFrom: state.provisionalFrom,
+			marks: cautions.marks(found),
 			reference: {
 				name: "Any Grant",
 				values: result.counts.map(function (item, i) { return {year: item.year, value: valueOf(item.with_grant, i)}; }),
@@ -2856,9 +2883,9 @@
 		});
 
 		var notes = [
-			"PubMed's grant lists are far from complete. NIH grants have been recorded for decades, while most other funders appear only when a journal sends them, so NIH agencies (such as NCI NIH HHS) and the United States look bigger than they are, and the gray line is a lower bound on how much of the research is funded.",
 			"Each line is the " + (share ? "share of " + name + " papers" : "number of " + name + " papers") + " listing that funder. A paper listing several funders counts for each, so the lines are not stacked and can add up to more than the gray line." +
 				(result.by === "country" ? " Countries are those of the agencies, as PubMed records them, not of the authors." : " Agencies are named as PubMed records them."),
+			"NIH agencies (such as NCI NIH HHS) and the United States look bigger than they are, and the gray line is a lower bound on how much of the research is funded.",
 		];
 
 		if (share) {
@@ -2869,10 +2896,11 @@
 			notes.push("Major Topic Only applies to " + name + ": a paper counts when the term is one of its main subjects.");
 		}
 
-		if (chartParts.hasProvisional(result.counts.map(function (item) { return item.year; }), state.provisionalFrom)) {
+		if (chartParts.hasProvisional(years, state.provisionalFrom)) {
 			notes.push("From " + state.provisionalFrom + " on, the numbers are provisional (shaded): grants and MeSH terms are still being added to recent papers.");
 		}
 
+		cautions.show(funding, found, notes);
 		panel.notes(elements.fundingNotes, notes);
 
 		renderFundingTable(result, lines);
@@ -3010,6 +3038,9 @@
 			notes.push("Major Topic Only takes a paper's cancer terms to be its major topics, for " + name + " and for the split alike.");
 		}
 
+		cautions.show(dollars, cautions.find([
+			!share && cautions.dollars(result.dollars.map(function (item) { return item.fiscal_year; })),
+		]), notes);
 		panel.notes(elements.dollarsNotes, notes);
 
 		if (split) {
