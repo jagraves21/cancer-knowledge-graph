@@ -6,7 +6,7 @@
  * cancer (term-picker.js) puts its term in every link, and in the navigation.
  * The page has one cancer at a time, and its name stays in the search box, so a
  * new one takes the place of the last. It starts with Neoplasms, as every page
- * does, and an empty box goes back to it.
+ * does, and clearing the box goes back to it.
  *
  * The cancer is kept in the address bar as /?cancer=D008175, so it is still
  * chosen after going back. It is not called term, because the Trends page
@@ -46,6 +46,7 @@
 		picker.setTerms(/^D\d+$/.test(ui || "") ? [{ui: ui}] : []);
 		elements.search.addEventListener("focus", selectName);
 		elements.search.addEventListener("blur", leaveSearch);
+		elements.search.addEventListener("search", clearSearch); // The box's X, or Enter.
 		update();
 	}
 
@@ -58,18 +59,31 @@
 
 	// Text that was not used to choose a cancer does not stay.
 	function leaveSearch() {
-		if (!elements.search.value.trim() && !isTop()) {
-			picker.setTerms([]);
-			nav.step();
-			choose();
+		if (!elements.search.value.trim()) {
+			chooseTop();
 		}
 
 		showName();
 	}
 
-	// The box is empty for Neoplasms, to show its hint.
+	function clearSearch() {
+		if (!elements.search.value.trim()) {
+			chooseTop();
+			showName();
+			elements.search.select();
+		}
+	}
+
+	function chooseTop() {
+		if (!isTop()) {
+			picker.setTerms([]);
+			nav.step();
+			choose();
+		}
+	}
+
 	function showName() {
-		elements.search.value = isTop() ? "" : picker.current().name || "";
+		elements.search.value = picker.current().name || "";
 	}
 
 	function isTop() {

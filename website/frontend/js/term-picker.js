@@ -65,11 +65,19 @@ var termPicker = (function () {
 
 		search.addEventListener("input", function () {
 			clearTimeout(searchTimer);
-			searchTimer = setTimeout(runSearch, SEARCH_DELAY_MS);
+
+			if (search.value.trim()) {
+				searchTimer = setTimeout(runSearch, SEARCH_DELAY_MS);
+			} else {
+				hideResults();
+			}
 		});
 
 		search.addEventListener("focus", function () {
-			if (search.value.trim()) {
+			// Without chips, the page can keep the chosen name in the box, which is not a search.
+			var isName = !chips && marked && search.value === find(marked).name;
+
+			if (search.value.trim() && !isName) {
 				runSearch();
 			}
 		});
