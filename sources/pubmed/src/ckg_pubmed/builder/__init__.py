@@ -10,10 +10,11 @@
   left out because they do not match the PubMed DTD.
 """
 
+from ckg_utils.filters import load_mesh_filter
+
 from .build_log import log_path, write_build_log
 from .files import RecordError
 from .inputs import BuildInputError, InputFile, local_inputs, remote_inputs
-from .mesh_filter import load_mesh_filter
 from .pipeline import ARTICLE_MESH_NAME, ARTICLES_NAME, LATEST_NAME, MAPPING_VERSION, BuildResult, build
 from .rows import ARTICLE_COLUMNS, article_row
 from .triples import article_triples

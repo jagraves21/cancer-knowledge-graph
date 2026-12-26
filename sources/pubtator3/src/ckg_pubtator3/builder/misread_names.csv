@@ -1,0 +1,146 @@
+gene_id,symbol,text,meant_gene_id,meant_symbol,meaning
+2069,EREG,er,2099,ESR1,Estrogen receptor
+2069,EREG,er+,2099,ESR1,Estrogen receptor
+2069,EREG,er-,2099,ESR1,Estrogen receptor
+2069,EREG,estrogen,2099,ESR1,Estrogen receptor
+2069,EREG,estrogens,2099,ESR1,Estrogen receptor
+2069,EREG,estrogen receptor,2099,ESR1,Estrogen receptor
+2069,EREG,estrogen receptors,2099,ESR1,Estrogen receptor
+3164,NR4A1,hr,,,Hormone receptor: estrogen or progesterone
+3164,NR4A1,hormone receptor,,,Hormone receptor: estrogen or progesterone
+3164,NR4A1,hormone-receptor,,,Hormone receptor: estrogen or progesterone
+3164,NR4A1,hormone receptors,,,Hormone receptor: estrogen or progesterone
+3164,NR4A1,hormone-receptors,,,Hormone receptor: estrogen or progesterone
+7294,TXK,tk,,,Tyrosine kinase: a family of genes
+7294,TXK,tyrosine kinase,,,Tyrosine kinase: a family of genes
+7294,TXK,tyrosine-kinase,,,Tyrosine kinase: a family of genes
+7294,TXK,tyrosine kinases,,,Tyrosine kinase: a family of genes
+7294,TXK,tyrosine-kinases,,,Tyrosine kinase: a family of genes
+5979,RET,rtk,,,Receptor tyrosine kinase: a family of genes
+5979,RET,receptor tyrosine kinase,,,Receptor tyrosine kinase: a family of genes
+5979,RET,receptor tyrosine kinases,,,Receptor tyrosine kinase: a family of genes
+5053,PAH,Ph,,,Philadelphia chromosome
+5053,PAH,Ph',,,Philadelphia chromosome
+5053,PAH,philadelphia,,,Philadelphia chromosome
+5053,PAH,philadelphia chromosome,,,Philadelphia chromosome
+189,AGXT,Ph1,,,Philadelphia chromosome
+189,AGXT,Ph 1,,,Philadelphia chromosome
+10178,TENM1,tnm,,,TNM stage of a tumor
+1084,CEACAM3,cea,1048,CEACAM5,Carcinoembryonic antigen
+1084,CEACAM3,carcinoembryonic antigen,1048,CEACAM5,Carcinoembryonic antigen
+1084,CEACAM3,carcino-embryonic antigen,1048,CEACAM5,Carcinoembryonic antigen
+5670,PSG2,cea,1048,CEACAM5,Carcinoembryonic antigen
+5670,PSG2,carcinoembryonic antigen,1048,CEACAM5,Carcinoembryonic antigen
+54474,KRT20,cd20,931,MS4A1,CD20
+54474,KRT20,cd 20,931,MS4A1,CD20
+54474,KRT20,cd-20,931,MS4A1,CD20
+79811,SLTM,met,4233,MET,MET
+79811,SLTM,c-met,4233,MET,MET
+79811,SLTM,mesenchymal-epithelial transition factor,4233,MET,MET
+5609,MAP2K7,mek,5604,MAP2K1,"MEK: MAP2K1 or MAP2K2, counted as the first"
+22882,ZHX2,raf,5894,RAF1,"RAF: a family of genes, counted as RAF1"
+23636,NUP62,p62,8878,SQSTM1,"p62, also called sequestosome 1"
+9970,NR1I3,car,,,Chimeric antigen receptor: a cell therapy
+9970,NR1I3,chimeric antigen receptor,,,Chimeric antigen receptor: a cell therapy
+9970,NR1I3,chimeric antigen receptors,,,Chimeric antigen receptor: a cell therapy
+653108,CXADRP1,car,,,Chimeric antigen receptor: a cell therapy
+653108,CXADRP1,chimeric antigen receptor,,,Chimeric antigen receptor: a cell therapy
+653108,CXADRP1,chimeric antigen receptors,,,Chimeric antigen receptor: a cell therapy
+9520,NPEPPS,psa,354,KLK3,Prostate-specific antigen
+5324,PLAG1,psa,354,KLK3,Prostate-specific antigen
+8836,GGH,gh,2688,GH1,Growth hormone
+9734,HDAC9,hdac,,,Histone deacetylase: a family of genes
+9734,HDAC9,hdacs,,,Histone deacetylase: a family of genes
+9734,HDAC9,histone deacetylase,,,Histone deacetylase: a family of genes
+9734,HDAC9,histone deacetylases,,,Histone deacetylase: a family of genes
+56979,PRDM9,histone methyltransferase,,,Histone methyltransferase: a family of genes
+56979,PRDM9,histone methyltransferases,,,Histone methyltransferase: a family of genes
+158506,CBLL2,e3 ubiquitin ligase,,,E3 ubiquitin ligase: a family of genes
+158506,CBLL2,e3 ubiquitin ligases,,,E3 ubiquitin ligase: a family of genes
+644914,H3P16,p21,1026,CDKN1A,p21
+10671,DCTN6,p27,1027,CDKN1B,p27
+2185,PTK2B,pkb,207,AKT1,"Protein kinase B, also called AKT"
+2185,PTK2B,protein kinase b,207,AKT1,"Protein kinase B, also called AKT"
+112476,PRRT2,pkc,,,Protein kinase C: a family of genes
+112476,PRRT2,protein kinase c,,,Protein kinase C: a family of genes
+207,AKT1,rac,5879,RAC1,"RAC: a family of genes, counted as RAC1"
+283871,PGP,p-gp,5243,ABCB1,P-glycoprotein
+283871,PGP,p-glycoprotein,5243,ABCB1,P-glycoprotein
+80736,SLC44A4,ctl4,1493,CTLA4,CTLA-4
+80736,SLC44A4,ctl-4,1493,CTLA4,CTLA-4
+6962,TRBV20OR9-2,tcr,,,T cell receptor: several genes
+6962,TRBV20OR9-2,tcrs,,,T cell receptor: several genes
+6962,TRBV20OR9-2,t-cell receptor,,,T cell receptor: several genes
+6962,TRBV20OR9-2,t cell receptor,,,T cell receptor: several genes
+6962,TRBV20OR9-2,t-cell receptors,,,T cell receptor: several genes
+6962,TRBV20OR9-2,t cell receptors,,,T cell receptor: several genes
+973,CD79A,iga,,,Immunoglobulin A: an antibody
+973,CD79A,immunoglobulin a,,,Immunoglobulin A: an antibody
+51727,CMPK1,ck,,,Cytokeratin or creatine kinase
+51727,CMPK1,cytokeratin,,,Cytokeratin or creatine kinase
+51727,CMPK1,cytokeratins,,,Cytokeratin or creatine kinase
+51727,CMPK1,creatine kinase,,,Cytokeratin or creatine kinase
+4513,COX2,cox-2,5743,PTGS2,Cyclooxygenase-2
+4513,COX2,cyclooxygenase (cox)-2,5743,PTGS2,Cyclooxygenase-2
+4513,COX2,cyclooxygenase-2,5743,PTGS2,Cyclooxygenase-2
+4512,COX1,cox-1,5742,PTGS1,Cyclooxygenase-1
+4512,COX1,cyclooxygenase (cox)-1,5742,PTGS1,Cyclooxygenase-1
+4512,COX1,cyclooxygenase-1,5742,PTGS1,Cyclooxygenase-1
+9825,SPATA2,pd-1,5133,PDCD1,PD-1
+9825,SPATA2,pd1,5133,PDCD1,PD-1
+3669,ISG20,cd25,3559,IL2RA,CD25
+84939,PWWP3A,mum1,3662,IRF4,"MUM1, also called IRF4"
+84939,PWWP3A,mum-1,3662,IRF4,"MUM1, also called IRF4"
+338412,TAS2R64P,ps2,7031,TFF1,"pS2, also called TFF1"
+118471,PRAP1,upa,5328,PLAU,Urokinase-type plasminogen activator
+690,BTF3P11,opg,4982,TNFRSF11B,Osteoprotegerin
+6590,SLPI,alk1,,,ALK (often the antibody ALK1) or ACVRL1: two other genes
+6590,SLPI,alk-1,,,ALK (often the antibody ALK1) or ACVRL1: two other genes
+25824,PRDX5,trxr,7296,TXNRD1,Thioredoxin reductase
+25824,PRDX5,thioredoxin reductase,7296,TXNRD1,Thioredoxin reductase
+1302,COL11A2,parp,142,PARP1,"PARP: a family of genes, counted as PARP1"
+5594,MAPK1,p38,1432,MAPK14,p38
+2048,EPHB2,erk,5594,MAPK1,ERK
+7402,UTRN,drp1,10059,DNM1L,DRP1
+163,AP2B1,ace,,,Angiotensin-converting enzyme or adverse childhood experience
+1636,ACE,des-gamma-carboxy prothrombin,2147,F2,Des-gamma-carboxy prothrombin
+3135,HLA-G,beta2-microglobulin,567,B2M,Beta-2 microglobulin
+3135,HLA-G,beta 2-microglobulin,567,B2M,Beta-2 microglobulin
+3135,HLA-G,beta-2-microglobulin,567,B2M,Beta-2 microglobulin
+28935,IGKV1-27,a20,7128,TNFAIP3,A20
+51477,ISYNA1,inos,4843,NOS2,Inducible nitric oxide synthase
+1211,CLTA,lca,5788,PTPRC,Leukocyte common antigen
+8714,ABCC3,mrp,4363,ABCC1,Multidrug resistance-associated protein
+8714,ABCC3,multidrug resistance-associated protein,4363,ABCC1,Multidrug resistance-associated protein
+2823,GPM6A,m6a,,,N6-methyladenosine: a mark on RNA
+2823,GPM6A,m6 a,,,N6-methyladenosine: a mark on RNA
+56339,METTL3,m6a,,,N6-methyladenosine: a mark on RNA
+56339,METTL3,m6 a,,,N6-methyladenosine: a mark on RNA
+1119,CHKA,cki,,,Cyclin-dependent kinase inhibitor or casein kinase I
+1119,CHKA,ckis,,,Cyclin-dependent kinase inhibitor or casein kinase I
+25998,IBTK,btki,,,BTK inhibitor: a drug class
+25998,IBTK,btkis,,,BTK inhibitor: a drug class
+92737,DNER,bet,,,BET proteins: a family of genes
+3172,HNF4A,tcf,,,T cell factor: a family of genes
+81669,CCNL2,cyclins,,,Cyclins: a family of genes
+9260,PDLIM7,lmp1,,,Latent membrane protein 1: from Epstein-Barr virus
+9260,PDLIM7,lmp-1,,,Latent membrane protein 1: from Epstein-Barr virus
+9260,PDLIM7,lmp,,,Latent membrane protein 1: from Epstein-Barr virus
+9260,PDLIM7,latent membrane protein 1,,,Latent membrane protein 1: from Epstein-Barr virus
+6080,SNORA73A,e1b,,,E1B: from adenovirus
+57045,TWSG1,tsg,,,Tumor suppressor gene
+57045,TWSG1,tsgs,,,Tumor suppressor gene
+80216,ALPK1,lak,,,Lymphokine-activated killer cell
+79157,MFSD11,et,,,"Endothelin, essential thrombocythemia, or a ratio of cells"
+6688,SPI1,of,,,"The word ""of"""
+2187,FANCB,fab,,,Fragment of an antibody
+2187,FANCB,f(ab')2,,,Fragment of an antibody
+441931,VN1R17P,gpcr,,,G protein-coupled receptor: a family of genes
+441931,VN1R17P,gpcrs,,,G protein-coupled receptor: a family of genes
+442206,GPR166P,gpcr,,,G protein-coupled receptor: a family of genes
+442206,GPR166P,gpcrs,,,G protein-coupled receptor: a family of genes
+84061,MAGT1,iap,,,Inhibitor of apoptosis (a family of genes) or immunosuppressive acidic protein
+84061,MAGT1,iaps,,,Inhibitor of apoptosis (a family of genes) or immunosuppressive acidic protein
+10993,SDS,sdh,,,Succinate dehydrogenase: several genes
+26503,SLC17A5,ast,,,Aspartate aminotransferase
+5973,RENBP,age,,,"A person's age, or advanced glycation end products"

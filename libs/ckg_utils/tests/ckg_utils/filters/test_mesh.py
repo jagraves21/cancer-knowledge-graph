@@ -1,6 +1,6 @@
 import pytest
 
-from ckg_pubmed.builder import load_mesh_filter
+from ckg_utils.filters import load_mesh_filter
 
 
 def test_reads_uis_and_ignores_comments(tmp_path):

@@ -11,6 +11,7 @@ members = [
     "ckg-duckdb",
     "ckg-mesh",
     "ckg-pubmed",
+    "ckg-pubtator3",
     "ckg-reporter",
     "ckg-utils",
     "ckg-webapp",
@@ -183,6 +184,23 @@ requires-dist = [
 dev = [
     { name = "ckg-dtd", editable = "libs/ckg_dtd" },
     { name = "rdflib", specifier = ">=7.6.0" },
+]
+
+[[package]]
+name = "ckg-pubtator3"
+version = "0.1.0"
+source = { editable = "sources/pubtator3" }
+dependencies = [
+    { name = "ckg-utils" },
+    { name = "duckdb" },
+    { name = "tqdm" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "ckg-utils", editable = "libs/ckg_utils" },
+    { name = "duckdb", specifier = ">=2.0.1" },
+    { name = "tqdm" },
 ]
 
 [[package]]
