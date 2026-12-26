@@ -6,6 +6,7 @@
  *
  *   var picker = termPicker.create({
  *       search, results, chips,  // the <input>, the suggestions <ul>, the chips <ul>
+ *                                // (without chips, the page shows what is chosen itself)
  *       marks,                   // true on a page about one term: the chip of the term it
  *                                // shows is marked, and clicking another shows that one
  *       onChange(moved),         // after a term is added, removed, or marked; moved says
@@ -308,6 +309,10 @@ var termPicker = (function () {
 		}
 
 		function renderChips() {
+			if (!chips) {
+				return;
+			}
+
 			chips.innerHTML = "";
 
 			terms.forEach(function (term) {
