@@ -853,6 +853,24 @@ summary {
 	font-size: 14px;
 }
 
+/* The groups of examples, and the page each card opens. */
+.examples-section h3 {
+	margin: 18px 0 8px;
+}
+
+.examples-section .page-cards a {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.page-cards small {
+	margin-top: auto;
+	padding-top: 6px;
+	color: var(--text-secondary);
+	font-size: 12px;
+}
+
 /* Chart */
 
 .chart {
