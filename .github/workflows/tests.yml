@@ -1,9 +1,10 @@
 name: ci
 
+# There is no run after a merge. The rules for main require a pull request
+# to be up to date and to pass before it is squashed, so the code that
+# lands on main is the code that was tested.
 on:
   pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
       all:
@@ -40,14 +41,11 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
-          PUSH_BEFORE: ${{ github.event.before }}
           DISPATCH_ALL: ${{ inputs.all }}
         run: |
           script=.github/scripts/affected_packages.py
           if [ "$EVENT" = "pull_request" ]; then
             python3 "$script" --base "$PR_BASE" --github-output
-          elif [ "$EVENT" = "push" ] && [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]; then
-            python3 "$script" --base "$PUSH_BEFORE" --github-output
           elif [ "$EVENT" = "workflow_dispatch" ] && [ "$DISPATCH_ALL" != "true" ]; then
             python3 "$script" --base origin/main --github-output
           else
