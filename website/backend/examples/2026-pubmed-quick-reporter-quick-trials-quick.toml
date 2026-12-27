@@ -1,7 +1,7 @@
 # The webapp's databases for these builds from docs/local-setup/:
 #
 #	MeSH:               2026 (mesh.md)
-#	PubMed:             the 2026 10% sample (pubmed.md)
+#	PubMed:             the 2026 quick build (pubmed.md)
 #	RePORTER:           the quick build (reporter.md)
 #	ClinicalTrials.gov: the quick build (clinicaltrials.md)
 #	Drugs@FDA, ChEMBL:  the builds in drugs.md
@@ -10,7 +10,7 @@
 # Copy this file to website/backend/webapp.toml. There is nothing to edit
 # if you used the paths in the guides:
 #
-#	cp website/backend/examples/2026-pubmed-10-reporter-quick.toml \
+#	cp website/backend/examples/2026-pubmed-quick-reporter-quick-trials-quick.toml \
 #		website/backend/webapp.toml
 #
 # Paths are relative to the directory the server starts in: the
@@ -18,7 +18,7 @@
 
 [stores.pubmed]
 kind = "duckdb"
-path = "data/pubmed/build2026-10/pubmed.duckdb"
+path = "data/pubmed/build2026-quick/pubmed.duckdb"
 
 [stores.mesh]
 kind = "duckdb"

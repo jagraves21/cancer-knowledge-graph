@@ -1,0 +1,45 @@
+# The webapp's databases for these builds from docs/local-setup/:
+#
+#	MeSH:               2026 (mesh.md)
+#	PubMed:             the 2026 quick build (pubmed.md)
+#	RePORTER:           the quick build (reporter.md)
+#	ClinicalTrials.gov: the quick build (clinicaltrials.md)
+#	Drugs@FDA, ChEMBL:  the builds in drugs.md
+#	PubTator3:          the build in pubtator3.md
+#
+# Copy this file to website/backend/webapp.toml. There is nothing to edit
+# if you used the paths in the guides:
+#
+#	cp website/backend/examples/quick.toml \
+#		website/backend/webapp.toml
+#
+# Paths are relative to the directory the server starts in: the
+# repository root.
+
+[stores.pubmed]
+kind = "duckdb"
+path = "data/pubmed/build2026-quick/pubmed.duckdb"
+
+[stores.mesh]
+kind = "duckdb"
+path = "data/mesh/build2026/mesh.duckdb"
+
+[stores.reporter]
+kind = "duckdb"
+path = "data/reporter/build-quick/reporter.duckdb"
+
+[stores.clinicaltrials]
+kind = "duckdb"
+path = "data/clinicaltrials/build-quick/clinicaltrials.duckdb"
+
+[stores.drugsfda]
+kind = "duckdb"
+path = "data/drugsfda/build/drugsfda.duckdb"
+
+[stores.chembl]
+kind = "duckdb"
+path = "data/chembl/build/chembl.duckdb"
+
+[stores.pubtator3]
+kind = "duckdb"
+path = "data/pubtator3/build/pubtator3.duckdb"

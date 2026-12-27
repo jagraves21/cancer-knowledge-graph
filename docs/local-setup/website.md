@@ -34,19 +34,19 @@ See [`website/README.md`](../../website/README.md) for what each page shows, and
 
 ### Configuring the API
 
-The API's config file says where each database is. [`website/backend/examples/`](../../website/backend/examples/) has one for each pair of builds in the guides, so you copy one and never edit it:
+The API's config file says where each database is. [`website/backend/examples/`](../../website/backend/examples/) has one for every combination of builds in the guides, so you copy one and never edit it. These two are the ones most people need:
 
-| File | PubMed | RePORTER | Good For |
-|---|---|---|---|
-| `2026-pubmed-quick-reporter-quick.toml` | Quick Build | Quick Build | Trying everything out in minutes. |
-| `2026-pubmed-quick-reporter-full.toml` | Quick Build | Full Build | NIH dollars for every year, without the hours the PubMed sample takes. |
-| `2026-pubmed-10-reporter-quick.toml` | 10% Sample | Quick Build | Fuller paper counts, with one year of NIH dollars. |
-| `2026-pubmed-10-reporter-full.toml` | 10% Sample | Full Build | Charts close to what the full data would show. |
+| File | PubMed | RePORTER | ClinicalTrials.gov | Good For |
+|---|---|---|---|---|
+| `quick.toml` | Quick Build | Quick Build | Quick Build | Trying everything out in minutes. |
+| `full.toml` | 10% Sample | Full Build | Full Build | Charts close to what the full data would show. |
 
-All four use the 2026 MeSH database, and the trials build of the same kind as the RePORTER one: quick with quick, and full with full. The drug databases and PubTator3 have one build each. Copy the one for your builds to `website/backend/webapp.toml`, such as this one for the two quick builds, which the examples below use:
+If you mixed quick and larger builds, look in `website/backend/examples/` for the others. Each file's name says which builds it is for.
+
+Every file uses the 2026 MeSH database, the two drug databases, and PubTator3, which have one build each in the guides. Copy the one for your builds to `website/backend/webapp.toml`, such as this one for the quick builds, which the examples below use:
 
 ```bash
-cp website/backend/examples/2026-pubmed-quick-reporter-quick.toml \
+cp website/backend/examples/quick.toml \
 	website/backend/webapp.toml
 ```
 
@@ -70,7 +70,7 @@ The frontend reads `website/frontend/config.js`, which sets one value, `apiBase`
 ### 1. Copy the Config Files
 
 ```bash
-cp website/backend/examples/2026-pubmed-quick-reporter-quick.toml \
+cp website/backend/examples/quick.toml \
 	website/backend/webapp.toml
 cp website/frontend/examples/one-server.js \
 	website/frontend/config.js
@@ -107,7 +107,7 @@ Then open <http://127.0.0.1:8080/>, type `lung` in the search box, and pick **Lu
 Every step above, in order. The server runs in the foreground, so it comes last:
 
 ```bash
-cp website/backend/examples/2026-pubmed-quick-reporter-quick.toml \
+cp website/backend/examples/quick.toml \
 	website/backend/webapp.toml
 cp website/frontend/examples/one-server.js \
 	website/frontend/config.js
@@ -132,7 +132,7 @@ Here the API runs on port 8080 and the frontend on port 8000. The browser loads 
 ### 1. Copy the Config Files
 
 ```bash
-cp website/backend/examples/2026-pubmed-quick-reporter-quick.toml \
+cp website/backend/examples/quick.toml \
 	website/backend/webapp.toml
 cp website/frontend/examples/two-servers.js \
 	website/frontend/config.js
@@ -180,7 +180,7 @@ Then open <http://127.0.0.1:8000/>, type `lung` in the search box, and pick **Lu
 Every step above, in order. In the first terminal:
 
 ```bash
-cp website/backend/examples/2026-pubmed-quick-reporter-quick.toml \
+cp website/backend/examples/quick.toml \
 	website/backend/webapp.toml
 cp website/frontend/examples/two-servers.js \
 	website/frontend/config.js
