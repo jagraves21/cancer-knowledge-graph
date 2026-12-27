@@ -188,12 +188,44 @@ def cancer_descriptors(cursor):
 	return [ui for (ui,) in rows]
 
 
+def make_term_weights(cursor, ui, *, include_narrower, major_only, cancer):
+	"""Make the temp table ``term_weights`` (pmid, weight): the part of each paper's cancer terms that falls on the term.
+
+	The caller drops it.
+	"""
+	cursor.execute(
+		f"""
+		CREATE OR REPLACE TEMP TABLE term_weights AS
+		WITH expanded AS ({narrower_terms_sql(include_narrower)}),
+		cancer_descriptors AS (SELECT unnest($cancer) AS ui),
+		term_headings AS (
+			SELECT DISTINCT e.narrower AS ui
+			FROM expanded AS e
+			JOIN cancer_descriptors AS c ON c.ui = e.narrower
+		),
+		hits AS (
+			SELECT a.pmid, count(DISTINCT a.ui) AS hits
+			FROM pubmed.article_mesh AS a
+			JOIN term_headings USING (ui)
+			WHERE NOT $major_only OR a.major
+			GROUP BY a.pmid
+		)
+		SELECT h.pmid, h.hits / count(DISTINCT a.ui) AS weight
+		FROM hits AS h
+		JOIN pubmed.article_mesh AS a ON a.pmid = h.pmid
+		JOIN cancer_descriptors AS c ON c.ui = a.ui
+		WHERE NOT $major_only OR a.major
+		GROUP BY h.pmid, h.hits
+		""",
+		{"uis": [ui], "cancer": cancer, "major_only": major_only},
+	)
+
+
 @contextmanager
 def _term_projects(cursor, ui, *, include_narrower, major_only, cancer):
 	"""Make the temp tables ``term_weights`` (pmid, weight) and ``term_projects`` (core_project_num, fraction).
 
-	A paper's weight is the part of its cancer terms that falls on the
-	term; a project's fraction is the part of its dollars that goes to the
+	A project's fraction is the part of its dollars that goes to the
 	term: its papers' weights over all its papers in the PubMed store.
 	The tables are dropped on the way out.
 	"""
@@ -201,32 +233,7 @@ def _term_projects(cursor, ui, *, include_narrower, major_only, cancer):
 		cancer = cancer_descriptors(cursor)
 
 	try:
-		cursor.execute(
-			f"""
-			CREATE OR REPLACE TEMP TABLE term_weights AS
-			WITH expanded AS ({narrower_terms_sql(include_narrower)}),
-			cancer_descriptors AS (SELECT unnest($cancer) AS ui),
-			term_headings AS (
-				SELECT DISTINCT e.narrower AS ui
-				FROM expanded AS e
-				JOIN cancer_descriptors AS c ON c.ui = e.narrower
-			),
-			hits AS (
-				SELECT a.pmid, count(DISTINCT a.ui) AS hits
-				FROM pubmed.article_mesh AS a
-				JOIN term_headings USING (ui)
-				WHERE NOT $major_only OR a.major
-				GROUP BY a.pmid
-			)
-			SELECT h.pmid, h.hits / count(DISTINCT a.ui) AS weight
-			FROM hits AS h
-			JOIN pubmed.article_mesh AS a ON a.pmid = h.pmid
-			JOIN cancer_descriptors AS c ON c.ui = a.ui
-			WHERE NOT $major_only OR a.major
-			GROUP BY h.pmid, h.hits
-			""",
-			{"uis": [ui], "cancer": cancer, "major_only": major_only},
-		)
+		make_term_weights(cursor, ui, include_narrower=include_narrower, major_only=major_only, cancer=cancer)
 
 		# Each project's fraction of its dollars that goes to the term: its
 		# papers' weights over all its papers in the PubMed store.

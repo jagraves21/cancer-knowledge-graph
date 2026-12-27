@@ -1363,7 +1363,8 @@ tfoot td:first-child {
 
 #grant-years ~ h3,
 #grant-trials,
-#gene-drugs:not([hidden]) + h3,
+#gene-drugs:not([hidden]) + #gene-dollars,
+#gene-dollars + h3,
 #trial-panel h3:not(:first-child) {
 	margin-top: 20px;
 }

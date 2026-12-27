@@ -56,7 +56,7 @@ The website reads seven DuckDB files. Its config file, `website/backend/webapp.t
 | `mesh.duckdb` | [Setting Up MeSH](../docs/local-setup/mesh.md) | `descriptors` and `tree_numbers` | Finding terms by name, and knowing which terms are under which. |
 | `pubmed.duckdb` | [Setting Up PubMed](../docs/local-setup/pubmed.md) | `articles` and `article_mesh` | Counting papers by year, term, kind of research, and funder. |
 | `reporter.duckdb` | [Setting Up RePORTER](../docs/local-setup/reporter.md) | `projects`, `project_publications`, and `clinical_studies` | NIH's dollars, who received them, and the papers and clinical trials of each project. |
-| `pubtator3.duckdb` | [Setting Up PubTator3](../docs/local-setup/pubtator3.md) | `relations` and `genes` | Counting the papers that tie each gene to a cancer, and listing them. |
+| `pubtator3.duckdb` | [Setting Up PubTator3](../docs/local-setup/pubtator3.md) | `relations` and `genes` | Counting the papers that tie each gene to a cancer, listing them, and tracing NIH's dollars to those genes. |
 | `clinicaltrials.duckdb` | [Setting Up ClinicalTrials.gov](../docs/local-setup/clinicaltrials.md) | `trials`, `trial_mesh`, `trial_interventions`, `trial_publications`, and `trial_grants` | Counting clinical trials by year, term, phase, status, sponsor, treatment, and country, and those that reported results, and showing each one with its treatments, papers, and grants. |
 | `chembl.duckdb` | [Setting Up Drug Approvals](../docs/local-setup/drugs.md) | `drugs`, `drug_names`, `drug_indications`, `indication_refs`, and `drug_targets` | Listing the drugs approved for each cancer, counting them by year, and marking them on the genes they act on. |
 | `drugsfda.duckdb` | [Setting Up Drug Approvals](../docs/local-setup/drugs.md) | `applications` and `products` | The day the FDA first approved each of those drugs. |
@@ -85,7 +85,7 @@ The server still starts, and `/api/v1/status` says which database is down.
 | Missing Database | What Happens |
 |---|---|
 | `mesh.duckdb` or `pubmed.duckdb` | No page can show its data. |
-| `reporter.duckdb` | Breakdown and Tree work in full. On Trends, Profile, and Landscape, a notice takes the place of the parts about NIH projects and dollars, and the rest works. The timeline on Profile leaves out the dollars. |
+| `reporter.duckdb` | Breakdown and Tree work in full. On Trends, Profile, and Landscape, a notice takes the place of the parts about NIH projects and dollars, and the rest works. The timeline on Profile leaves out the dollars, and the Genes tab shows only papers. |
 | `pubtator3.duckdb` | On Profile, a notice takes the place of the Genes tab. Everything else works. |
 | `clinicaltrials.duckdb` | On Trends, a notice takes the place of the chart when Show is Trials or % of Cancer Trials. On Profile, one takes the place of the Clinical Trials tab, and the timeline leaves out the trials. Everything else works. |
 | `chembl.duckdb` | On Profile, a notice takes the place of the Approved Drugs tab, the timeline leaves out the drugs, and the Genes tab marks no approvals. Everything else works. |

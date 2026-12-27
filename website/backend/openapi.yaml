@@ -2972,6 +2972,116 @@ paths:
             application/json:
               example:
                 detail: 'Store ''pubtator3'' is unavailable: No file at data/pubtator3/build/pubtator3.duckdb'
+  /api/v1/genes/gene-dollars:
+    get:
+      tags:
+      - Genes
+      summary: Trace NIH's dollars to genes within a cancer term
+      description: Returns NIH's dollars for each of some genes in a term, per fiscal year. Each fiscal
+        year of a project's dollars is shared equally among the papers it published from that year through
+        three years later. A paper's share goes to its cancer terms equally, and the term's part then
+        to the genes the paper ties to it, equally. term-dollars shares a project's dollars among its
+        papers of any year instead, and genes tied to no paper here take none, so genes' dollars do not
+        add up to it. A gene with fewer than min_papers papers that got dollars has none given, since
+        one project could make them up.
+      operationId: get_genes_gene_dollars
+      parameters:
+      - name: term
+        in: query
+        required: true
+        schema:
+          type: string
+          pattern: ^D[0-9]+$
+          description: MeSH descriptor UI.
+          examples:
+          - D015464
+          title: Term
+        description: MeSH descriptor UI.
+      - name: gene
+        in: query
+        required: true
+        schema:
+          type: array
+          items:
+            type: string
+            pattern: ^[0-9]+$
+          minItems: 1
+          maxItems: 50
+          description: NCBI Gene ID; repeat it for more genes.
+          examples:
+          - - '25'
+          title: Gene
+        description: NCBI Gene ID; repeat it for more genes.
+      - name: include_narrower
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Also count papers on terms below the term in the MeSH tree, and genes tied to those
+            terms.
+          default: true
+          title: Include Narrower
+        description: Also count papers on terms below the term in the MeSH tree, and genes tied to those
+          terms.
+      - name: major_only
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Match the term only when it is a major topic of the paper.
+          default: false
+          title: Major Only
+        description: Match the term only when it is a major topic of the paper.
+      - name: start_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: First fiscal year to sum.
+          title: Start Year
+        description: First fiscal year to sum.
+      - name: end_year
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 9999
+            minimum: 1000
+          - type: 'null'
+          description: Last fiscal year to sum.
+          title: End Year
+        description: Last fiscal year to sum.
+      responses:
+        '200':
+          description: The genes' dollars per fiscal year.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeneDollarsResponse'
+        '404':
+          description: The term is not a MeSH descriptor, or a gene is not a human gene.
+          content:
+            application/json:
+              example:
+                detail: 'Not a MeSH descriptor: D999999'
+        '422':
+          description: A missing or malformed ID, start_year after end_year, or a limit out of range.
+          content:
+            application/json:
+              example:
+                detail: start_year (2020) is after end_year (2010)
+        '503':
+          description: The pubtator3, pubmed, mesh, or reporter store is not configured or could not be
+            opened.
+          content:
+            application/json:
+              example:
+                detail: 'Store ''pubtator3'' is unavailable: No file at data/pubtator3/build/pubtator3.duckdb'
 components:
   schemas:
     ApprovedDrugModel:
@@ -3790,6 +3900,120 @@ components:
       - papers
       - with_grant
       title: FundingYearModel
+    GeneDollarsModel:
+      properties:
+        gene_id:
+          type: string
+          title: Gene Id
+          description: NCBI Gene ID.
+          examples:
+          - '25'
+        symbol:
+          type: string
+          title: Symbol
+          description: The gene's official symbol.
+          examples:
+          - ABL1
+        name:
+          type: string
+          title: Name
+          description: The gene's full name.
+          examples:
+          - ABL proto-oncogene 1, non-receptor tyrosine kinase
+        papers:
+          type: integer
+          minimum: 0.0
+          title: Papers
+          description: Papers that tie the gene to the term and got NIH dollars, in any fiscal year.
+          examples:
+          - 1363
+        total:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Total
+          description: The gene's dollars over the fiscal years; null with fewer than min_papers papers.
+          examples:
+          - 212500000
+        dollars:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/YearDollarsModel'
+            type: array
+          - type: 'null'
+          title: Dollars
+          description: One entry per fiscal year, zeros included; null with fewer than min_papers papers.
+        top_project:
+          anyOf:
+          - $ref: '#/components/schemas/TopProjectModel'
+          - type: 'null'
+          description: The project with the most of the gene's dollars; null with none, or with fewer
+            than min_papers papers.
+      type: object
+      required:
+      - gene_id
+      - symbol
+      - name
+      - papers
+      - total
+      - dollars
+      - top_project
+      title: GeneDollarsModel
+    GeneDollarsResponse:
+      properties:
+        term:
+          $ref: '#/components/schemas/NamedTermModel'
+          description: The term.
+        include_narrower:
+          type: boolean
+          title: Include Narrower
+          description: Whether narrower terms were included.
+          examples:
+          - true
+        major_only:
+          type: boolean
+          title: Major Only
+          description: Whether the term was matched only as a major topic.
+          examples:
+          - false
+        start_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Start Year
+          description: First fiscal year with NIH records in the range; null when there is none.
+          examples:
+          - 1985
+        end_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: End Year
+          description: Last fiscal year with NIH records in the range; null when there is none.
+          examples:
+          - 2025
+        min_papers:
+          type: integer
+          title: Min Papers
+          description: The fewest papers with NIH dollars a gene needs for its dollars to be given.
+          examples:
+          - 10
+        genes:
+          items:
+            $ref: '#/components/schemas/GeneDollarsModel'
+          type: array
+          title: Genes
+          description: The genes, in the order asked for.
+      type: object
+      required:
+      - term
+      - include_narrower
+      - major_only
+      - start_year
+      - end_year
+      - min_papers
+      - genes
+      title: GeneDollarsResponse
     GeneModel:
       properties:
         gene_id:
@@ -6381,6 +6605,34 @@ components:
       required:
       - terms
       title: TermsAddedResponse
+    TopProjectModel:
+      properties:
+        core_project_num:
+          type: string
+          title: Core Project Num
+          description: NIH's core project number.
+          examples:
+          - P01CA129243
+        title:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Title
+          description: The project's most recent title.
+        share:
+          type: number
+          maximum: 1.0
+          minimum: 0.0
+          title: Share
+          description: Its part of the gene's dollars.
+          examples:
+          - 0.03
+      type: object
+      required:
+      - core_project_num
+      - title
+      - share
+      title: TopProjectModel
     TopicSeriesModel:
       properties:
         ui:

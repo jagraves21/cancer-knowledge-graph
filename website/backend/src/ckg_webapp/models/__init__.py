@@ -30,11 +30,14 @@ from .funding import (
 	FundingYearModel,
 )
 from .genes import (
+	GeneDollarsModel,
+	GeneDollarsResponse,
 	GeneModel,
 	GenePaperModel,
 	GenePapersResponse,
 	GeneSeriesModel,
 	TermGenesResponse,
+	TopProjectModel,
 )
 from .landscape import (
 	PeriodModel,
@@ -131,6 +134,8 @@ __all__ = [
 	"TargetedDrugModel",
 	"TermDrugsResponse",
 	"TermTargetsResponse",
+	"GeneDollarsModel",
+	"GeneDollarsResponse",
 	"GeneModel",
 	"GenePaperModel",
 	"GenePapersResponse",
@@ -202,6 +207,7 @@ __all__ = [
 	"TermTrialsModel",
 	"TrialGroupModel",
 	"TermTrialsListResponse",
+	"TopProjectModel",
 	"TrialDateModel",
 	"TrialGrantModel",
 	"TrialPaperModel",

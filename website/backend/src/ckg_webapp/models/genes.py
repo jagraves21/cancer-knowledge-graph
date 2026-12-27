@@ -4,6 +4,7 @@ from pydantic import (
 )
 
 from .breakdown import NamedTermModel, TermYearModel
+from .reporter import YearDollarsModel
 
 
 class GeneModel(BaseModel):
@@ -74,3 +75,45 @@ class GenePapersResponse(BaseModel):
 	offset: int = Field(ge=0, description="Papers skipped before these.", examples=[0])
 
 	papers: list[GenePaperModel] = Field(description="Papers, newest first, up to limit.")
+
+
+class TopProjectModel(BaseModel):
+	core_project_num: str = Field(description="NIH's core project number.", examples=["P01CA129243"])
+
+	title: str | None = Field(description="The project's most recent title.")
+
+	share: float = Field(ge=0, le=1, description="Its part of the gene's dollars.", examples=[0.03])
+
+
+class GeneDollarsModel(GeneModel):
+	papers: int = Field(
+		ge=0,
+		description="Papers that tie the gene to the term and got NIH dollars, in any fiscal year.",
+		examples=[1363],
+	)
+
+	total: int | None = Field(description="The gene's dollars over the fiscal years; null with fewer than min_papers papers.", examples=[212500000])
+
+	dollars: list[YearDollarsModel] | None = Field(
+		description="One entry per fiscal year, zeros included; null with fewer than min_papers papers."
+	)
+
+	top_project: TopProjectModel | None = Field(
+		description="The project with the most of the gene's dollars; null with none, or with fewer than min_papers papers."
+	)
+
+
+class GeneDollarsResponse(BaseModel):
+	term: NamedTermModel = Field(description="The term.")
+
+	include_narrower: bool = Field(description="Whether narrower terms were included.", examples=[True])
+
+	major_only: bool = Field(description="Whether the term was matched only as a major topic.", examples=[False])
+
+	start_year: int | None = Field(description="First fiscal year with NIH records in the range; null when there is none.", examples=[1985])
+
+	end_year: int | None = Field(description="Last fiscal year with NIH records in the range; null when there is none.", examples=[2025])
+
+	min_papers: int = Field(description="The fewest papers with NIH dollars a gene needs for its dollars to be given.", examples=[10])
+
+	genes: list[GeneDollarsModel] = Field(description="The genes, in the order asked for.")

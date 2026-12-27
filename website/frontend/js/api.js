@@ -486,6 +486,14 @@ var api = (function () {
 		return get("/genes/gene-papers", params);
 	}
 
+	// GET /api/v1/genes/gene-dollars: NIH's dollars per fiscal year for each of some genes in a term.
+	function geneDollars(ui, genes, options) {
+		var params = geneParams(ui, options);
+		genes.forEach(function (gene) { params.append("gene", gene); });
+
+		return get("/genes/gene-dollars", params);
+	}
+
 	function geneParams(ui, options) {
 		var params = new URLSearchParams();
 		params.set("term", ui);
@@ -647,6 +655,7 @@ var api = (function () {
 		termDrugs: termDrugs,
 		termTargets: termTargets,
 		termGenes: termGenes,
+		geneDollars: geneDollars,
 		genePapers: genePapers,
 		termResults: termResults,
 		termTreatments: termTreatments,
