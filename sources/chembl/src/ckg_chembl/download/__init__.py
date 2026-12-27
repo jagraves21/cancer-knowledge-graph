@@ -1,4 +1,4 @@
-"""Download ChEMBL's approved drugs and their indications into a local directory."""
+"""Download ChEMBL's approved drugs, their indications, and their targets into a local directory."""
 
 from .client import BASE_URL, RESOURCES, ChemblClient, Resource
 from .copy import PAGE_SIZE, FetchResult, IncompleteError, fetch

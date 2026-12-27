@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Copy ChEMBL's approved drugs and what they are approved for into a local directory.
+"""Copy ChEMBL's approved drugs, what they are approved for, and what they act on into a local directory.
 
 The records land in <out>/<release>/, in small pages, with a
 manifest.json in <out>. A download that stops can be run again: it
 fetches only the pages that are missing. Once a release is complete,
-running it again does nothing until ChEMBL has a newer one.
+running it again does nothing until ChEMBL has a newer one. A directory
+filled before this script copied targets gets only those.
 
 Example:
 
@@ -52,8 +53,8 @@ def main():
 
 	action = "Wrote" if result.written else "Already up to date:"
 	print(
-		f"{action} {result.records['molecule']:,} drugs and {result.records['drug_indication']:,} indications "
-		f"from {result.release} in {args.out}"
+		f"{action} {result.records['molecule']:,} drugs, {result.records['drug_indication']:,} indications, "
+		f"{result.records['mechanism']:,} mechanisms, and {result.records['target']:,} targets from {result.release} in {args.out}"
 	)
 
 

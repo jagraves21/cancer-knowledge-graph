@@ -4,6 +4,7 @@ DRUGS = "drugs"
 DRUG_NAMES = "drug_names"
 DRUG_INDICATIONS = "drug_indications"
 INDICATION_REFS = "indication_refs"
+DRUG_TARGETS = "drug_targets"
 
 # Every table's columns, with their DuckDB types.
 TABLES = {
@@ -35,10 +36,26 @@ TABLES = {
 		"type": "VARCHAR",
 		"ref_id": "VARCHAR",
 	},
+	DRUG_TARGETS: {
+		"mec_id": "BIGINT",
+		"chembl_id": "VARCHAR",
+		"parent_chembl_id": "VARCHAR",
+		"mechanism": "VARCHAR",
+		"action": "VARCHAR",
+		"target_chembl_id": "VARCHAR",
+		"target_name": "VARCHAR",
+		"target_type": "VARCHAR",
+		"organism": "VARCHAR",
+		"accession": "VARCHAR",
+		"gene_symbol": "VARCHAR",
+	},
 }
 
 # The type given to a drug's main name in drug_names.
 PREFERRED = "PREFERRED"
+
+# The kind of synonym that is a gene's official symbol. GENE_SYMBOL_OTHER is for its older names.
+_GENE_SYMBOL = "GENE_SYMBOL"
 
 
 def drug_rows(molecule):
@@ -107,3 +124,45 @@ def indication_rows(indication):
 			{"drugind_id": drugind_id, "type": kind, "ref_id": ref_id} for kind, ref_id in sorted(refs)
 		],
 	}
+
+
+def target_rows(mechanism, targets):
+	"""``{table: rows}`` for one mechanism: a row in ``drug_targets`` for each gene of its target.
+
+	``targets`` is ``{target_chembl_id: target}``. A part of the target
+	with no gene symbol gets a row without one, and so does a mechanism
+	with no target, such as damaging DNA.
+	"""
+	target = targets.get(mechanism["target_chembl_id"]) or {}
+	genes = {
+		(component["accession"], symbol)
+		for component in target.get("target_components") or []
+		for symbol in _gene_symbols(component) or [None]
+	}
+
+	return {
+		DRUG_TARGETS: [
+			{
+				"mec_id": mechanism["mec_id"],
+				"chembl_id": mechanism["molecule_chembl_id"],
+				"parent_chembl_id": mechanism["parent_molecule_chembl_id"] or mechanism["molecule_chembl_id"],
+				"mechanism": mechanism["mechanism_of_action"],
+				"action": mechanism["action_type"],
+				"target_chembl_id": mechanism["target_chembl_id"],
+				"target_name": target.get("pref_name"),
+				"target_type": target.get("target_type"),
+				"organism": target.get("organism"),
+				"accession": accession,
+				"gene_symbol": symbol,
+			}
+			for accession, symbol in sorted(genes or {(None, None)}, key=lambda gene: (gene[1] or "", gene[0] or ""))
+		],
+	}
+
+
+def _gene_symbols(component):
+	return [
+		synonym["component_synonym"]
+		for synonym in component["target_component_synonyms"] or []
+		if synonym["syn_type"] == _GENE_SYMBOL and synonym["component_synonym"]
+	]

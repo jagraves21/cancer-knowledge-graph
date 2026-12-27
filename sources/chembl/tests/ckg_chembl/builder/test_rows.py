@@ -1,6 +1,6 @@
-from ckg_chembl.builder.rows import drug_rows, indication_rows
+from ckg_chembl.builder.rows import drug_rows, indication_rows, target_rows
 
-from ..conftest import imatinib, imatinib_mesylate, indication, molecule
+from ..conftest import component, imatinib, imatinib_mesylate, indication, mechanism, molecule, target
 
 
 def test_drug():
@@ -47,3 +47,39 @@ def test_indication():
 
 def test_an_indication_without_references():
 	assert indication_rows(indication(1, indication_refs=None))["indication_refs"] == []
+
+
+def test_a_target_has_a_row_for_each_gene():
+	rows = target_rows(mechanism(1), {"CHEMBL2096618": target()})["drug_targets"]
+
+	assert [(row["accession"], row["gene_symbol"]) for row in rows] == [("P00519", "ABL1"), ("P11274", "BCR")]
+	assert rows[0] == {
+		"mec_id": 1,
+		"chembl_id": "CHEMBL1642",
+		"parent_chembl_id": "CHEMBL941",
+		"mechanism": "Bcr/Abl fusion protein inhibitor",
+		"action": "INHIBITOR",
+		"target_chembl_id": "CHEMBL2096618",
+		"target_name": "Bcr/Abl fusion protein",
+		"target_type": "CHIMERIC PROTEIN",
+		"organism": "Homo sapiens",
+		"accession": "P00519",
+		"gene_symbol": "ABL1",
+	}
+
+
+def test_a_part_of_a_target_can_have_several_genes_or_none():
+	parts = target(target_components=[component("P69905", "HBA1", "HBA2"), component("ENSG00000084674")])
+	rows = target_rows(mechanism(1), {"CHEMBL2096618": parts})["drug_targets"]
+
+	assert [(row["accession"], row["gene_symbol"]) for row in rows] == [
+		("ENSG00000084674", None),
+		("P69905", "HBA1"),
+		("P69905", "HBA2"),
+	]
+
+
+def test_a_mechanism_without_a_target():
+	[row] = target_rows(mechanism(2, target_chembl_id=None, mechanism_of_action="DNA inhibitor"), {})["drug_targets"]
+
+	assert (row["mechanism"], row["target_chembl_id"], row["gene_symbol"]) == ("DNA inhibitor", None, None)

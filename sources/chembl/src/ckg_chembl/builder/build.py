@@ -9,24 +9,38 @@ The output directory holds ChEMBL data only, keyed by ChEMBL's own IDs.
   approved for, with the disease's MeSH UI.
 - ``indication_refs.parquet``: one row per piece of evidence for one of
   those: a label, a regulator's page, or a trial.
+- ``drug_targets.parquet``: one row per drug, way it works, and gene of
+  what it acts on.
 - ``build.json``: a ``summary`` of what the files were made from.
 """
 
 import json
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from functools import partial
 from pathlib import Path
 
 from ckg_utils.io import write_text_atomic
 from ckg_utils.parquet import ParquetWriter
 from ckg_utils.progress import Progress
 
-from ..download.client import INDICATIONS, MOLECULES
+from ..download.client import INDICATIONS, MECHANISMS, MOLECULES, TARGETS
 from ..download.manifest import MANIFEST_NAME, Manifest
-from .rows import DRUG_INDICATIONS, DRUG_NAMES, DRUGS, INDICATION_REFS, TABLES, drug_rows, indication_rows
+from .rows import (
+	DRUG_INDICATIONS,
+	DRUG_NAMES,
+	DRUG_TARGETS,
+	DRUGS,
+	INDICATION_REFS,
+	TABLES,
+	drug_rows,
+	indication_rows,
+	target_rows,
+)
 
 
 STATE_NAME = "build.json"
+HUMAN = "Homo sapiens"
 
 
 @dataclass(frozen=True)
@@ -37,6 +51,7 @@ class BuildResult:
 	drug_names: int
 	drug_indications: int
 	indication_refs: int
+	drug_targets: int
 
 
 def build(source, out, *, progress=None):
@@ -45,7 +60,8 @@ def build(source, out, *, progress=None):
 	Each file is written to a temporary name and moved into place, and
 	``build.json`` is written last. Its ``summary`` holds ``built_utc``
 	(ISO 8601, UTC), ``release`` and ``release_date`` (ChEMBL's), the
-	rows of each table, and ``diseases`` (distinct MeSH UIs).
+	rows of each table, ``diseases`` (distinct MeSH UIs), and ``genes``
+	(distinct symbols of human genes that a drug acts on).
 
 	Args:
 		source: A directory filled by ``fetch``.
@@ -58,7 +74,8 @@ def build(source, out, *, progress=None):
 
 	Raises:
 		FileNotFoundError: If ``source`` was not filled by ``fetch``.
-		ValueError: If pages are missing from ``source``.
+		ValueError: If pages are missing from ``source``, or it was filled
+			before ``fetch`` copied targets.
 	"""
 	source = Path(source)
 	out = Path(out)
@@ -68,9 +85,14 @@ def build(source, out, *, progress=None):
 		raise FileNotFoundError(f"{source} has no {MANIFEST_NAME}; fill it with fetch.py first")
 
 	manifest = Manifest.load(source)
+	targets = {target["target_chembl_id"]: target for target in manifest.read(TARGETS)}
 	tables = {table: [] for table in TABLES}
 
-	for resource, convert in ((MOLECULES, drug_rows), (INDICATIONS, indication_rows)):
+	for resource, convert in (
+		(MOLECULES, drug_rows),
+		(INDICATIONS, indication_rows),
+		(MECHANISMS, partial(target_rows, targets=targets)),
+	):
 		for record in manifest.read(resource):
 			for table, rows in convert(record).items():
 				tables[table] += rows
@@ -94,6 +116,9 @@ def build(source, out, *, progress=None):
 		"release_date": manifest.data["release_date"],
 		**counts,
 		"diseases": len({row["mesh_ui"] for row in tables[DRUG_INDICATIONS] if row["mesh_ui"]}),
+		"genes": len({
+			row["gene_symbol"] for row in tables[DRUG_TARGETS] if row["gene_symbol"] and row["organism"] == HUMAN
+		}),
 	}
 	write_text_atomic(out / STATE_NAME, json.dumps({"summary": summary}, indent="\t", sort_keys=True) + "\n", newline="")
 
@@ -102,4 +127,5 @@ def build(source, out, *, progress=None):
 		drug_names=counts[DRUG_NAMES],
 		drug_indications=counts[DRUG_INDICATIONS],
 		indication_refs=counts[INDICATION_REFS],
+		drug_targets=counts[DRUG_TARGETS],
 	)
