@@ -66,6 +66,41 @@ def indication(number, **changes):
 	}
 
 
+def mechanism(number, **changes):
+	return {
+		"mec_id": number,
+		"molecule_chembl_id": "CHEMBL1642",
+		"parent_molecule_chembl_id": "CHEMBL941",
+		"mechanism_of_action": "Bcr/Abl fusion protein inhibitor",
+		"action_type": "INHIBITOR",
+		"target_chembl_id": "CHEMBL2096618",
+		**changes,
+	}
+
+
+def component(accession, *symbols):
+	return {
+		"accession": accession,
+		"component_type": "PROTEIN",
+		"target_component_synonyms": [
+			{"component_synonym": "2.7.10.2", "syn_type": "EC_NUMBER"},
+			{"component_synonym": "OLD1", "syn_type": "GENE_SYMBOL_OTHER"},
+			*({"component_synonym": symbol, "syn_type": "GENE_SYMBOL"} for symbol in symbols),
+		],
+	}
+
+
+def target(chembl_id="CHEMBL2096618", **changes):
+	return {
+		"target_chembl_id": chembl_id,
+		"pref_name": "Bcr/Abl fusion protein",
+		"target_type": "CHIMERIC PROTEIN",
+		"organism": "Homo sapiens",
+		"target_components": [component("P11274", "BCR"), component("P00519", "ABL1")],
+		**changes,
+	}
+
+
 class FakeSite:
 	"""Stands in for ChEMBL's web services; each client gets a transport from ``transport``.
 
@@ -77,6 +112,13 @@ class FakeSite:
 		self.records = {
 			"molecule": ("molecules", [imatinib(), imatinib_mesylate(), *(molecule(n) for n in range(248))]),
 			"drug_indication": ("drug_indications", [indication(n) for n in range(120)]),
+			"mechanism": ("mechanisms", [
+				mechanism(1),
+				mechanism(2, mechanism_of_action="DNA inhibitor", action_type=None, target_chembl_id=None),
+				*(mechanism(n, target_chembl_id=f"CHEMBL{n}") for n in range(100, 160)),
+			]),
+			# The last one is no approved drug's.
+			"target": ("targets", [target(), *(target(f"CHEMBL{n}") for n in range(100, 161))]),
 		}
 		self.fail = lambda path, params: None
 		self.pages = []
@@ -101,7 +143,13 @@ class FakeSite:
 
 		name = path.removesuffix(".json")
 		key, records = self.records[name]
-		assert params["max_phase" if name == "molecule" else "max_phase_for_ind"] == 4
+
+		if name == "target":
+			keys = params["target_chembl_id__in"].split(",")
+			records = [record for record in records if record["target_chembl_id"] in keys]
+		else:
+			assert params["max_phase_for_ind" if name == "drug_indication" else "max_phase"] == 4
+
 		offset, limit = params["offset"], params["limit"]
 
 		if limit > 1:

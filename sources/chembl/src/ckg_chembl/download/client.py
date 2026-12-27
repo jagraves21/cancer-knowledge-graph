@@ -1,12 +1,16 @@
 """Ask ChEMBL's web services for approved drugs.
 
 The services (https://www.ebi.ac.uk/chembl/api/data/docs) need no key.
-This package uses three of their requests:
+This package uses five of their requests:
 
 - ``status.json`` gives the release, such as ``ChEMBL_37``.
 - ``molecule.json`` lists molecules; ``max_phase=4`` keeps approved drugs.
 - ``drug_indication.json`` lists the diseases each drug is used or
   tested for; ``max_phase_for_ind=4`` keeps those it is approved for.
+- ``mechanism.json`` says how each drug works and what it acts on, its
+  target; ``max_phase=4`` keeps approved drugs.
+- ``target.json`` describes targets, with the genes behind each. Most are
+  no approved drug's, so only those the mechanisms name are asked for.
 
 ChEMBL's whole database can also be downloaded, but it is many times
 larger than the part used here.
@@ -28,7 +32,9 @@ class Resource:
 
 	``name`` is its path on the site, ``records`` the key its records
 	are under, ``key`` the field that identifies one, ``filters`` which
-	of them to ask for, and ``fields`` what to ask for of each.
+	of them to ask for, and ``fields`` what to ask for of each. With
+	``named_by``, only the records that a field of another resource names
+	are wanted: ``(resource, field)``.
 	"""
 
 	name: str
@@ -36,6 +42,7 @@ class Resource:
 	key: str
 	filters: dict
 	fields: tuple
+	named_by: tuple | None = None
 
 
 MOLECULES = Resource(
@@ -71,7 +78,38 @@ INDICATIONS = Resource(
 	),
 )
 
-RESOURCES = (MOLECULES, INDICATIONS)
+MECHANISMS = Resource(
+	name="mechanism",
+	records="mechanisms",
+	key="mec_id",
+	filters={"max_phase": 4},
+	fields=(
+		"mec_id",
+		"molecule_chembl_id",
+		"parent_molecule_chembl_id",
+		"mechanism_of_action",
+		"action_type",
+		"target_chembl_id",
+	),
+)
+
+TARGETS = Resource(
+	name="target",
+	records="targets",
+	key="target_chembl_id",
+	filters={},
+	fields=(
+		"target_chembl_id",
+		"pref_name",
+		"target_type",
+		"organism",
+		"target_components",
+	),
+	named_by=(MECHANISMS, "target_chembl_id"),
+)
+
+# A resource comes after the one that names its records.
+RESOURCES = (MOLECULES, INDICATIONS, MECHANISMS, TARGETS)
 
 
 class ChemblClient:
@@ -102,13 +140,15 @@ class ChemblClient:
 
 		return total
 
-	def page(self, resource, offset, limit, *, received=None):
+	def page(self, resource, offset, limit, *, keys=None, received=None):
 		"""``limit`` records of ``resource`` from ``offset`` on, and how many there are in all.
 
+		With ``keys``, only the records with those keys count.
 		``received``, if given, is called with the size of the reply in bytes.
 		"""
 		reply = self._get(f"{resource.name}.json", {
 			**resource.filters,
+			**({} if keys is None else {f"{resource.key}__in": ",".join(keys)}),
 			"only": ",".join(resource.fields),
 			"order_by": resource.key,
 			"limit": limit,

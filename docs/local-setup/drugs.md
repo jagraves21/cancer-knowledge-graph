@@ -3,7 +3,7 @@
 Two public sources together say which drugs treat a cancer, and when each was approved:
 
 - [Drugs@FDA](https://www.fda.gov/drugs/drug-approvals-and-databases/drugsfda-data-files) is the U.S. Food and Drug Administration's record of the drugs it has approved, with the date of each approval. It does not say what a drug is for.
-- [ChEMBL](https://www.ebi.ac.uk/chembl/) is a database of drugs from the European Bioinformatics Institute. It lists the diseases each approved drug treats, as MeSH terms, but gives only the year of a drug's first approval.
+- [ChEMBL](https://www.ebi.ac.uk/chembl/) is a database of drugs from the European Bioinformatics Institute. It lists the diseases each approved drug treats, as MeSH terms, and the genes it acts on, but gives only the year of a drug's first approval.
 
 This guide makes **a DuckDB file** from each. They join to each other on a drug's name, and ChEMBL's joins to MeSH on `mesh_ui`.
 
@@ -24,7 +24,7 @@ Both sources are small, so each has one build, of everything.
 | Build | What It Holds | Time | Downloads |
 |---|---|---|---|
 | [Drugs@FDA](#drugsfda) | About 29,500 applications to sell a drug, since 1939. | Under a Minute | 6 MB |
-| [ChEMBL](#chembl) | About 4,200 approved drugs, and 8,700 pairs of a drug and a disease. | Up to About 10 Minutes, Because the Site Can Be Slow | 16 MB |
+| [ChEMBL](#chembl) | About 4,200 approved drugs, 8,700 pairs of a drug and a disease, and the 1,000 human genes that drugs act on. | Up to About 10 Minutes, Because the Site Can Be Slow | 33 MB |
 
 ## What You End Up With
 
@@ -32,7 +32,7 @@ Both sources are small, so each has one build, of everything.
 |---|---|---|
 | `data/drugsfda/raw/` and `data/chembl/raw/` | The Downloads | The Builds |
 | `data/drugsfda/build/drugsfda.duckdb` | The `applications`, `products`, `submissions`, and `database_info` Tables | The Website's API, and Your Own Queries |
-| `data/chembl/build/chembl.duckdb` | The `drugs`, `drug_names`, `drug_indications`, `indication_refs`, and `database_info` Tables | The Website's API, and Your Own Queries |
+| `data/chembl/build/chembl.duckdb` | The `drugs`, `drug_names`, `drug_indications`, `indication_refs`, `drug_targets`, and `database_info` Tables | The Website's API, and Your Own Queries |
 
 Each build directory also has the Parquet files the database was made from, and `build.json`, a record of the build. Folder names are up to you.
 
@@ -76,13 +76,15 @@ The first table shows about 29,500 applications, 52,200 products, and 194,900 su
 
 ## ChEMBL
 
-### 1. Download the Drugs and Their Diseases
+### 1. Download the Drugs, Their Diseases, and Their Targets
 
 ```bash
 uv run sources/chembl/scripts/fetch.py --out data/chembl/raw
 ```
 
 If it stops, run it again: it goes on where it stopped.
+
+If you set up ChEMBL before it had drug targets, run steps 1 to 3 again. Step 1 downloads only what is missing.
 
 ### 2. Build the Parquet Files
 
@@ -103,12 +105,13 @@ uv run libs/ckg_duckdb/scripts/load.py data/chembl/build \
 uv run python -c "
 import duckdb
 db = duckdb.connect('data/chembl/build/chembl.duckdb', read_only=True)
-print(db.sql('SELECT release, drugs, drug_indications, diseases FROM database_info'))
+print(db.sql('SELECT release, drugs, drug_indications, diseases, genes FROM database_info'))
 print(db.sql('SELECT count(DISTINCT parent_chembl_id) AS leukemia_drugs FROM drug_indications WHERE mesh_ui = ?', params=['D015464']))
+print(db.sql('SELECT count(DISTINCT parent_chembl_id) AS egfr_drugs FROM drug_targets WHERE gene_symbol = ? AND organism = ?', params=['EGFR', 'Homo sapiens']))
 "
 ```
 
-With release 37, the first table shows 4,225 drugs, 8,683 indications, and 1,070 diseases. The second shows 9 drugs for chronic myeloid leukemia. A newer release has more.
+With release 37, the first table shows 4,225 drugs, 8,683 indications, 1,070 diseases, and 1,013 genes. The second shows 9 drugs for chronic myeloid leukemia, and the third 16 drugs that act on EGFR. A newer release has more.
 
 ## Summary
 
@@ -171,6 +174,7 @@ In PowerShell, put each `uv run` command on one line: where a line ends with `\`
 | `HTTP request failed`, timeouts, or `did not send a whole reply`. | The site is busy, or the connection dropped. Run the same command again. |
 | `did not send every record` or `changed its release` from ChEMBL. | ChEMBL changed its data during the download. Run it again. |
 | `has no manifest.json` from `build.py`. | The download has not finished. Run `fetch.py` again. |
+| `has no target records` from `build.py`. | The download was made before it had drug targets. Run `fetch.py` again. |
 | `load.py` says the output exists. | Add `--overwrite` to replace it. |
 
 See the troubleshooting sections for [Drugs@FDA](../../sources/drugsfda/README.md#troubleshooting) and [ChEMBL](../../sources/chembl/README.md#troubleshooting) for the rest.

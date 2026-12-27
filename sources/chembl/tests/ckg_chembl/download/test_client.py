@@ -1,6 +1,7 @@
 import pytest
 
 from ckg_chembl.download import RESOURCES, ChemblClient
+from ckg_chembl.download.client import TARGETS
 
 
 class Reply:
@@ -23,6 +24,13 @@ def test_pages(site):
 	assert site.client().count(RESOURCES[1]) == 120
 
 
+def test_pages_of_chosen_records(site):
+	records, total = site.client().page(TARGETS, 0, 50, keys=["CHEMBL100", "CHEMBL101"])
+
+	assert total == 2
+	assert [record["target_chembl_id"] for record in records] == ["CHEMBL100", "CHEMBL101"]
+
+
 @pytest.mark.parametrize("body, message", [
 	(b"<html>Sorry</html>", "did not send JSON"),
 	(b"[]", "did not send a JSON object"),
@@ -40,6 +48,7 @@ def test_the_real_site():
 	assert client.release()[0].startswith("ChEMBL_")
 
 	for resource in RESOURCES:
-		records, total = client.page(resource, 0, 2)
-		assert total > 1000
+		keys = ["CHEMBL203", "CHEMBL1862"] if resource.named_by else None
+		records, total = client.page(resource, 0, 2, keys=keys)
+		assert total == 2 if keys else total > 1000
 		assert set(resource.fields) <= set(records[0])

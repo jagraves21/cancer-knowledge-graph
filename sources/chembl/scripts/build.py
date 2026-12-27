@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Write Parquet tables of approved drugs, their names, and the diseases they treat.
+"""Write Parquet tables of approved drugs, their names, the diseases they treat, and the genes they act on.
 
 --in is a directory filled by fetch.py.
 
 The output directory gets drugs.parquet, drug_names.parquet,
-drug_indications.parquet, indication_refs.parquet, and build.json,
-which summarises the build.
+drug_indications.parquet, indication_refs.parquet, drug_targets.parquet,
+and build.json, which summarises the build.
 
 Example:
 
@@ -41,8 +41,8 @@ def main():
 		sys.exit(f"Error: {error}")
 
 	print(
-		f"{result.drugs:,} drugs, {result.drug_names:,} names, {result.drug_indications:,} indications, and "
-		f"{result.indication_refs:,} references in {args.out}."
+		f"{result.drugs:,} drugs, {result.drug_names:,} names, {result.drug_indications:,} indications, "
+		f"{result.indication_refs:,} references, and {result.drug_targets:,} targets in {args.out}."
 	)
 
 

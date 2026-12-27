@@ -1,10 +1,12 @@
 import json
+import shutil
 
 import pytest
 from ckg_utils.http import HTTPError
 from ckg_utils.progress import Progress
 
 from ckg_chembl.download import RESOURCES, IncompleteError, Manifest, fetch
+from ckg_chembl.download.client import TARGETS
 
 from ..conftest import cut_short, molecule
 
@@ -32,10 +34,11 @@ def test_copies_every_record(site, tmp_path):
 	manifest = Manifest.load(tmp_path)
 
 	assert (result.written, result.release) == (True, "ChEMBL_37")
-	assert result.records == {"molecule": 250, "drug_indication": 120}
+	assert result.records == {"molecule": 250, "drug_indication": 120, "mechanism": 62, "target": 61}
 	assert names(tmp_path) == ["ChEMBL_37", "manifest.json"]
 	assert names(tmp_path / "ChEMBL_37" / "molecule") == ["000000.json", "000100.json", "000200.json"]
 	assert len(manifest.read(RESOURCES[0])) == 250
+	assert "CHEMBL160" not in {target["target_chembl_id"] for target in manifest.read(TARGETS)}
 	assert manifest.data["source"] == "http://site.test/"
 
 
@@ -43,7 +46,7 @@ def test_progress_counts_pages_and_bytes(site, tmp_path):
 	progress = RecordingProgress()
 	fetch(site.client, tmp_path, workers=1, progress=progress)
 
-	assert progress.steps == 5
+	assert progress.steps == 8
 	assert progress.bytes == site.page_bytes > 0
 
 
@@ -59,6 +62,31 @@ def test_does_nothing_until_there_is_a_new_release(site, tmp_path):
 
 	assert fetch(site.client, tmp_path).records["molecule"] == 251
 	assert names(tmp_path) == ["ChEMBL_38", "manifest.json"]
+
+
+def test_a_copy_without_targets_gets_only_what_it_lacks(site, tmp_path):
+	fetch(site.client, tmp_path)
+	manifest = Manifest.load(tmp_path)
+
+	for name in ("mechanism", "target"):
+		del manifest.records[name]
+		shutil.rmtree(tmp_path / "ChEMBL_37" / name)
+
+	manifest.save()
+	site.pages.clear()
+
+	assert fetch(site.client, tmp_path).written
+	assert {name for name, _ in site.pages} == {"mechanism", "target"}
+	assert len(Manifest.load(tmp_path).read(TARGETS)) == 61
+
+
+def test_a_target_the_site_lacks_is_an_error(site, tmp_path):
+	site.records["target"][1].pop(0)
+
+	with pytest.raises(IncompleteError, match="holds 60 records of target"):
+		fetch(site.client, tmp_path)
+
+	assert Manifest.load(tmp_path).release is None
 
 
 def test_goes_on_where_it_stopped(site, tmp_path):
@@ -79,7 +107,7 @@ def test_goes_on_where_it_stopped(site, tmp_path):
 	site.pages.clear()
 
 	assert fetch(site.client, tmp_path).written
-	assert len(site.pages) == 5 - kept
+	assert len(site.pages) == 8 - kept
 
 
 def test_a_failed_update_keeps_the_older_release(site, tmp_path):

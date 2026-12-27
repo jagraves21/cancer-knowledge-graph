@@ -76,8 +76,12 @@ class Manifest:
 		"""Every record of ``resource`` in the directory's release, in order of its key.
 
 		Raises:
-			ValueError: If there are not as many as the manifest records.
+			ValueError: If there are not as many as the manifest records,
+				or it was downloaded before this package copied ``resource``.
 		"""
+		if resource.name not in self.records:
+			raise ValueError(f"{self.root} has no {resource.name} records; fetch them with fetch.py")
+
 		records = {}
 
 		for path in sorted(self.pages_dir(self.release, resource.name).glob("*.json")):
