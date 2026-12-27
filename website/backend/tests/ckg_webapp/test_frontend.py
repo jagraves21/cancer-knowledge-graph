@@ -204,6 +204,7 @@ def test_api_paths_used_by_the_page_exist(client_for):
 		"/drugs/approvals-per-year",
 		"/drugs/term-drugs",
 		"/drugs/term-targets",
+		"/genes/gene-dollars",
 		"/genes/gene-papers",
 		"/genes/term-genes",
 	):

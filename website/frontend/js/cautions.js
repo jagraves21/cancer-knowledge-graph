@@ -30,8 +30,12 @@
  *   cautions.covid(years)          COVID-19 papers, for shares of all papers
  *   cautions.dollars(years)        dollars not adjusted for inflation
  *   cautions.funders()             funders other than NIH are missing
+ *   cautions.geneDollars(name)     genes' dollars do not add up to the term's
  *   cautions.genes(name)           a computer found the genes
  *   cautions.indexing(years)       computers took over MeSH indexing
+ *   cautions.newestDollars(years, from)
+ *                                  dollars whose papers are still being written, from the
+ *                                  fiscal year from on
  *   cautions.phases(years)         no trial phases before the early 1990s
  *   cautions.trials(years, kind)   few trials registered before 2005; kind is
  *                                  "count", "share", or "total" (not by year)
@@ -149,6 +153,13 @@ var cautions = (function () {
 		return {text: "Other funders look smaller here than they are. PubMed has recorded NIH grants for decades, but most others only when a journal reports them."};
 	}
 
+	function geneDollars(name) {
+		return {
+			text: "Do not add up the genes' dollars or compare them with the NIH Dollars chart for " + name + ". That chart shares a project's dollars among all of its papers, " +
+				"while a gene gets dollars only from the four years up to each paper. Projects without a paper in those years are left out.",
+		};
+	}
+
 	function genes(name) {
 		return {
 			text: "A computer found these genes, and it is sometimes wrong. PubTator3, from the National Center for Biotechnology Information, reads each paper's title and abstract, " +
@@ -160,6 +171,12 @@ var cautions = (function () {
 		return last(years) >= INDEXING_FROM ? {
 			text: "Computers have assigned most topics since 2022, with a new program in 2024. A sudden jump or drop in those years may not be real.",
 			mark: {year: INDEXING_FROM, label: "Automated Indexing"},
+		} : null;
+	}
+
+	function newestDollars(years, from) {
+		return from && last(years) >= from ? {
+			text: "Dollars from FY" + from + " on look low, because many of the papers they paid for are not out yet.",
 		} : null;
 	}
 
@@ -194,10 +211,12 @@ var cautions = (function () {
 		dollars: dollars,
 		find: find,
 		funders: funders,
+		geneDollars: geneDollars,
 		genes: genes,
 		indexing: indexing,
 		loadTerms: loadTerms,
 		marks: marks,
+		newestDollars: newestDollars,
 		phases: phases,
 		trials: trials,
 		yearAdded: yearAdded,

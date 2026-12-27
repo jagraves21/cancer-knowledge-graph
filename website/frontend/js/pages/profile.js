@@ -21,7 +21,10 @@
  * time, with links to PubMed (genes/gene-papers). A triangle marks a year that a
  * drug approved for the term that acts on the gene was first approved
  * (drugs/term-targets), and the gene's panel lists those drugs. When they cannot
- * be loaded, a warning says so, and the rest still shows.
+ * be loaded, a warning says so, and the rest still shows. NIH Dollars shades the
+ * same rows by the dollars NIH spent on each gene per fiscal year
+ * (genes/gene-dollars), and the gene's panel draws them as a line. They load
+ * after the rest, since they take longer.
  *
  * Drugs and techniques: a heatmap of the MeSH descriptors from the drugs
  * (D) or techniques (E) branch indexed on the most of the term's papers
@@ -197,6 +200,7 @@
 	var MIN_SHARE_TRIALS = 10;
 
 	var GENE_LIMIT = 20;
+	var GENE_DOLLAR_YEARS = 3; // a fiscal year's dollars go to papers up to this many years later, as in the API
 	var TOPIC_LIMIT = 20;
 	var TREATMENT_LIMIT = 20;
 
@@ -248,6 +252,9 @@
 		geneDrugsTitle: document.getElementById("gene-drugs-title"),
 		geneDrugsMessage: document.getElementById("gene-drugs-message"),
 		geneDrugsTable: document.getElementById("gene-drugs-table"),
+		geneDollarsMessage: document.getElementById("gene-dollars-message"),
+		geneDollarsChart: document.getElementById("gene-dollars-chart"),
+		geneDollarsNotes: document.getElementById("gene-dollars-notes"),
 		geneMessage: document.getElementById("gene-message"),
 		geneLinks: document.getElementById("gene-links"),
 		geneTable: document.getElementById("gene-table"),
@@ -380,6 +387,7 @@
 		provisionalFrom: null,
 		genes: null, // the last term-genes response
 		geneDrugs: null, // by gene symbol, the approved drugs that act on it: [{drug, mechanisms, genes}]; null when not known
+		geneDollars: undefined, // the last gene-dollars response; undefined while it loads, null when it could not
 		gene: null, // what the open gene panel lists: {id, year}, where year is null for every year
 		geneBody: null, // the last gene-papers response
 		topics: null, // the last co-topics response
@@ -716,7 +724,7 @@
 			endYear: util.parseYear(elements.endYear.value),
 			measure: elements.measure.value === "share" ? "share" : "papers",
 			includeOther: elements.includeOther.checked,
-			genesMeasure: elements.genesMeasure.value === "papers" ? "papers" : "share",
+			genesMeasure: geneMeasure(elements.genesMeasure.value),
 			branch: elements.branch.value === "E" ? "E" : "D",
 			topicMeasure: elements.topicMeasure.value === "papers" ? "papers" : "share",
 			trialsBy: TRIAL_SPLITS[elements.trialsBy.value] ? elements.trialsBy.value : "phase",
@@ -1526,6 +1534,10 @@
 
 	// ---- Genes ----
 
+	function geneMeasure(text) {
+		return ["papers", "dollars"].includes(text) ? text : "share";
+	}
+
 	function refreshGenes() {
 		if (!yearsFit()) {
 			return;
@@ -1551,7 +1563,48 @@
 			nameTerm(answers[0].term);
 			state.genes = answers[0];
 			state.geneDrugs = answers[1] && drugsByGene(answers[1].drugs);
+			loadGeneDollars();
 		});
+	}
+
+	// The dollars of the genes listed, for the chart, the table, and the gene panel.
+	async function loadGeneDollars() {
+		var listed = state.genes;
+		var body = null;
+		var chosen = options();
+
+		state.geneDollars = undefined;
+
+		if (!listed.genes.length) {
+			return;
+		}
+
+		try {
+			body = await api.geneDollars(listed.term.ui, listed.genes.map(function (item) { return item.gene_id; }), {
+				includeNarrower: listed.include_narrower,
+				majorOnly: listed.major_only,
+				startYear: chosen.startYear,
+				endYear: chosen.endYear,
+			});
+		} catch (error) {
+			// The papers still show; what needs the dollars says they are missing.
+		}
+
+		if (state.genes === listed) {
+			state.geneDollars = body;
+			genes.redraw();
+			gene.redraw();
+		}
+	}
+
+	// One gene's part of the gene-dollars response.
+	function dollarsOf(id) {
+		return state.geneDollars.genes.find(function (item) { return item.gene_id === id; });
+	}
+
+	// The first fiscal year whose papers are not all out and indexed.
+	function dollarsProvisionalFrom() {
+		return state.provisionalFrom ? state.provisionalFrom - GENE_DOLLAR_YEARS : null;
 	}
 
 	// By gene symbol: the drugs that act on it, how, and how many genes each acts on in all.
@@ -1593,8 +1646,28 @@
 		}
 
 		var chosen = options();
-		var share = chosen.genesMeasure === "share";
-		var years = result.counts.map(function (item) { return item.year; });
+		var money = chosen.genesMeasure === "dollars" && state.geneDollars !== null;
+
+		if (money && !state.geneDollars) {
+			genes.empty("Adding up NIH's dollars for these genes. This can take a few seconds.");
+			return;
+		}
+
+		if (money && !state.geneDollars.start_year) {
+			genes.empty("NIH has no records from these years.");
+			return;
+		}
+
+		if (money && state.geneDollars.genes.every(function (item) { return !item.dollars; })) {
+			genes.empty("Each of these genes has fewer than " + state.geneDollars.min_papers + " " + name + " papers with NIH dollars, which is too few to show any.");
+			return;
+		}
+
+		var share = !money && chosen.genesMeasure !== "papers";
+		var years = money
+			? d3.range(state.geneDollars.start_year, state.geneDollars.end_year + 1)
+			: result.counts.map(function (item) { return item.year; });
+		var newest = money ? dollarsProvisionalFrom() : state.provisionalFrom;
 		var drugs = state.geneDrugs || {};
 
 		// The drugs that act on a gene, first approved in a year.
@@ -1607,9 +1680,13 @@
 			cautions.genes(name),
 			cautions.added([result.term], years, {narrower: chosen.includeNarrower, share: share}),
 			marked && cautions.approvals(name),
-			cautions.abstracts(years),
-			cautions.indexing(years),
+			money && cautions.newestDollars(years, newest),
+			money && cautions.dollars(years),
+			money && cautions.geneDollars(name),
+			!money && cautions.abstracts(years),
+			!money && cautions.indexing(years),
 		]);
+		var few = money ? state.geneDollars.genes.filter(function (item) { return !item.dollars; }).length : 0;
 
 		elements.genesMessage.textContent =
 			util.formatPercent((100 * result.with_gene) / result.total) + " of " + name + " papers (" +
@@ -1617,17 +1694,30 @@
 			(result.genes.length < result.all_genes
 				? "These are the " + result.genes.length + " genes in the most papers, of " + util.formatNumber(result.all_genes) + "."
 				: "These are all of the genes.") +
-			(state.geneDrugs ? " Choose one to see its papers and approved drugs." : " Choose one to see its papers.");
+			(few ? " " + few + (few === 1 ? " is" : " are") + " blank, with fewer than " + state.geneDollars.min_papers + " papers that got NIH dollars." : "") +
+			(state.geneDrugs ? " Choose one to see its papers, NIH dollars, and approved drugs." : " Choose one to see its papers and NIH dollars.");
+
+		if (chosen.genesMeasure === "dollars" && !money) {
+			genes.warn("The server could not load NIH's dollars for these genes, so the chart shows papers.");
+		}
 
 		if (!state.geneDrugs) {
 			genes.warn("The server could not load the data on drug approvals, so none are marked.");
 		}
 
 		var rows = result.genes.map(function (item) {
+			var spent = money ? dollarsOf(item.gene_id) : null;
+
+			if (money) {
+				var byYear = {};
+				(spent.dollars || []).forEach(function (entry) { byYear[entry.fiscal_year] = entry.dollars; });
+			}
+
 			return {
 				name: item.symbol,
 				gene: item,
-				values: item.counts.map(function (count, index) {
+				spent: spent,
+				values: money ? years.map(function (year) { return year in byYear ? byYear[year] : null; }) : item.counts.map(function (count, index) {
 					var whole = result.counts[index].papers;
 
 					if (!share) {
@@ -1640,11 +1730,18 @@
 		});
 
 		heatmapChart.draw(elements.genesChart, years, rows, {
-			formatValue: share ? util.formatPercent : d3.format(",d"),
-			legendLabel: share ? "of the Term's Papers That Year" : "Papers That Year",
-			provisionalFrom: state.provisionalFrom,
+			formatValue: money ? util.formatDollars : (share ? util.formatPercent : d3.format(",d")),
+			legendLabel: money ? "NIH Dollars That Fiscal Year" : (share ? "of the Term's Papers That Year" : "Papers That Year"),
+			provisionalFrom: newest,
 			marks: cautions.marks(found),
 			details: function (row, index) {
+				if (money) {
+					return [
+						{name: "All Years", value: row.spent.dollars ? util.formatDollars(row.spent.total) : "Too Few Papers"},
+						{name: "Papers with NIH Dollars", value: util.formatNumber(row.spent.papers)},
+					].concat(firstApproved(approvedIn(row.gene, years[index])));
+				}
+
 				var papers = row.gene.counts[index].papers;
 				var whole = result.counts[index].papers;
 
@@ -1660,9 +1757,11 @@
 				label: "A Drug That Acts on the Gene Was First Approved",
 				has: function (row, index) { return approvedIn(row.gene, years[index]).length > 0; },
 			} : null,
-			onSelect: function (row, index) { openGene(row.gene, index === undefined ? null : years[index]); },
+			onSelect: function (row, index) { openGene(row.gene, index === undefined || money ? null : years[index]); },
 			selectTitle: function (row) { return row.gene.symbol + ": " + row.gene.name; },
-			label: (share ? "Share" : "Papers") + " of " + name + " papers that tie each of the top genes to it, by year",
+			label: money
+				? "NIH dollars for each of the top genes in " + name + ", by fiscal year"
+				: (share ? "Share" : "Papers") + " of " + name + " papers that tie each of the top genes to it, by year",
 		});
 
 		var notes = [
@@ -1676,19 +1775,35 @@
 		];
 
 		if (marked) {
-			notes.splice(1, 0, "A triangle marks a year when a drug that acts on the gene was first approved. Only drugs approved for " + name + " count. Papers before a triangle show what came first, not what led to the drug.");
+			notes.splice(1, 0, "A triangle marks a year when a drug that acts on the gene was first approved. Only drugs approved for " + name + " count." + (money ? "" : " Papers before a triangle show what came first, not what led to the drug."));
+		}
+
+		if (money) {
+			notes = [
+				"Each cell is the dollars NIH spent on the gene in " + name + " that fiscal year. The genes are those of the other views, in the same order, by papers."
+			].concat(marked ? [notes[1]] : [], geneDollarNotes(name), notes.slice(marked ? 3 : 2));
 		}
 
 		if (chosen.majorOnly) {
 			notes.push("Major Topic Only applies to " + name + ": a paper counts when the term is one of its main subjects, whatever the gene's place in the paper.");
 		}
 
-		if (chartParts.hasProvisional(years, state.provisionalFrom)) {
+		if (!money && chartParts.hasProvisional(years, state.provisionalFrom)) {
 			notes.push("From " + state.provisionalFrom + " on, the numbers are provisional (marked above the chart): many recent papers are not indexed yet.");
 		}
 
 		panel.notes(elements.genesNotes, notes, found);
 		renderGenesTable(result);
+	}
+
+	// How dollars reach a gene, for the chart and the gene panel.
+	function geneDollarNotes(name) {
+		return [
+			"This shows what came first, not what caused what. Only NIH's dollars count, so what drug companies and other funders spent is missing.",
+			"Projects do not say which genes they study, so their dollars are traced through their papers. Each fiscal year of a project's dollars is shared equally among the papers it published from that year through three years later. A paper's share is split equally among its cancers, and the part for " + name + " equally among the genes it ties to " + name + ".",
+			"A gene with fewer than " + state.geneDollars.min_papers + " papers that got NIH dollars shows none, since one project could make up most of them.",
+			"Years are NIH fiscal years, October to September: FY2024 began in October 2023.",
+		];
 	}
 
 	// Rows for the tooltip: the names of the drugs, or of the first few.
@@ -1711,7 +1826,7 @@
 		table.className = "places";
 		var head = table.createTHead().insertRow();
 
-		["Gene", "Full Name", "Papers", "Share of the Term"].concat(state.geneDrugs ? ["Approved Drugs"] : [])
+		["Gene", "Full Name", "Papers", "Share of the Term"].concat(state.geneDollars ? ["NIH Dollars"] : [], state.geneDrugs ? ["Approved Drugs"] : [])
 			.forEach(function (text, index) { addCell(head, "th", text, index > 1 ? "number" : null); });
 
 		var body = table.createTBody();
@@ -1723,13 +1838,18 @@
 			button.type = "button";
 			button.className = "link";
 			button.textContent = item.symbol;
-			button.title = state.geneDrugs ? "Show This Gene's Papers and Approved Drugs" : "Show the Papers That Tie This Gene to the Term";
+			button.title = state.geneDrugs ? "Show This Gene's Papers, NIH Dollars, and Approved Drugs" : "Show This Gene's Papers and NIH Dollars";
 			button.addEventListener("click", function () { openGene(item, null); });
 			row.insertCell().appendChild(button);
 
 			addCell(row, "td", item.name);
 			addCell(row, "td", util.formatNumber(item.total), "number");
 			addCell(row, "td", util.formatPercent((100 * item.total) / result.total), "number");
+
+			if (state.geneDollars) {
+				var spent = dollarsOf(item.gene_id);
+				addCell(row, "td", spent.dollars ? util.formatDollars(spent.total) : "–", "number");
+			}
 
 			if (state.geneDrugs) {
 				addCell(row, "td", util.formatNumber((state.geneDrugs[item.symbol] || []).length), "number");
@@ -1741,6 +1861,10 @@
 		addCell(total, "td", "");
 		addCell(total, "td", util.formatNumber(result.total), "number");
 		addCell(total, "td", "100%", "number");
+
+		if (state.geneDollars) {
+			addCell(total, "td", ""); // The genes' dollars do not add up to the term's.
+		}
 
 		if (state.geneDrugs) {
 			addCell(total, "td", "");
@@ -1794,6 +1918,7 @@
 		var one = body.total === 1;
 
 		renderGeneDrugs(body);
+		renderGeneDollars(body);
 		elements.geneTitle.textContent = body.gene.symbol + ": " + body.gene.name;
 		elements.geneMessage.textContent = util.formatNumber(body.total) + (one ? " paper ties " : " papers tie ") + body.gene.symbol + " to " + body.term.name +
 			(body.start_year === body.end_year ? " in " + body.start_year : " from " + body.start_year + " to " + body.end_year) + (one ? "." : ", newest first.");
@@ -1878,6 +2003,66 @@
 		});
 
 		elements.geneDrugsTable.appendChild(table);
+	}
+
+	// NIH's dollars for the gene per fiscal year, over the years the page shows, whatever year was chosen.
+	function renderGeneDollars(body) {
+		var symbol = body.gene.symbol;
+		var name = body.term.name;
+		var result = state.geneDollars;
+
+		elements.geneDollarsChart.innerHTML = "";
+		elements.geneDollarsNotes.innerHTML = "";
+		elements.geneDollarsChart.hidden = true;
+
+		if (!result) {
+			elements.geneDollarsMessage.textContent = result === null
+				? "The server could not load NIH's dollars."
+				: "Adding up NIH's dollars…";
+			return;
+		}
+
+		if (!result.start_year) {
+			elements.geneDollarsMessage.textContent = "NIH has no records from these years.";
+			return;
+		}
+
+		var spent = dollarsOf(body.gene.gene_id);
+
+		if (!spent.dollars) {
+			elements.geneDollarsMessage.textContent = (spent.papers
+				? "Only " + util.formatNumber(spent.papers) + (spent.papers === 1 ? " paper that ties " : " papers that tie ")
+				: "No papers that tie ") + symbol + " to " + name + " got NIH dollars" +
+				(spent.papers ? ". That is too few to show any, since one project could make up most of them." : ".");
+			return;
+		}
+
+		elements.geneDollarsMessage.textContent = "NIH spent " + util.formatDollars(spent.total) + " on " + symbol + " in " + name +
+			" from FY" + result.start_year + " to FY" + result.end_year + ", traced through its papers.";
+		elements.geneDollarsChart.hidden = false;
+
+		lineChart.draw(elements.geneDollarsChart, [{
+			name: symbol,
+			color: util.colorFor(1),
+			values: spent.dollars.map(function (item) { return {year: item.fiscal_year, value: item.dollars}; }),
+		}], {
+			yLabel: "NIH Dollars per Fiscal Year",
+			formatAxis: util.formatDollars,
+			provisionalFrom: dollarsProvisionalFrom(),
+		});
+
+		var years = spent.dollars.map(function (item) { return item.fiscal_year; });
+		var top = spent.top_project;
+
+		panel.notes(elements.geneDollarsNotes, geneDollarNotes(name), cautions.find([
+			top && top.share > 0.5 && {
+				text: "One project got " + util.formatPercent(100 * top.share) + " of these dollars: " + top.core_project_num +
+					(top.title ? ", " + top.title : "") + ". The chart mostly shows when it was funded.",
+			},
+			cautions.newestDollars(years, dollarsProvisionalFrom()),
+			cautions.dollars(years),
+			cautions.geneDollars(name),
+		]));
 	}
 
 	// ---- Drugs and techniques ----
@@ -3537,7 +3722,7 @@
 
 		elements.measure.value = params.get("measure") === "share" ? "share" : "papers";
 		elements.includeOther.checked = params.get("other") === "1";
-		elements.genesMeasure.value = params.get("genes") === "papers" ? "papers" : "share";
+		elements.genesMeasure.value = geneMeasure(params.get("genes"));
 		elements.branch.value = params.get("branch") === "E" ? "E" : "D";
 		elements.topicMeasure.value = params.get("tmeasure") === "papers" ? "papers" : "share";
 		elements.trialsBy.value = TRIAL_SPLITS[params.get("tby")] ? params.get("tby") : "phase";
