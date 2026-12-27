@@ -121,7 +121,7 @@ flowchart LR
 
 ## Which Builds Go Together
 
-Any PubMed, RePORTER, and ClinicalTrials.gov builds work together. MeSH, the drug databases, and PubTator3 have one build each. The website has a config file for every combination in [`website/backend/examples/`](../../website/backend/examples/). You copy the one for your builds and don't edit it. Most people need one of these two, and [Configuring the API](website.md#configuring-the-api) lists the rest:
+Any PubMed, RePORTER, and ClinicalTrials.gov builds work together. MeSH, the drug databases, and PubTator3 have one build each. The website has a config file for every combination in [`website/backend/examples/`](../../website/backend/examples/). You copy the one for your builds and don't edit it. These two are the ones most people need, and that directory has the others (see [Configuring the API](website.md#configuring-the-api)):
 
 | File | PubMed | RePORTER | ClinicalTrials.gov | Good For |
 |---|---|---|---|---|

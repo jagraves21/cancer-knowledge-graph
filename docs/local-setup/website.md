@@ -34,12 +34,14 @@ See [`website/README.md`](../../website/README.md) for what each page shows, and
 
 ### Configuring the API
 
-The API's config file says where each database is. [`website/backend/examples/`](../../website/backend/examples/) has one for every combination of builds in the guides, so you copy one and never edit it. Most people need one of these two:
+The API's config file says where each database is. [`website/backend/examples/`](../../website/backend/examples/) has one for every combination of builds in the guides, so you copy one and never edit it. These two are the ones most people need:
 
 | File | PubMed | RePORTER | ClinicalTrials.gov | Good For |
 |---|---|---|---|---|
 | `quick.toml` | Quick Build | Quick Build | Quick Build | Trying everything out in minutes. |
 | `full.toml` | 10% Sample | Full Build | Full Build | Charts close to what the full data would show. |
+
+If you mixed quick and larger builds, look in `website/backend/examples/` for the others. Each file's name says which builds it is for.
 
 Every file uses the 2026 MeSH database, the two drug databases, and PubTator3, which have one build each in the guides. Copy the one for your builds to `website/backend/webapp.toml`, such as this one for the quick builds, which the examples below use:
 
@@ -47,19 +49,6 @@ Every file uses the 2026 MeSH database, the two drug databases, and PubTator3, w
 cp website/backend/examples/quick.toml \
 	website/backend/webapp.toml
 ```
-
-If you mixed quick and larger builds, copy the file named for yours. The first and the last are the same as `quick.toml` and `full.toml`:
-
-| File | PubMed | RePORTER | ClinicalTrials.gov |
-|---|---|---|---|
-| `2026-pubmed-quick-reporter-quick-trials-quick.toml` | Quick Build | Quick Build | Quick Build |
-| `2026-pubmed-quick-reporter-quick-trials-full.toml` | Quick Build | Quick Build | Full Build |
-| `2026-pubmed-quick-reporter-full-trials-quick.toml` | Quick Build | Full Build | Quick Build |
-| `2026-pubmed-quick-reporter-full-trials-full.toml` | Quick Build | Full Build | Full Build |
-| `2026-pubmed-10-reporter-quick-trials-quick.toml` | 10% Sample | Quick Build | Quick Build |
-| `2026-pubmed-10-reporter-quick-trials-full.toml` | 10% Sample | Quick Build | Full Build |
-| `2026-pubmed-10-reporter-full-trials-quick.toml` | 10% Sample | Full Build | Quick Build |
-| `2026-pubmed-10-reporter-full-trials-full.toml` | 10% Sample | Full Build | Full Build |
 
 The start commands are the same whichever file you copy. To change builds, copy another file and start the server again.
 

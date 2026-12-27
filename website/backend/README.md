@@ -42,7 +42,7 @@ Then open <http://127.0.0.1:8080/>. The interactive API documentation is at `/do
 
 ## Config
 
-A config file has one `[stores.<name>]` table per data store. [`examples/`](examples/) has a complete file for every combination of builds in [`docs/local-setup/`](../../docs/local-setup/), named for the MeSH and PubMed year and the three builds that vary, such as `2026-pubmed-10-reporter-full-trials-quick.toml`. Two have short names: `quick.toml` for every quick build, and `full.toml` for the 10% PubMed sample with the full builds. Copy one to `webapp.toml` (git-ignored). It needs editing only for paths the guides don't use.
+A config file has one `[stores.<name>]` table per data store. [`examples/`](examples/) has a complete file for every combination of builds in [`docs/local-setup/`](../../docs/local-setup/). `quick.toml` is for the quick builds, and `full.toml` for the 10% PubMed sample with the full builds. The others are named for their builds. Copy one to `webapp.toml` (git-ignored). It needs editing only for paths the guides don't use.
 
 ```toml
 [stores.pubmed]
