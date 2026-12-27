@@ -20,10 +20,9 @@ run reads everything again.
 
 import json
 import logging
-import multiprocessing
 import os
 import zipfile
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import as_completed
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from functools import lru_cache
@@ -31,6 +30,7 @@ from pathlib import Path
 
 from ckg_utils.io import work_directory, write_text_atomic
 from ckg_utils.parquet import ParquetWriter
+from ckg_utils.processes import worker_pool
 from ckg_utils.progress import Progress
 
 from ..download.manifest import MANIFEST_NAME, Manifest
@@ -141,10 +141,7 @@ def _read(path, work, count, workers, progress):
 				invalid[job[2]] = _read_slice(*job)
 				progress.step(min(SLICE, count - job[2]))
 		else:
-			# spawn, not fork: DuckDB's threads in this process make fork unsafe.
-			context = multiprocessing.get_context("spawn")
-
-			with ProcessPoolExecutor(max_workers=workers, mp_context=context) as pool:
+			with worker_pool(workers) as pool:
 				futures = {pool.submit(_read_slice, *job): job[2] for job in jobs}
 
 				try:

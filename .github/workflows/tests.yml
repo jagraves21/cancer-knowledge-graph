@@ -87,16 +87,16 @@ jobs:
       - run: uv sync --all-packages --locked
       - run: uv run pytest ${{ matrix.package.tests }}
 
-  # File locks and the deleting of open files work differently on each
-  # system, so the tests of the code that relies on them run on macOS
-  # and Windows too, when ckg_utils changes. It is tested alone, with
+  # File locks, the deleting of open files, and worker processes work
+  # differently on each system, so the tests of the code that relies on
+  # them run on macOS and Windows too, when ckg_utils changes. It is tested alone, with
   # only what it needs, because the rest of the workspace is not tested
   # on Windows.
-  test-work-directory:
+  test-systems:
     needs: check
     if: ${{ !cancelled() && contains(needs.check.outputs.packages, '"libs/ckg_utils"') }}
     runs-on: ${{ matrix.os }}
-    name: test work_directory (${{ matrix.os }})
+    name: test ckg_utils (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -106,7 +106,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.13"
-      - run: uv run --package ckg-utils --locked --with pytest pytest libs/ckg_utils/tests/ckg_utils/io
+      - run: uv run --package ckg-utils --locked --with pytest pytest libs/ckg_utils/tests/ckg_utils/io libs/ckg_utils/tests/ckg_utils/processes
 
   # The single required status check for branch protection. It passes
   # when every job above passed or was skipped because nothing it
@@ -114,7 +114,7 @@ jobs:
   # is skipped, which GitHub counts as passing. It is not skipped when
   # the job above failed, so a failure there still blocks the merge.
   ci-passed:
-    needs: [check, test, test-work-directory]
+    needs: [check, test, test-systems]
     if: ${{ always() && (needs.check.result != 'success' || needs.check.outputs.any == 'true') }}
     runs-on: ubuntu-latest
     steps:
