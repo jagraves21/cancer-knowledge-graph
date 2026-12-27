@@ -31,8 +31,8 @@
  *   cautions.dollars(years)        dollars not adjusted for inflation
  *   cautions.funders()             funders other than NIH are missing
  *   cautions.geneDollars(name)     genes' dollars do not add up to the term's
- *   cautions.genes(name)           a computer found the genes
- *   cautions.indexing(years)       computers took over MeSH indexing
+ *   cautions.genes(name)           natural language processing found the genes
+ *   cautions.indexing(years)       natural language processing took over MeSH indexing
  *   cautions.newestDollars(years, from)
  *                                  dollars whose papers are still being written, from the
  *                                  fiscal year from on
@@ -162,14 +162,15 @@ var cautions = (function () {
 
 	function genes(name) {
 		return {
-			text: "A computer found these genes, and it is sometimes wrong. PubTator3, from the National Center for Biotechnology Information, reads each paper's title and abstract, " +
+			text: "These genes were found with natural language processing, which is sometimes wrong. PubTator3, from the National Center for Biotechnology Information, reads each paper's title and abstract, " +
 				"and a paper counts for a gene when it ties the gene to " + name + " in any way: as a cause, a marker, or a drug's target, for example.",
 		};
 	}
 
 	function indexing(years) {
 		return last(years) >= INDEXING_FROM ? {
-			text: "Computers have assigned most topics since 2022, with a new program in 2024. A sudden jump or drop in those years may not be real.",
+			text: "The way papers get their MeSH terms has changed twice. In 2022, natural language processing took over most of the work from people, and in 2024, a new program replaced the first one. " +
+				"A sudden jump or drop around either year may come from those changes, not from the research.",
 			mark: {year: INDEXING_FROM, label: "Automated Indexing"},
 		} : null;
 	}
