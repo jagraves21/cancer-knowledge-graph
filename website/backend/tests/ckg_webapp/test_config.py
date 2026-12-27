@@ -1,3 +1,4 @@
+from itertools import product
 from pathlib import Path
 
 import pytest
@@ -19,22 +20,45 @@ def test_reads_stores(tmp_path):
 	assert settings.stores["pubmed"].path == Path("data/pubmed.duckdb")
 
 
-@pytest.mark.parametrize(("reporter", "reporter_build"), [("quick", "build-quick"), ("full", "build")])
-@pytest.mark.parametrize(("pubmed", "pubmed_build"), [("quick", "build2026-quick"), ("10", "build2026-10")])
-def test_example_configs_are_valid(pubmed, pubmed_build, reporter, reporter_build):
-	example = Path(__file__).parents[2] / "examples" / f"2026-pubmed-{pubmed}-reporter-{reporter}.toml"
-	stores = load_settings(example).stores
+EXAMPLES = Path(__file__).parents[2] / "examples"
 
-	assert set(stores) == {"pubmed", "mesh", "reporter", "clinicaltrials", "drugsfda", "chembl", "pubtator3"}
-	assert stores["pubmed"].path == Path(f"data/pubmed/{pubmed_build}/pubmed.duckdb")
-	assert stores["mesh"].path == Path("data/mesh/build2026/mesh.duckdb")
-	assert stores["reporter"].path == Path(f"data/reporter/{reporter_build}/reporter.duckdb")
-	# The drug sources and PubTator3 have one build each.
-	assert stores["drugsfda"].path == Path("data/drugsfda/build/drugsfda.duckdb")
-	assert stores["chembl"].path == Path("data/chembl/build/chembl.duckdb")
-	assert stores["pubtator3"].path == Path("data/pubtator3/build/pubtator3.duckdb")
-	# The trials build is the same kind as the RePORTER one.
-	assert stores["clinicaltrials"].path == Path(f"data/clinicaltrials/{reporter_build}/clinicaltrials.duckdb")
+# Each build's name in the examples, and its directory in docs/local-setup/.
+PUBMED = {"quick": "build2026-quick", "10": "build2026-10"}
+REPORTER = {"quick": "build-quick", "full": "build"}
+TRIALS = {"quick": "build-quick", "full": "build"}
+
+
+def example_builds():
+	"""The PubMed, RePORTER, and trials build that each example should have."""
+	builds = {
+		f"2026-pubmed-{pubmed}-reporter-{reporter}-trials-{trials}.toml": (pubmed, reporter, trials)
+		for pubmed, reporter, trials in product(PUBMED, REPORTER, TRIALS)
+	}
+
+	return {"quick.toml": ("quick", "quick", "quick"), "full.toml": ("10", "full", "full"), **builds}
+
+
+def test_there_is_an_example_for_every_combination_of_builds():
+	assert {path.name for path in EXAMPLES.iterdir()} == set(example_builds())
+
+
+@pytest.mark.parametrize(("name", "builds"), example_builds().items())
+def test_example_configs_are_valid(name, builds):
+	pubmed, reporter, trials = builds
+	stores = load_settings(EXAMPLES / name).stores
+
+	assert {store: settings.path for store, settings in stores.items()} == {
+		"pubmed": Path(f"data/pubmed/{PUBMED[pubmed]}/pubmed.duckdb"),
+		"mesh": Path("data/mesh/build2026/mesh.duckdb"),
+		"reporter": Path(f"data/reporter/{REPORTER[reporter]}/reporter.duckdb"),
+		"clinicaltrials": Path(f"data/clinicaltrials/{TRIALS[trials]}/clinicaltrials.duckdb"),
+		# The drug sources and PubTator3 have one build each.
+		"drugsfda": Path("data/drugsfda/build/drugsfda.duckdb"),
+		"chembl": Path("data/chembl/build/chembl.duckdb"),
+		"pubtator3": Path("data/pubtator3/build/pubtator3.duckdb"),
+	}
+	# Its own comment says how to copy it.
+	assert f"cp website/backend/examples/{name} " in (EXAMPLES / name).read_text(encoding="utf-8")
 
 
 def test_no_stores_is_allowed():

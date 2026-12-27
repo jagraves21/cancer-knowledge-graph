@@ -55,7 +55,7 @@ uv run libs/ckg_duckdb/scripts/load.py data/pubtator3/build \
 	--out data/pubtator3/build/pubtator3.duckdb --overwrite
 
 # 7. The website
-cp website/backend/examples/2026-pubmed-quick-reporter-quick.toml \
+cp website/backend/examples/quick.toml \
 	website/backend/webapp.toml
 cp website/frontend/examples/one-server.js \
 	website/frontend/config.js
@@ -121,11 +121,9 @@ flowchart LR
 
 ## Which Builds Go Together
 
-Any PubMed build works with any RePORTER build. The website has a config file for each pair in [`website/backend/examples/`](../../website/backend/examples/), all with the 2026 MeSH data. Each uses the trials build of the same kind as its RePORTER one: quick with quick, and full with full. The drug databases and PubTator3 have one build each, which every file uses. You copy the one for your builds and don't edit it (see [Configuring the API](website.md#configuring-the-api)).
+Any PubMed, RePORTER, and ClinicalTrials.gov builds work together. MeSH, the drug databases, and PubTator3 have one build each. The website has a config file for every combination in [`website/backend/examples/`](../../website/backend/examples/). You copy the one for your builds and don't edit it. Most people need one of these two, and [Configuring the API](website.md#configuring-the-api) lists the rest:
 
-| File | PubMed | RePORTER | Good For |
-|---|---|---|---|
-| `2026-pubmed-quick-reporter-quick.toml` | Quick Build | Quick Build | Trying everything out in minutes. |
-| `2026-pubmed-quick-reporter-full.toml` | Quick Build | Full Build | NIH dollars for every year, without the hours the PubMed sample takes. |
-| `2026-pubmed-10-reporter-quick.toml` | 10% Sample | Quick Build | Fuller paper counts, with one year of NIH dollars. |
-| `2026-pubmed-10-reporter-full.toml` | 10% Sample | Full Build | Charts close to what the full data would show. |
+| File | PubMed | RePORTER | ClinicalTrials.gov | Good For |
+|---|---|---|---|---|
+| `quick.toml` | Quick Build | Quick Build | Quick Build | Trying everything out in minutes. |
+| `full.toml` | 10% Sample | Full Build | Full Build | Charts close to what the full data would show. |
