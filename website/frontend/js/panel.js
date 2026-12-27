@@ -257,7 +257,16 @@ var panel = (function () {
 
 		function draw() {
 			setState("ready");
-			options.render();
+
+			// Charts empty themselves before drawing. The panel keeps its height
+			// meanwhile, or the page would get shorter and lose its scroll position.
+			stage.style.minHeight = stage.offsetHeight + "px";
+
+			try {
+				options.render();
+			} finally {
+				stage.style.minHeight = "";
+			}
 		}
 
 		async function load(start, done) {
