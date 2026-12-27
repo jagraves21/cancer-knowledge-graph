@@ -7,9 +7,8 @@
  *   var found = cautions.find([cautions.indexing(years), ...])
  *                              the ones that apply, most serious first
  *   cautions.marks(found)      the years to mark on the chart: [{year, label}, ...]
- *   cautions.show(section, found, notes)
- *                              puts them in boxes above the chart; those past
- *                              MAX_BOXES go near the top of notes instead
+ *   panel.notes(element, notes, found)
+ *                              lists them under the chart, in Data Warnings
  *
  *   cautions.loadTerms(redraw) gets the years terms were added to MeSH, then draws
  *                              the page again; until then no term counts as new
@@ -37,7 +36,6 @@
  */
 
 var cautions = (function () {
-	var MAX_BOXES = 2;
 	var ABSTRACTS_FROM = 1975;
 	var PHASES_FROM = 1992; // the first year with a phase III trial
 	var PHASES_SETTLED = 1993;
@@ -179,21 +177,6 @@ var cautions = (function () {
 			.map(function (caution) { return caution.mark; });
 	}
 
-	function show(section, found, notes) {
-		var left = [];
-
-		found.forEach(function (caution) {
-			if (section.warnings() < MAX_BOXES) {
-				section.warn(caution.text);
-			} else {
-				left.push(caution.text);
-			}
-		});
-
-		// The first note is always in view, so it stays first.
-		notes.splice.apply(notes, [1, 0].concat(left));
-	}
-
 	return {
 		abstracts: abstracts,
 		added: added,
@@ -206,7 +189,6 @@ var cautions = (function () {
 		loadTerms: loadTerms,
 		marks: marks,
 		phases: phases,
-		show: show,
 		trials: trials,
 		yearAdded: yearAdded,
 	};

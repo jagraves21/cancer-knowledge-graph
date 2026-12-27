@@ -512,10 +512,9 @@
 			notes.push("By default the periods are the newest " + PERIOD_YEARS + " years that are not provisional, and the " + PERIOD_YEARS + " before them. Type years above to compare others.");
 		}
 
-		cautions.show(drivers, cautions.find([
+		panel.notes(elements.driversNotes, notes, cautions.find([
 			cautions.added([result.term].concat(result.subterms), [periods.earlier[0], periods.recent[1]], {narrower: true}),
-		]), notes);
-		panel.notes(elements.driversNotes, notes);
+		]));
 	}
 
 	// One entry per part; clicking a subterm shows it.
@@ -580,8 +579,7 @@
 			);
 		}
 
-		cautions.show(breakdown, found, notes);
-		panel.notes(elements.notes, notes);
+		panel.notes(elements.notes, notes, found);
 	}
 
 	// One row per part, over the whole range, with a button to go further.

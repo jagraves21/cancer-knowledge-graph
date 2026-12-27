@@ -916,13 +916,12 @@
 			notes.push("Major Topic Only applies to the papers and the dollars. Trials and drug approvals have no major topics.");
 		}
 
-		cautions.show(timeline, cautions.find([
+		panel.notes(elements.timelineNotes, notes, cautions.find([
 			cautions.added([data.papers.term], years, {narrower: data.chosen.includeNarrower}),
 			data.trials && cautions.trials(years, "count"),
 			data.dollars && cautions.dollars(years),
 			cautions.indexing(years),
-		]), notes);
-		panel.notes(elements.timelineNotes, notes);
+		]));
 	}
 
 	// ---- Research types ----
@@ -1070,8 +1069,7 @@
 			);
 		}
 
-		cautions.show(evidence, found, notes);
-		panel.notes(elements.notes, notes);
+		panel.notes(elements.notes, notes, found);
 	}
 
 	// One row per group, strongest evidence first, over the whole range.
@@ -1633,8 +1631,7 @@
 			notes.push("From " + state.provisionalFrom + " on, the numbers are provisional (marked above the chart): many recent papers are not indexed yet.");
 		}
 
-		cautions.show(genes, found, notes);
-		panel.notes(elements.genesNotes, notes);
+		panel.notes(elements.genesNotes, notes, found);
 		renderGenesTable(result);
 	}
 
@@ -1867,8 +1864,7 @@
 			notes.push("From " + state.provisionalFrom + " on, the numbers are provisional (marked above the chart): many recent papers are not indexed yet.");
 		}
 
-		cautions.show(topics, found, notes);
-		panel.notes(elements.topicsNotes, notes);
+		panel.notes(elements.topicsNotes, notes, found);
 
 		renderTopicsTable(result);
 	}
@@ -2015,8 +2011,7 @@
 			);
 		}
 
-		cautions.show(trials, cautions.find([cautions.trials(shownYears(result, first), share ? "share" : "count")]), notes);
-		panel.notes(elements.trialsNotes, notes);
+		panel.notes(elements.trialsNotes, notes, cautions.find([cautions.trials(shownYears(result, first), share ? "share" : "count")]));
 	}
 
 	// One row per group, over the whole range, and a total row.
@@ -2156,8 +2151,7 @@
 			);
 		}
 
-		cautions.show(treatments, cautions.find([cautions.trials(years, share ? "share" : "count")]), notes);
-		panel.notes(elements.treatmentsNotes, notes);
+		panel.notes(elements.treatmentsNotes, notes, cautions.find([cautions.trials(years, share ? "share" : "count")]));
 	}
 
 	function renderTreatmentsTable(result) {
@@ -2291,8 +2285,7 @@
 			);
 		}
 
-		cautions.show(countries, cautions.find([cautions.trials(shownYears(result, first), share ? "share" : "count")]), notes);
-		panel.notes(elements.countriesNotes, notes);
+		panel.notes(elements.countriesNotes, notes, cautions.find([cautions.trials(shownYears(result, first), share ? "share" : "count")]));
 	}
 
 	// Every country in the answer, with a swatch for those the chart draws.
@@ -2425,8 +2418,7 @@
 			);
 		}
 
-		cautions.show(results, cautions.find([cautions.trials(shownYears(result, first), share ? "share" : "count")]), notes);
-		panel.notes(elements.resultsNotes, notes);
+		panel.notes(elements.resultsNotes, notes, cautions.find([cautions.trials(shownYears(result, first), share ? "share" : "count")]));
 	}
 
 	// ---- All trials ----
@@ -2918,8 +2910,7 @@
 			notes.push("From " + state.provisionalFrom + " on, the numbers are provisional (shaded): grants and MeSH terms are still being added to recent papers.");
 		}
 
-		cautions.show(funding, found, notes);
-		panel.notes(elements.fundingNotes, notes);
+		panel.notes(elements.fundingNotes, notes, found);
 
 		renderFundingTable(result, lines);
 	}
@@ -3056,10 +3047,9 @@
 			notes.push("Major Topic Only takes a paper's cancer terms to be its major topics, for " + name + " and for the split alike.");
 		}
 
-		cautions.show(dollars, cautions.find([
+		panel.notes(elements.dollarsNotes, notes, cautions.find([
 			!share && cautions.dollars(result.dollars.map(function (item) { return item.fiscal_year; })),
-		]), notes);
-		panel.notes(elements.dollarsNotes, notes);
+		]));
 
 		if (split) {
 			renderSplitTable(split, layers);
