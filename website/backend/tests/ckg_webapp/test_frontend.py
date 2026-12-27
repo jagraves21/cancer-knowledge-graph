@@ -203,6 +203,7 @@ def test_api_paths_used_by_the_page_exist(client_for):
 		"/clinicaltrials/trials-per-year",
 		"/drugs/approvals-per-year",
 		"/drugs/term-drugs",
+		"/drugs/term-targets",
 		"/genes/gene-papers",
 		"/genes/term-genes",
 	):

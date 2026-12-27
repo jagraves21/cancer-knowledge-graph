@@ -99,7 +99,7 @@ The guides in [`docs/local-setup/`](docs/local-setup/) build every database on y
 2. [Setting Up PubMed](docs/local-setup/pubmed.md): the PubMed database and the RDF in Jena and Fuseki, as a quick build or a 10% sample.
 3. [Setting Up RePORTER](docs/local-setup/reporter.md): the database of NIH's funded projects, as a quick build or a full build.
 4. [Setting Up ClinicalTrials.gov](docs/local-setup/clinicaltrials.md): the database of clinical trials, as a quick build or a full build. Optional: without it, only the website's trial charts are missing.
-5. [Setting Up Drug Approvals](docs/local-setup/drugs.md): the FDA's drug approvals and, from ChEMBL, the diseases each drug treats and the genes it acts on. Optional: without it, only the website's Approved Drugs tab is missing.
+5. [Setting Up Drug Approvals](docs/local-setup/drugs.md): the FDA's drug approvals and, from ChEMBL, the diseases each drug treats and the genes it acts on. Optional: without it, only the website's Approved Drugs tab and its other drug approvals are missing.
 6. [Setting Up PubTator3](docs/local-setup/pubtator3.md): the genes, drugs, and mutations that PubMed abstracts tie to cancers. The website needs it for its Genes tab.
 7. [Running the Website](docs/local-setup/website.md): the API and the website, on one server or two.
 

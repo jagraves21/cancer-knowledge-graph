@@ -25,6 +25,8 @@
  *                                  added to MeSH after the years start; options are
  *                                  {narrower, share}: whether narrower terms count,
  *                                  and whether the chart shows parts of the term
+ *   cautions.approvals(name)       approval years are for any disease, and what a drug
+ *                                  acts on is not always why it works
  *   cautions.covid(years)          COVID-19 papers, for shares of all papers
  *   cautions.dollars(years)        dollars not adjusted for inflation
  *   cautions.funders()             funders other than NIH are missing
@@ -123,6 +125,13 @@ var cautions = (function () {
 		return names.length === 2 ? names.join(" and ") : names.slice(0, -1).join(", ") + ", and " + names[names.length - 1];
 	}
 
+	function approvals(name) {
+		return {
+			text: "A drug is marked in the year it was first approved for any disease, which can be years before its approval for " + name + ". " +
+				"It is marked on every gene it acts on, even one that is not why it works. Imatinib, for example, is marked on KIT as well as ABL1, but ABL1 is what matters in chronic myeloid leukemia.",
+		};
+	}
+
 	function covid(years) {
 		return first(years) <= COVID_YEARS[1] && last(years) >= COVID_YEARS[0] ? {
 			text: "COVID-19 papers made PubMed much larger from 2020 to 2022, so other topics' shares dip.",
@@ -180,6 +189,7 @@ var cautions = (function () {
 	return {
 		abstracts: abstracts,
 		added: added,
+		approvals: approvals,
 		covid: covid,
 		dollars: dollars,
 		find: find,

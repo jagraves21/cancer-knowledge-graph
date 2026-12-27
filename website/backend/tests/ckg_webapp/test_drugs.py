@@ -11,6 +11,9 @@ Drugs, with their indications (cancer: where ChEMBL has it from) and FDA approva
 	CELLCEL (7)                      Lung: FDA; no year, not in Drugs@FDA
 	GEFTWIN (8)                      Lung: FDA; ChEMBL also calls it GEFITINIB, wrongly
 	MISSING (9)                      Lung: FDA, but not one of ChEMBL's approved drugs
+
+What they act on: gefitinib EGFR, listed for it and for its salt; pembrolizumab PDCD1; geftwin a
+family of two genes, a mouse gene, and DNA; cellcel nothing known; oldstatin a microbe's gene.
 """
 
 import duckdb
@@ -21,6 +24,7 @@ from .conftest import settings_for
 
 TERM_DRUGS = "/api/v1/drugs/term-drugs"
 PER_YEAR = "/api/v1/drugs/approvals-per-year"
+TARGETS = "/api/v1/drugs/term-targets"
 
 NEOPLASMS = "D009369"
 LUNG = "D008175"
@@ -58,6 +62,19 @@ APPLICATIONS = [
 ]
 
 
+DRUG_TARGETS = [
+	(1, "C1", "C1", "EGFR inhibitor", "Homo sapiens", "EGFR"),
+	(2, "C2", "C1", "EGFR inhibitor", "Homo sapiens", "EGFR"),
+	(3, "C3", "C3", "PD-1 inhibitor", "Homo sapiens", "PDCD1"),
+	(4, "C4", "C4", "Ribosome inhibitor", "Escherichia coli", "rplA"),
+	(5, "C8", "C8", "Tubulin inhibitor", "Homo sapiens", "TUBB"),
+	(5, "C8", "C8", "Tubulin inhibitor", "Homo sapiens", "TUBA1A"),
+	(6, "C8", "C8", "Mouse protein inhibitor", "Mus musculus", "Egfr"),
+	(7, "C8", "C8", "DNA inhibitor", None, None),
+	(8, "C8", "C8", "EGFR inhibitor", "Homo sapiens", "EGFR"),
+]
+
+
 def make_chembl(path):
 	with duckdb.connect(str(path)) as connection:
 		connection.execute(
@@ -67,6 +84,11 @@ def make_chembl(path):
 		connection.execute("CREATE TABLE drug_indications (drugind_id BIGINT, chembl_id VARCHAR, parent_chembl_id VARCHAR, mesh_ui VARCHAR)")
 		connection.execute("CREATE TABLE indication_refs (drugind_id BIGINT, type VARCHAR, ref_id VARCHAR)")
 
+		connection.execute(
+			"CREATE TABLE drug_targets (mec_id BIGINT, chembl_id VARCHAR, parent_chembl_id VARCHAR, mechanism VARCHAR, "
+			"organism VARCHAR, gene_symbol VARCHAR)"
+		)
+		connection.executemany("INSERT INTO drug_targets VALUES (?, ?, ?, ?, ?, ?)", DRUG_TARGETS)
 		connection.executemany("INSERT INTO drugs VALUES (?, ?, ?, ?, ?)", DRUGS)
 		connection.executemany("INSERT INTO drug_names VALUES (?, ?, ?, ['PREFERRED'])", [drug[:3] for drug in DRUGS])
 		connection.execute("INSERT INTO drug_names VALUES ('C8', 'C8', 'Gefitinib', ['OTHER'])")
@@ -179,6 +201,56 @@ def test_approvals_per_year_have_the_same_drugs(client):
 	assert (body["total"], [item["year"] for item in body["years"]]) == (1, [2014])
 
 
+def targets(client, term=LUNG, **params):
+	body = client.get(TARGETS, params={"term": term, **params}).json()
+	return body, {drug["name"]: [(target["mechanism"], target["genes"]) for target in drug["targets"]] for drug in body["drugs"]}
+
+
+def test_drugs_with_the_genes_they_act_on(client):
+	body, drugs = targets(client)
+
+	assert body["term"] == {"ui": LUNG, "name": "Lung Neoplasms"}
+	assert (body["total"], body["fda_available"]) == (4, True)
+	# Latest first. A drug and its salt act on a gene once, and only human genes count.
+	assert list(drugs.items()) == [
+		("GEFTWIN", [("EGFR inhibitor", ["EGFR"]), ("Tubulin inhibitor", ["TUBA1A", "TUBB"])]),
+		("PEMBROLIZUMAB", [("PD-1 inhibitor", ["PDCD1"])]),
+		("GEFITINIB", [("EGFR inhibitor", ["EGFR"])]),
+	]
+
+
+def test_drugs_with_genes_are_as_in_the_list_of_drugs(client):
+	listed = {drug["chembl_id"]: drug for drug in get(client)[0]["drugs"]}
+
+	for drug in targets(client)[0]["drugs"]:
+		del drug["targets"]
+		assert drug == listed[drug["chembl_id"]]
+
+
+def test_drugs_with_genes_follow_the_term(client):
+	assert list(targets(client, SMALL_CELL)[1]) == ["GEFITINIB"]
+	assert targets(client, NEOPLASMS, include_narrower=False)[0]["drugs"] == []
+	assert targets(client, "D001943")[0]["total"] == 0
+
+
+def test_a_chembl_store_without_targets(drug_stores, client_for):
+	with duckdb.connect(str(drug_stores["chembl"])) as connection:
+		connection.execute("DROP TABLE drug_targets")
+
+	client = client_for(settings_for(**drug_stores))
+	response = client.get(TARGETS, params={"term": LUNG})
+
+	assert response.status_code == 503
+	assert "no drug_targets table" in response.json()["detail"]
+	assert get(client)[0]["total"] == 4
+
+
+@pytest.mark.parametrize("params", [{}, {"term": "lung"}])
+def test_targets_need_a_term(client, params):
+	assert client.get(TARGETS, params=params).status_code == 422
+	assert client.get(TARGETS, params={"term": "D999999"}).status_code == 404
+
+
 @pytest.mark.parametrize("route", [TERM_DRUGS, PER_YEAR])
 @pytest.mark.parametrize(
 	("params", "status"),
@@ -198,6 +270,6 @@ def test_limits(client, limit):
 	assert client.get(TERM_DRUGS, params={"term": LUNG, "limit": limit}).status_code == 422
 
 
-@pytest.mark.parametrize("route", [TERM_DRUGS, PER_YEAR])
+@pytest.mark.parametrize("route", [TERM_DRUGS, PER_YEAR, TARGETS])
 def test_needs_the_chembl_store(stores, client_for, route):
 	assert client_for(settings_for(**stores)).get(route, params={"term": LUNG}).status_code == 503

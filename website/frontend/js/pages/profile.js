@@ -18,7 +18,10 @@
  * Genes: a heatmap of the genes that the most of the term's papers tie to it
  * (genes/term-genes), by year, as for drugs and techniques. Choosing a gene, or
  * one of its years, opens its panel: those papers, newest first, a page at a
- * time, with links to PubMed (genes/gene-papers).
+ * time, with links to PubMed (genes/gene-papers). A triangle marks a year that a
+ * drug approved for the term that acts on the gene was first approved
+ * (drugs/term-targets), and the gene's panel lists those drugs. When they cannot
+ * be loaded, a warning says so, and the rest still shows.
  *
  * Drugs and techniques: a heatmap of the MeSH descriptors from the drugs
  * (D) or techniques (E) branch indexed on the most of the term's papers
@@ -241,6 +244,10 @@
 		genePanel: document.getElementById("gene-panel"),
 		geneTitle: document.getElementById("gene-title"),
 		geneClose: document.getElementById("gene-close"),
+		geneDrugs: document.getElementById("gene-drugs"),
+		geneDrugsTitle: document.getElementById("gene-drugs-title"),
+		geneDrugsMessage: document.getElementById("gene-drugs-message"),
+		geneDrugsTable: document.getElementById("gene-drugs-table"),
 		geneMessage: document.getElementById("gene-message"),
 		geneLinks: document.getElementById("gene-links"),
 		geneTable: document.getElementById("gene-table"),
@@ -372,6 +379,7 @@
 		result: null, // the last publication-types-per-year response
 		provisionalFrom: null,
 		genes: null, // the last term-genes response
+		geneDrugs: null, // by gene symbol, the approved drugs that act on it: [{drug, mechanisms, genes}]; null when not known
 		gene: null, // what the open gene panel lists: {id, year}, where year is null for every year
 		geneBody: null, // the last gene-papers response
 		topics: null, // the last co-topics response
@@ -419,6 +427,7 @@
 
 	var PUBMED_URL = "https://pubmed.ncbi.nlm.nih.gov/";
 
+	var MAX_TIP_DRUGS = 4; // the drugs a tooltip names
 	var GENE_URL = "https://www.ncbi.nlm.nih.gov/gene/";
 
 	var picker = termPicker.create({
@@ -1528,17 +1537,42 @@
 		closeGene(); // Its papers are those of the last term and filters.
 
 		genes.load(function () {
-			return api.termGenes(term, {
-				includeNarrower: chosen.includeNarrower,
-				majorOnly: chosen.majorOnly,
-				startYear: chosen.startYear,
-				endYear: chosen.endYear,
-				limit: GENE_LIMIT,
-			});
-		}, function (body) {
-			nameTerm(body.term);
-			state.genes = body;
+			return Promise.all([
+				api.termGenes(term, {
+					includeNarrower: chosen.includeNarrower,
+					majorOnly: chosen.majorOnly,
+					startYear: chosen.startYear,
+					endYear: chosen.endYear,
+					limit: GENE_LIMIT,
+				}),
+				api.termTargets(term, {includeNarrower: chosen.includeNarrower}).catch(function () { return null; }),
+			]);
+		}, function (answers) {
+			nameTerm(answers[0].term);
+			state.genes = answers[0];
+			state.geneDrugs = answers[1] && drugsByGene(answers[1].drugs);
 		});
+	}
+
+	// By gene symbol: the drugs that act on it, how, and how many genes each acts on in all.
+	function drugsByGene(drugs) {
+		var found = {};
+
+		drugs.forEach(function (drug) {
+			var all = new Set(drug.targets.flatMap(function (target) { return target.genes; }));
+
+			all.forEach(function (symbol) {
+				(found[symbol] = found[symbol] || []).push({
+					drug: drug,
+					mechanisms: drug.targets
+						.filter(function (target) { return target.genes.includes(symbol) && target.mechanism; })
+						.map(function (target) { return target.mechanism; }),
+					genes: all.size,
+				});
+			});
+		});
+
+		return found;
 	}
 
 	function renderGenes() {
@@ -1561,9 +1595,18 @@
 		var chosen = options();
 		var share = chosen.genesMeasure === "share";
 		var years = result.counts.map(function (item) { return item.year; });
+		var drugs = state.geneDrugs || {};
+
+		// The drugs that act on a gene, first approved in a year.
+		function approvedIn(item, year) {
+			return (drugs[item.symbol] || []).filter(function (entry) { return entry.drug.year === year; });
+		}
+
+		var marked = result.genes.some(function (item) { return years.some(function (year) { return approvedIn(item, year).length; }); });
 		var found = cautions.find([
 			cautions.genes(name),
 			cautions.added([result.term], years, {narrower: chosen.includeNarrower, share: share}),
+			marked && cautions.approvals(name),
 			cautions.abstracts(years),
 			cautions.indexing(years),
 		]);
@@ -1574,7 +1617,11 @@
 			(result.genes.length < result.all_genes
 				? "These are the " + result.genes.length + " genes in the most papers, of " + util.formatNumber(result.all_genes) + "."
 				: "These are all of the genes.") +
-			" Choose one to see its papers.";
+			(state.geneDrugs ? " Choose one to see its papers and approved drugs." : " Choose one to see its papers.");
+
+		if (!state.geneDrugs) {
+			genes.warn("The server could not load the data on drug approvals, so none are marked.");
+		}
 
 		var rows = result.genes.map(function (item) {
 			return {
@@ -1606,8 +1653,13 @@
 						? util.formatNumber(papers)
 						: (whole ? util.formatPercent((100 * papers) / whole) : "–")},
 					{name: name + " Papers", value: util.formatNumber(whole)},
-				];
+				].concat(firstApproved(approvedIn(row.gene, years[index])));
 			},
+			flags: marked ? {
+				color: util.colorFor(2),
+				label: "A Drug That Acts on the Gene Was First Approved",
+				has: function (row, index) { return approvedIn(row.gene, years[index]).length > 0; },
+			} : null,
 			onSelect: function (row, index) { openGene(row.gene, index === undefined ? null : years[index]); },
 			selectTitle: function (row) { return row.gene.symbol + ": " + row.gene.name; },
 			label: (share ? "Share" : "Papers") + " of " + name + " papers that tie each of the top genes to it, by year",
@@ -1623,6 +1675,10 @@
 			"Shading runs on a square-root scale, so a few dark cells do not wash out the rest.",
 		];
 
+		if (marked) {
+			notes.splice(1, 0, "A triangle marks a year when a drug that acts on the gene was first approved. Only drugs approved for " + name + " count. Papers before a triangle show what came first, not what led to the drug.");
+		}
+
 		if (chosen.majorOnly) {
 			notes.push("Major Topic Only applies to " + name + ": a paper counts when the term is one of its main subjects, whatever the gene's place in the paper.");
 		}
@@ -1635,6 +1691,19 @@
 		renderGenesTable(result);
 	}
 
+	// Rows for the tooltip: the names of the drugs, or of the first few.
+	function firstApproved(list) {
+		var rows = list.slice(0, MAX_TIP_DRUGS).map(function (entry, index) {
+			return {name: index ? "" : "First Approved", color: index ? "transparent" : util.colorFor(2), value: titleCase(entry.drug.name)};
+		});
+
+		if (list.length > MAX_TIP_DRUGS) {
+			rows.push({name: "", color: "transparent", value: "and " + (list.length - MAX_TIP_DRUGS) + " More"});
+		}
+
+		return rows;
+	}
+
 	function renderGenesTable(result) {
 		elements.genesTableTitle.textContent = "Genes Tied to " + result.term.name + ", " + result.start_year + " to " + result.end_year;
 
@@ -1642,7 +1711,8 @@
 		table.className = "places";
 		var head = table.createTHead().insertRow();
 
-		["Gene", "Full Name", "Papers", "Share of the Term"].forEach(function (text, index) { addCell(head, "th", text, index > 1 ? "number" : null); });
+		["Gene", "Full Name", "Papers", "Share of the Term"].concat(state.geneDrugs ? ["Approved Drugs"] : [])
+			.forEach(function (text, index) { addCell(head, "th", text, index > 1 ? "number" : null); });
 
 		var body = table.createTBody();
 
@@ -1653,13 +1723,17 @@
 			button.type = "button";
 			button.className = "link";
 			button.textContent = item.symbol;
-			button.title = "Show the Papers That Tie This Gene to the Term";
+			button.title = state.geneDrugs ? "Show This Gene's Papers and Approved Drugs" : "Show the Papers That Tie This Gene to the Term";
 			button.addEventListener("click", function () { openGene(item, null); });
 			row.insertCell().appendChild(button);
 
 			addCell(row, "td", item.name);
 			addCell(row, "td", util.formatNumber(item.total), "number");
 			addCell(row, "td", util.formatPercent((100 * item.total) / result.total), "number");
+
+			if (state.geneDrugs) {
+				addCell(row, "td", util.formatNumber((state.geneDrugs[item.symbol] || []).length), "number");
+			}
 		});
 
 		var total = table.createTFoot().insertRow();
@@ -1667,6 +1741,10 @@
 		addCell(total, "td", "");
 		addCell(total, "td", util.formatNumber(result.total), "number");
 		addCell(total, "td", "100%", "number");
+
+		if (state.geneDrugs) {
+			addCell(total, "td", "");
+		}
 
 		elements.genesTable.appendChild(table);
 	}
@@ -1715,6 +1793,7 @@
 
 		var one = body.total === 1;
 
+		renderGeneDrugs(body);
 		elements.geneTitle.textContent = body.gene.symbol + ": " + body.gene.name;
 		elements.geneMessage.textContent = util.formatNumber(body.total) + (one ? " paper ties " : " papers tie ") + body.gene.symbol + " to " + body.term.name +
 			(body.start_year === body.end_year ? " in " + body.start_year : " from " + body.start_year + " to " + body.end_year) + (one ? "." : ", newest first.");
@@ -1755,6 +1834,50 @@
 		elements.genePage.textContent = util.formatNumber(body.offset + 1) + "–" + util.formatNumber(last) + " of " + util.formatNumber(body.total);
 		elements.genePrevious.hidden = body.offset === 0;
 		elements.geneNext.hidden = last >= body.total;
+	}
+
+	// The drugs approved for the term that act on the gene, whatever years are shown.
+	function renderGeneDrugs(body) {
+		elements.geneDrugs.hidden = !state.geneDrugs;
+		elements.geneDrugsTable.innerHTML = "";
+
+		if (!state.geneDrugs) {
+			return;
+		}
+
+		var list = state.geneDrugs[body.gene.symbol] || [];
+		var symbol = body.gene.symbol;
+		var name = body.term.name;
+
+		if (!list.length) {
+			elements.geneDrugsMessage.textContent = "No drug approved for " + name + " is known to act on " + symbol + ".";
+			return;
+		}
+
+		elements.geneDrugsMessage.textContent = util.formatNumber(list.length) + (list.length === 1 ? " drug" : " drugs") + " approved for " + name +
+			(list.length === 1 ? " acts on " : " act on ") + symbol + (list.length === 1 ? "." : ", newest first.") +
+			" First Approved is for any disease.";
+
+		var table = document.createElement("table");
+		table.className = "papers trial-list";
+		var head = table.createTHead().insertRow();
+
+		["Drug", "How It Works", "First Approved", "Approved For"].forEach(function (text) { addCell(head, "th", text); });
+
+		var rows = table.createTBody();
+
+		list.forEach(function (entry) {
+			var row = rows.insertRow();
+			var how = entry.mechanisms.join("; ") || "–";
+
+			addDrugName(row, entry.drug);
+			addCell(row, "td", entry.genes > 1 ? how + " (" + symbol + " is one of " + entry.genes + " genes it acts on)" : how, "sponsor-cell")
+				.dataset.label = "How It Works";
+			addDrugDate(row, entry.drug);
+			addCell(row, "td", entry.drug.cancers.map(function (cancer) { return cancer.name; }).join("; "), "sponsor-cell").dataset.label = "Approved For";
+		});
+
+		elements.geneDrugsTable.appendChild(table);
 	}
 
 	// ---- Drugs and techniques ----
@@ -2520,6 +2643,29 @@
 
 	// ---- Approved drugs ----
 
+	// A drug's name, with its brand when that differs.
+	function addDrugName(row, drug) {
+		var cell = row.insertCell();
+		var brand = drug.fda && drug.fda.brand;
+
+		cell.className = "grants-cell";
+		cell.appendChild(util.outsideLink(CHEMBL_URL + drug.chembl_id, titleCase(drug.name), "Open the Drug on ChEMBL"));
+
+		if (brand && brand.toUpperCase() !== drug.name.toUpperCase()) {
+			cell.appendChild(document.createTextNode(" (" + titleCase(brand) + ")"));
+		}
+	}
+
+	// The FDA's day, or else ChEMBL's year.
+	function addDrugDate(row, drug) {
+		var when = addCell(row, "td", drug.fda ? "" : (drug.year === null ? "–" : String(drug.year)));
+		when.dataset.label = "First Approved";
+
+		if (drug.fda) {
+			when.appendChild(util.outsideLink(DRUGSFDA_URL + drug.fda.appl_no, drug.fda.date, "Open the Approval on Drugs@FDA"));
+		}
+	}
+
 	function refreshApproved(offset) {
 		if (!yearsFit()) {
 			return;
@@ -2569,25 +2715,10 @@
 
 		body.drugs.forEach(function (drug) {
 			var row = rows.insertRow();
-			var cell = row.insertCell();
-			var brand = drug.fda && drug.fda.brand;
 
-			cell.className = "grants-cell";
-			cell.appendChild(util.outsideLink(CHEMBL_URL + drug.chembl_id, titleCase(drug.name), "Open the Drug on ChEMBL"));
-
-			if (brand && brand.toUpperCase() !== drug.name.toUpperCase()) {
-				cell.appendChild(document.createTextNode(" (" + titleCase(brand) + ")"));
-			}
-
+			addDrugName(row, drug);
 			addCell(row, "td", drug.kind || "–").dataset.label = "Kind";
-
-			var when = addCell(row, "td", drug.fda ? "" : (drug.year === null ? "–" : String(drug.year)));
-			when.dataset.label = "First Approved";
-
-			if (drug.fda) {
-				when.appendChild(util.outsideLink(DRUGSFDA_URL + drug.fda.appl_no, drug.fda.date, "Open the Approval on Drugs@FDA"));
-			}
-
+			addDrugDate(row, drug);
 			addCell(row, "td", drug.cancers.map(function (cancer) { return cancer.name; }).join("; "), "sponsor-cell").dataset.label = "Approved For";
 		});
 

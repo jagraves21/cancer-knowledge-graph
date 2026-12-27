@@ -13,12 +13,15 @@ from ..exceptions import InvalidRequestError, NotFoundError
 from ..models import (
 	ApprovedDrugModel,
 	DrugApprovalsPerYearResponse,
+	DrugTargetModel,
 	FdaApprovalModel,
 	NamedTermModel,
+	TargetedDrugModel,
 	TermDrugsResponse,
+	TermTargetsResponse,
 	YearDrugsModel,
 )
-from ..services import drug_approvals_per_year, fda_approvals, term_drugs
+from ..services import drug_approvals_per_year, fda_approvals, term_drugs, term_targets
 from ..services.drugs import DEFAULT_DRUGS, MAX_DRUGS, STORES
 from ..stores import Database
 from .dependencies import get_database
@@ -33,7 +36,7 @@ router = APIRouter(
 )
 
 
-# What both routes answer when they cannot.
+# What the routes answer when they cannot.
 RESPONSES = {
 	404: {
 		"description": "The term is not a MeSH descriptor.",
@@ -127,17 +130,7 @@ def term_drugs_endpoint(
 		total=result.total,
 		undated=result.undated,
 		offset=result.offset,
-		drugs=[
-			ApprovedDrugModel(
-				chembl_id=drug.chembl_id,
-				name=drug.name,
-				kind=drug.kind,
-				year=drug.year,
-				fda=drug.fda and FdaApprovalModel(date=drug.fda.day.isoformat(), appl_no=drug.fda.appl_no, brand=drug.fda.brand),
-				cancers=[NamedTermModel(ui=ui, name=name) for ui, name in drug.cancers],
-			)
-			for drug in result.drugs
-		],
+		drugs=[ApprovedDrugModel(**_drug(drug)) for drug in result.drugs],
 	)
 
 
@@ -202,6 +195,68 @@ def approvals_per_year_endpoint(
 		undated=result.undated,
 		years=[YearDrugsModel(year=year, drugs=drugs) for year, drugs in result.years],
 	)
+
+
+@router.get(
+	"/term-targets",
+	response_model=TermTargetsResponse,
+	summary="Find the genes that a MeSH term's approved drugs act on",
+	description=(
+		"Returns the drugs term-drugs lists for the term that act on a human gene, latest first, each with "
+		"how it works and the genes behind that, from ChEMBL. Drugs that act on no gene's product, such as "
+		"those that damage DNA, are left out. What a drug acts on is the same for every disease, so a gene "
+		"here may have no part in why the drug works for the term."
+	),
+	operation_id="get_drugs_term_targets",
+	response_description="The term's approved drugs that act on a gene.",
+	responses=RESPONSES,
+)
+def term_targets_endpoint(
+	database: Annotated[Database, Depends(get_database)],
+	term: Annotated[
+		str,
+		Query(description="MeSH descriptor UI.", examples=["D015464"]),
+	],
+	include_narrower: Annotated[
+		bool,
+		Query(description="Also list drugs for terms below the term in the MeSH tree."),
+	] = True,
+) -> TermTargetsResponse:
+	_check_term(term)
+	database.require(*STORES)
+	approvals = _approvals(database)
+
+	try:
+		result = term_targets(database.cursor(), term, approvals or {}, include_narrower=include_narrower)
+	except NotFoundError as exc:
+		logger.warning("Unknown term: term=%s, error=%s", term, exc)
+		raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+	return TermTargetsResponse(
+		term=NamedTermModel(ui=result.ui, name=result.name),
+		include_narrower=result.include_narrower,
+		fda_available=approvals is not None,
+		total=result.total,
+		drugs=[
+			TargetedDrugModel(
+				**_drug(item.drug),
+				targets=[DrugTargetModel(mechanism=target.mechanism, genes=target.genes) for target in item.targets],
+			)
+			for item in result.drugs
+		],
+	)
+
+
+def _drug(drug):
+	"""The fields of an ``ApprovedDrugModel``."""
+	return {
+		"chembl_id": drug.chembl_id,
+		"name": drug.name,
+		"kind": drug.kind,
+		"year": drug.year,
+		"fda": drug.fda and FdaApprovalModel(date=drug.fda.day.isoformat(), appl_no=drug.fda.appl_no, brand=drug.fda.brand),
+		"cancers": [NamedTermModel(ui=ui, name=name) for ui, name in drug.cancers],
+	}
 
 
 def _check_term(term):

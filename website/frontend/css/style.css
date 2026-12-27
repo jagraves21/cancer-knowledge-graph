@@ -1363,6 +1363,7 @@ tfoot td:first-child {
 
 #grant-years ~ h3,
 #grant-trials,
+#gene-drugs:not([hidden]) + h3,
 #trial-panel h3:not(:first-child) {
 	margin-top: 20px;
 }
@@ -1655,6 +1656,13 @@ tfoot td:first-child {
 	fill: none;
 	stroke: var(--grid);
 	stroke-width: 0.5px;
+}
+
+/* In a cell: a mouse goes through it to the cell. */
+.flag {
+	stroke: var(--surface-1);
+	stroke-width: 1px;
+	pointer-events: none;
 }
 
 .heatmap .provisional-rule {

@@ -7,7 +7,7 @@ Two public sources together say which drugs treat a cancer, and when each was ap
 
 This guide makes **a DuckDB file** from each. They join to each other on a drug's name, and ChEMBL's joins to MeSH on `mesh_ui`.
 
-The website uses these databases for the Approved Drugs tab of its Profile page. You can skip this guide if you don't need it: the rest of the website works without it.
+The website uses these databases for its Profile page: the Approved Drugs tab, and the approvals marked on the Timeline and Genes tabs. You can skip this guide if you don't need it: the rest of the website works without it.
 
 See [`sources/drugsfda/README.md`](../../sources/drugsfda/README.md) and [`sources/chembl/README.md`](../../sources/chembl/README.md) for every option and every column.
 

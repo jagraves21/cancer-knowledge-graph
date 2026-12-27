@@ -340,6 +340,27 @@ var chartParts = (function () {
 		legend.append("span").text(format(max) + (label ? " " + label : ""));
 	}
 
+	// A triangle that points up, around the point it is moved to.
+	function triangle(size) {
+		return "M0," + (-size / 2) + "L" + (size / 2) + "," + (size / 2) + "H" + (-size / 2) + "Z";
+	}
+
+	// What the triangles in a chart mean: flags is {color, label}.
+	function flagLegend(container, flags) {
+		var legend = d3.select(container).append("div").attr("class", "ramp-legend");
+
+		legend.append("svg")
+			.attr("width", 14)
+			.attr("height", 14)
+			.attr("aria-hidden", "true")
+			.append("path")
+			.attr("class", "flag")
+			.attr("d", triangle(11))
+			.attr("fill", flags.color)
+			.attr("transform", "translate(7,7)");
+		legend.append("span").text(flags.label);
+	}
+
 	// Dark text on light boxes, light text on dark ones.
 	function textColor(fill) {
 		var color = d3.color(fill);
@@ -458,6 +479,7 @@ var chartParts = (function () {
 		endLabels: endLabels,
 		fitsEndLabels: fitsEndLabels,
 		fit: fit,
+		flagLegend: flagLegend,
 		frame: frame,
 		hasProvisional: hasProvisional,
 		hover: hover,
@@ -468,6 +490,7 @@ var chartParts = (function () {
 		onChosen: onChosen,
 		provisionalBand: provisionalBand,
 		rampLegend: rampLegend,
+		triangle: triangle,
 		textColor: textColor,
 		tooltip: tooltip,
 		truncate: truncate,

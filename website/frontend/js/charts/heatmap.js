@@ -11,11 +11,14 @@
  * options:
  *   color            the color of the highest value (default --series-1)
  *   formatValue(v)   tooltip and legend text (default: whole numbers with commas)
- *   details(r, i)    extra tooltip rows [{name, value}] for row r, year index i
+ *   details(r, i)    extra tooltip rows [{name, value, color}] for row r, year index i;
+ *                    color is optional
  *   legendLabel      what the shading means, beside the legend
  *   provisionalFrom  first year whose numbers are provisional, marked above
  *   marks            years where the data changes, [{year, label}, ...]: a
  *                    dashed line before each, named above the cells
+ *   flags            {color, label, has(r, i)}: a small triangle in each cell where
+ *                    has is true, and what it means, beside the legend
  *   onSelect(r, i)   called when row r's name is chosen (i is then undefined), or its
  *                    cell for year index i is clicked; a tap on a cell shows its value
  *   selectTitle(r)   what choosing row r's name does, for its tooltip
@@ -33,6 +36,7 @@ var heatmapChart = (function () {
 	var NAMES = {width: 230};
 	var NARROW_NAMES = {width: 124};
 	var CELL_WIDTH = 9; // the least
+	var FLAG_SIZE = 11;
 	var NARROW_CELL_WIDTH = 18;
 
 	function draw(container, years, rows, options) {
@@ -61,6 +65,10 @@ var heatmapChart = (function () {
 		var height = plotHeight + top + MARGIN.bottom;
 
 		chartParts.rampLegend(container, shade, max, formatValue, options.legendLabel);
+
+		if (options.flags) {
+			chartParts.flagLegend(container, options.flags);
+		}
 
 		var body = d3.select(container).append("div").attr("class", "heat-body");
 
@@ -144,7 +152,7 @@ var heatmapChart = (function () {
 		chartParts.hover(marks, container, function (event, c) {
 			var details = options.details ? options.details(c.row, c.yearIndex) : [];
 			var rowsShown = [{name: c.year, color: color, value: c.value === null ? "–" : formatValue(c.value)}]
-				.concat(details.map(function (d) { return {name: d.name, color: null, value: d.value}; }));
+				.concat(details.map(function (d) { return {name: d.name, color: d.color || null, value: d.value}; }));
 			tooltip.show(c.row.name, rowsShown, x(c.year) + x.bandwidth() - scroller.scrollLeft, y(c.rowIndex));
 		}, tooltip.hide);
 
@@ -155,6 +163,21 @@ var heatmapChart = (function () {
 					if (c.value && event.pointerType !== "touch") {
 						options.onSelect(c.row, c.yearIndex);
 					}
+				});
+		}
+
+		if (options.flags) {
+			var size = Math.min(FLAG_SIZE, x.bandwidth());
+
+			plot.append("g")
+				.selectAll("path")
+				.data(cells.filter(function (c) { return options.flags.has(c.row, c.yearIndex); }))
+				.join("path")
+				.attr("class", "flag")
+				.attr("d", chartParts.triangle(size))
+				.attr("fill", options.flags.color)
+				.attr("transform", function (c) {
+					return "translate(" + (x(c.year) + x.bandwidth() / 2) + "," + (y(c.rowIndex) + y.bandwidth() / 2) + ")";
 				});
 		}
 

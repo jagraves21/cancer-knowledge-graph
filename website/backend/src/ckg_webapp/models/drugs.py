@@ -60,6 +60,31 @@ class TermDrugsResponse(BaseModel):
 	drugs: list[ApprovedDrugModel] = Field(description="Drugs, latest first approval first, up to limit.")
 
 
+class DrugTargetModel(BaseModel):
+	mechanism: str | None = Field(description="How the drug works.", examples=["Tyrosine-protein kinase ABL1 inhibitor"])
+
+	genes: list[str] = Field(description="Official symbols of the human genes it acts on that way.", examples=[["ABL1"]])
+
+
+class TargetedDrugModel(ApprovedDrugModel):
+	targets: list[DrugTargetModel] = Field(description="What the drug acts on, for any disease; at least one.")
+
+
+class TermTargetsResponse(BaseModel):
+	term: NamedTermModel = Field(description="The term.")
+
+	include_narrower: bool = Field(description="Whether drugs for narrower terms were included.", examples=[True])
+
+	fda_available: bool = Field(
+		description="Whether the drugsfda store is open; without it every year is ChEMBL's.",
+		examples=[True],
+	)
+
+	total: int = Field(ge=0, description="The term's drugs, with or without a gene, as in term-drugs.", examples=[42])
+
+	drugs: list[TargetedDrugModel] = Field(description="Those that act on a human gene, latest first approval first.")
+
+
 class YearDrugsModel(BaseModel):
 	year: int = Field(description="Year of first approval.", examples=[2001])
 
