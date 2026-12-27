@@ -18,12 +18,11 @@ does, so the build looks the words up there. The files are read by DuckDB.
 
 import json
 import os
-import tempfile
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
-from ckg_utils.io import write_text_atomic
+from ckg_utils.io import work_directory, write_text_atomic
 from ckg_utils.progress import Progress
 
 from ..download import FILES, GENE_INFO, GENES, MANIFEST_NAME, RELATIONS, Manifest
@@ -103,10 +102,9 @@ def build(source, out, *, mesh_filter=None, progress=None):
 	out = Path(out)
 	progress = progress or Progress()
 	manifest = _manifest(source)
-	out.mkdir(parents=True, exist_ok=True)
 
-	with tempfile.TemporaryDirectory(prefix=".build-", dir=out) as work:
-		con = duckdb.connect(str(Path(work) / "build.duckdb"))
+	with work_directory(out, "build") as work:
+		con = duckdb.connect(str(work / "build.duckdb"))
 		progress.begin(5, "step", name="Building")
 
 		try:

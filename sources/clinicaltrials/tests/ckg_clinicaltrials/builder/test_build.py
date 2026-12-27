@@ -30,7 +30,7 @@ def test_writes_every_table(source, tmp_path):
 
 	assert (result.trials, result.trial_mesh, result.trial_interventions) == (42, 2, 2)
 	assert (result.trial_publications, result.trial_grants, result.invalid) == (2, 4, ())
-	assert sorted(path.name for path in out.iterdir()) == sorted(["build.json", *(f"{table}.parquet" for table in TABLES)])
+	assert sorted(path.name for path in out.iterdir() if path.name != ".build.lock") == sorted(["build.json", *(f"{table}.parquet" for table in TABLES)])
 
 	for table, columns in TABLES.items():
 		described = duckdb.sql(f"DESCRIBE SELECT * FROM '{out / table}.parquet'").fetchall()

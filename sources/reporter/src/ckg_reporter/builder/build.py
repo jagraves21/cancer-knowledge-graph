@@ -36,13 +36,12 @@ import io
 import json
 import os
 import shutil
-import tempfile
 import zipfile
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
-from ckg_utils.io import write_text_atomic
+from ckg_utils.io import work_directory, write_text_atomic
 from ckg_utils.progress import Progress
 
 from ..download.manifest import MANIFEST_NAME, Manifest
@@ -191,10 +190,7 @@ def build(source, out, *, progress=None):
 	if not inputs[PROJECT_FILES]:
 		raise ValueError(f"{source} holds no project files (files/{PROJECT_FILES}/)")
 
-	out.mkdir(parents=True, exist_ok=True)
-
-	with tempfile.TemporaryDirectory(prefix=".build-", dir=out) as work:
-		work = Path(work)
+	with work_directory(out, "build") as work:
 		con = duckdb.connect(str(work / "build.duckdb"))
 		con.execute(f"SET temp_directory = '{_sql_text(str(work / 'spill'))}'")
 

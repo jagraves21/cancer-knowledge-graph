@@ -22,7 +22,6 @@ import json
 import logging
 import multiprocessing
 import os
-import tempfile
 import zipfile
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass
@@ -30,7 +29,7 @@ from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
 
-from ckg_utils.io import write_text_atomic
+from ckg_utils.io import work_directory, write_text_atomic
 from ckg_utils.parquet import ParquetWriter
 from ckg_utils.progress import Progress
 
@@ -111,10 +110,7 @@ def build(source, out, *, workers=1, progress=None):
 	if count != manifest.studies["trials"]:
 		raise ValueError(f"{manifest.path} holds {count} trials, but the manifest records {manifest.studies['trials']}")
 
-	out.mkdir(parents=True, exist_ok=True)
-
-	with tempfile.TemporaryDirectory(prefix=".build-", dir=out) as work:
-		work = Path(work)
+	with work_directory(out, "build") as work:
 		invalid = _read(manifest.path, work, count, workers, progress)
 
 		with duckdb.connect() as connection:

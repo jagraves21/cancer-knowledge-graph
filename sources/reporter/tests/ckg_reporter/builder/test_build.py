@@ -212,7 +212,7 @@ def test_build_json(source, tmp_path):
 	assert summary["sample"] is None
 	assert set(state["files"]) == set(Manifest.load(source).files)
 	assert (summary["clinical_studies"], summary["nct_ids"], summary["patents"], summary["patent_ids"]) == (2, 2, 3, 2)
-	assert sorted(path.name for path in (tmp_path / "out").iterdir()) == sorted(
+	assert sorted(path.name for path in (tmp_path / "out").iterdir() if path.name != ".build.lock") == sorted(
 		[STATE_NAME, PROJECT_PUBLICATIONS_NAME, PROJECTS_NAME, CLINICAL_STUDIES_NAME, PATENTS_NAME]
 	)
 

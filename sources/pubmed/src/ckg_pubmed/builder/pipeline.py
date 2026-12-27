@@ -31,7 +31,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
-from ckg_utils.io import write_text_atomic
+from ckg_utils.io import work_directory, write_text_atomic
 from ckg_utils.progress import Progress
 
 from ..sample import keep_pmid
@@ -157,8 +157,10 @@ def build(inputs, out, *, sample=None, rate=None, salt="", mesh_filter=None, wor
 	progress.begin(1, "step", name="Consolidating")
 
 	try:
-		articles = _consolidate(out, inputs)
-		selected = _select(out, mesh_filter)
+		with work_directory(out, "build") as work:
+			articles = _consolidate(out, inputs, work)
+			selected = _select(out, mesh_filter, work)
+
 		progress.step()
 	finally:
 		progress.end()
@@ -256,7 +258,7 @@ def _run(function, jobs, workers, progress, name, done):
 		progress.end()
 
 
-def _consolidate(out, inputs):
+def _consolidate(out, inputs, work):
 	"""Write ``articles.parquet``, ``article_mesh.parquet``, and ``latest.parquet``; return the number of articles."""
 	import duckdb
 
@@ -268,6 +270,7 @@ def _consolidate(out, inputs):
 	ranks = [(item.name, rank) for rank, item in enumerate(inputs)]
 
 	with duckdb.connect() as connection:
+		_spill_to(connection, work)
 		connection.execute("CREATE TEMP TABLE ranks (source_file VARCHAR, rank BIGINT)")
 		connection.executemany("INSERT INTO ranks VALUES (?, ?)", ranks)
 		connection.execute(
@@ -323,6 +326,11 @@ def _consolidate(out, inputs):
 		return connection.execute("SELECT count(*) FROM latest WHERE NOT event.deleted").fetchone()[0]
 
 
+def _spill_to(connection, work):
+	"""Have DuckDB put what does not fit in memory in ``work``, not in the directory the script was started from."""
+	connection.execute(f"SET temp_directory = '{_sql_path(work / 'spill')}'")
+
+
 def _copy(connection, query, target, parameters=None):
 	"""Write a query's rows to a Parquet file, atomically."""
 	part = target.with_name(f"{target.name}.part")
@@ -335,7 +343,7 @@ def _copy(connection, query, target, parameters=None):
 	os.replace(part, target)
 
 
-def _select(out, mesh_filter):
+def _select(out, mesh_filter, work):
 	"""Return ``{source_file: sorted positions}`` of the articles that go into the RDF."""
 	import duckdb
 
@@ -347,6 +355,7 @@ def _select(out, mesh_filter):
 		parameters["uis"] = list(mesh_filter)
 
 	with duckdb.connect() as connection:
+		_spill_to(connection, work)
 		rows = connection.execute(
 			f"""
 			SELECT l.source_file, l.position

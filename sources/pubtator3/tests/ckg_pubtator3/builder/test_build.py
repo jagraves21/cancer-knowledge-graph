@@ -23,7 +23,7 @@ def test_writes_every_table(source, tmp_path):
 	out = tmp_path / "build"
 	build(source, out)
 
-	assert sorted(path.name for path in out.iterdir()) == ["build.json", "genes.parquet", "relations.parquet"]
+	assert sorted(path.name for path in out.iterdir() if path.name != ".build.lock") == ["build.json", "genes.parquet", "relations.parquet"]
 
 	for table, columns in TABLES.items():
 		described = duckdb.sql(f"DESCRIBE SELECT * FROM '{out / table}.parquet'").fetchall()
