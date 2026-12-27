@@ -567,8 +567,7 @@
 			notes.push("Major Topic Only: a paper counts only when the term, or a narrower one, is one of its main subjects, as marked by NLM's indexers. Cancer papers are counted the same way.");
 		}
 
-		cautions.show(growth, cautions.find([addedCaution(body.terms, body)]), notes);
-		panel.notes(elements.growthNotes, notes);
+		panel.notes(elements.growthNotes, notes, cautions.find([addedCaution(body.terms, body)]));
 	}
 
 	function renderGrowthTable(body, chosen) {
@@ -887,8 +886,7 @@
 			notes.push("These years include provisional ones (from " + body.provisional_from + " on): many trials are registered after they start, and many recent papers have no MeSH terms yet, so both counts will still rise.");
 		}
 
-		cautions.show(trials, cautions.find([cautions.trials([body.start_year, body.end_year], "total")]), notes);
-		panel.notes(elements.trialsNotes, notes);
+		panel.notes(elements.trialsNotes, notes, cautions.find([cautions.trials([body.start_year, body.end_year], "total")]));
 	}
 
 	function renderTrialsTable(body, rate, years) {
@@ -1281,8 +1279,7 @@
 			notes.push(shape.zoomNote);
 		}
 
-		cautions.show(map, cautions.find([addedCaution(mapTerms(index, items), body)]), notes);
-		panel.notes(elements.mapNotes, notes);
+		panel.notes(elements.mapNotes, notes, cautions.find([addedCaution(mapTerms(index, items), body)]));
 	}
 
 	// ---- Ranks by decade ----
@@ -1480,10 +1477,9 @@
 			return (a.ranks[last].rank || Infinity) - (b.ranks[last].rank || Infinity);
 		});
 
-		cautions.show(ranks, cautions.find([
+		panel.notes(elements.ranksNotes, notes, cautions.find([
 			cautions.added(newestFirst, [Math.max(columns[0].start, result.start_year), result.end_year], {narrower: true}),
-		]), notes);
-		panel.notes(elements.ranksNotes, notes);
+		]));
 		renderRanksTable(result, columns, series);
 	}
 

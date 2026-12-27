@@ -601,8 +601,7 @@
 			);
 		}
 
-		cautions.show(chart, found, notes);
-		panel.notes(elements.notes, notes);
+		panel.notes(elements.notes, notes, found);
 	}
 
 	function renderTable(view) {

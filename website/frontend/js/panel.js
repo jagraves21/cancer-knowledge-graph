@@ -7,7 +7,10 @@
  *                                    where kind is "error", "warning", "info" or "loading"
  *   panel.describe(error, options)   the message for a failed request; options are
  *                                    {label, data}, as below
- *   panel.notes(element, notes)      the first note, and the rest under "How to Read This"
+ *   panel.notes(element, notes, warnings)
+ *                                    the first note, the rest under "How to Read This", and
+ *                                    then the warnings about the data ({text}, from cautions.js),
+ *                                    if any, under "Data Warnings"
  *
  *   var section = panel.create(root, {
  *       label,     // what it loads, as in "Loading Papers…" and "Could Not Load Papers"
@@ -23,7 +26,6 @@
  *   section.fail(error)        shows a failed request in place of the section
  *   section.empty(text)        says why there is nothing to show, in place of the section
  *   section.warn(text)         adds a warning above what is shown, until it is drawn again
- *   section.warnings()         how many warnings are above it
  *   section.setChart(shown)    whether there is a chart to switch to, or only a table
  *
  * The root holds a .panel-head, maybe .options, and a .panel-body. A
@@ -145,31 +147,34 @@ var panel = (function () {
 
 	// ---- Notes under a chart ----
 
-	function notes(element, list) {
-		// Changing an option draws the notes again: leave them open if they were.
-		var before = element.querySelector("details");
-		var open = Boolean(before && before.open);
+	function notes(element, list, warnings) {
+		// Changing an option draws the notes again: leave open what was open.
+		var open = Array.from(element.querySelectorAll("details[open]"), function (details) { return details.className; });
 
 		element.innerHTML = "";
 
-		if (!list.length) {
-			return;
+		if (list.length) {
+			element.appendChild(make("p", "", list[0]));
 		}
 
-		element.appendChild(make("p", "", list[0]));
+		fold("how-to-read", "How to Read This", list.slice(1));
 
-		if (list.length > 1) {
-			var details = make("details");
-			var rest = make("ul");
+		if (warnings) {
+			fold("data-warnings", "Data Warnings (" + warnings.length + ")", warnings.map(function (warning) { return warning.text; }));
+		}
 
-			details.open = open;
-			details.appendChild(make("summary", "", "How to Read This"));
+		function fold(className, title, texts) {
+			if (!texts.length) {
+				return;
+			}
 
-			list.slice(1).forEach(function (text) {
-				rest.appendChild(make("li", "", text));
-			});
+			var details = make("details", className);
+			var items = make("ul");
 
-			details.appendChild(rest);
+			details.open = open.includes(className);
+			details.appendChild(make("summary", "", title));
+			texts.forEach(function (text) { items.appendChild(make("li", "", text)); });
+			details.appendChild(items);
 			element.appendChild(details);
 		}
 	}
@@ -323,7 +328,6 @@ var panel = (function () {
 			fail: fail,
 			empty: function (text) { setState("empty", {kind: "info", text: text}); },
 			warn: function (text) { warning.appendChild(callout({kind: "warning", text: text})); },
-			warnings: function () { return warning.childElementCount; },
 			setChart: function (shown) {
 				if (viewSwitch.hidden === shown) {
 					viewSwitch.hidden = !shown;
