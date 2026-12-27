@@ -18,7 +18,7 @@ See [`sources/mesh/README.md`](../../sources/mesh/README.md) for every option an
 
 ## Before You Start
 
-- **Other guides.** This one comes first. [Setting Up PubMed](pubmed.md) needs its filter file.
+- **Other guides.** This one comes first. [Setting Up PubMed](pubmed.md) and [Setting Up PubTator3](pubtator3.md) need its filter file.
 - **Software.** Python and uv, with the repository installed as in [Setup](../../README.md#setup). Nothing else.
 - **Where to run the commands.** Every command runs from the repository root. The commands are written for macOS and Linux; for Windows, see [Running the Commands on Windows](#running-the-commands-on-windows).
 - **Time and space.** It takes a minute or two and uses about 20 MB of disk.

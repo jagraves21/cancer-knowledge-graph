@@ -11,7 +11,7 @@ See [`website/README.md`](../../website/README.md) for what each page shows, and
 
 ## Before You Start
 
-- **Other guides.** Do [Setting Up MeSH](mesh.md), [Setting Up PubMed](pubmed.md), [Setting Up RePORTER](reporter.md), and [Setting Up PubTator3](pubtator3.md) first. The website reads the DuckDB file each one makes. [Setting Up ClinicalTrials.gov](clinicaltrials.md) is optional: without its file, a notice takes the place of the trial charts, and the rest works. So is [Setting Up Drug Approvals](drugs.md): without its files, a notice takes the place of the Approved Drugs tab, and the Timeline and Genes tabs mark no approvals. If you built ChEMBL before it had drug targets, run [its steps](drugs.md#chembl) again, or the Genes tab marks none.
+- **Other guides.** Do [Setting Up MeSH](mesh.md), [Setting Up PubMed](pubmed.md), [Setting Up PubTator3](pubtator3.md), and [Setting Up RePORTER](reporter.md) first. The website reads the DuckDB file each one makes. [Setting Up ClinicalTrials.gov](clinicaltrials.md) is optional: without its file, a notice takes the place of the trial charts, and the rest works. So is [Setting Up Drug Approvals](drugs.md): without its files, a notice takes the place of the Approved Drugs tab, and the Timeline and Genes tabs mark no approvals. If you built ChEMBL before it had drug targets, run [its steps](drugs.md#chembl) again, or the Genes tab marks none.
 - **Software.** Python and uv, with the repository installed as in [Setup](../../README.md#setup). Nothing else: Java, Jena, and Fuseki are not needed.
 - **Where to run the commands.** Every command runs from the repository root. The commands are written for macOS and Linux; for Windows, see [Running the Commands on Windows](#running-the-commands-on-windows).
 
@@ -43,7 +43,7 @@ The API's config file says where each database is. [`website/backend/examples/`]
 
 If you mixed quick and larger builds, look in `website/backend/examples/` for the others. Each file's name says which builds it is for.
 
-Every file uses the 2026 MeSH database, the two drug databases, and PubTator3, which have one build each in the guides. Copy the one for your builds to `website/backend/webapp.toml`, such as this one for the quick builds, which the examples below use:
+Every file uses the 2026 MeSH database, PubTator3, and the two drug databases, which have one build each in the guides. Copy the one for your builds to `website/backend/webapp.toml`, such as this one for the quick builds, which the examples below use:
 
 ```bash
 cp website/backend/examples/quick.toml \
