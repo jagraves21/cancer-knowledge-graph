@@ -24,14 +24,14 @@ The output directory holds:
 import hashlib
 import json
 import logging
-import multiprocessing
 import os
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import as_completed
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
 from ckg_utils.io import work_directory, write_text_atomic
+from ckg_utils.processes import worker_pool
 from ckg_utils.progress import Progress
 
 from ..sample import keep_pmid
@@ -239,10 +239,7 @@ def _run(function, jobs, workers, progress, name, done):
 
 			return
 
-		# spawn, not fork: DuckDB's threads in this process make fork unsafe.
-		context = multiprocessing.get_context("spawn")
-
-		with ProcessPoolExecutor(max_workers=workers, mp_context=context) as pool:
+		with worker_pool(workers) as pool:
 			futures = {pool.submit(function, *args): tag for tag, args in jobs}
 
 			try:

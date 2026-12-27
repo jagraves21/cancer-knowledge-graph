@@ -157,7 +157,7 @@ Some papers in NLM's files break the PubMed DTD, such as PMIDs 27266424 to 27266
 | `--rate` | Every Record | Keep this fraction of PMIDs, from 0 to 1, as `fetch.py --rate` does. |
 | `--salt` | `""` | Salt for the PMID hash with `--rate`. |
 | `--mesh-filter` | None | File of MeSH UIs; only articles with one of them go into the RDF. `articles.parquet` always has every article. |
-| `--workers` | Up to 4 | Processes for reading and writing files. |
+| `--workers` | Up to 4 | Processes for reading and writing files. They stop with the build, even when it is killed. |
 | `--no-progress` | Off | Do not draw progress bars. |
 
 ```bash

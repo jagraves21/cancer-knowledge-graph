@@ -131,7 +131,7 @@ A file that cannot be read as a trial is left out of every table, with a warning
 | `--out` | Required | Output directory. |
 | `--first-year`, `--last-year` | None | With ClinicalTrials.gov's URL: only trials first posted in these years, as for `fetch.py`. |
 | `--rate`, `--salt` | All Trials, `""` | With a URL: keep this fraction of trials, as for `fetch.py`. |
-| `--workers` | Up to 4 | Processes for reading trials. |
+| `--workers` | Up to 4 | Processes for reading trials. They stop with the build, even when it is killed. |
 | `--no-progress` | Off | Do not draw progress bars. |
 
 ```bash
