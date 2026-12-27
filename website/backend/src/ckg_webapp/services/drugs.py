@@ -14,12 +14,17 @@ disease. Its references say where it comes from, and one counts here when it is:
   the immune system, such as those for multiple sclerosis, so those are out.
 
 ``ClinicalTrials`` references alone do not count: a phase 4 trial is not an approval.
+
+ChEMBL also says what each drug acts on, and which genes are behind it.
+That is the same for every disease, so a gene can be there that has no part
+in why the drug works for one of them.
 """
 
 import re
 from dataclasses import dataclass
 from datetime import date
 
+from ..exceptions import StoreUnavailableError
 from .pubmed import narrower_terms_sql
 from .trials import check_years, term_name
 
@@ -78,6 +83,27 @@ class DrugApprovals:
 	total: int
 	undated: int  # drugs with no known year; not in the total when years are asked for
 	years: list[tuple[int, list[str]]]  # (year, names of the drugs first approved in it), only years with some
+
+
+@dataclass(frozen=True)
+class DrugTarget:
+	mechanism: str | None  # how the drug works, such as "Tyrosine-protein kinase ABL1 inhibitor"
+	genes: list[str]  # the symbols of the human genes it acts on that way
+
+
+@dataclass(frozen=True)
+class TargetedDrug:
+	drug: ApprovedDrug
+	targets: list[DrugTarget]
+
+
+@dataclass(frozen=True)
+class TermTargets:
+	ui: str
+	name: str
+	include_narrower: bool
+	total: int  # the term's drugs, with or without a gene
+	drugs: list[TargetedDrug]  # those that act on a human gene, latest first, then those with no known year
 
 
 def fda_approvals(cursor):
@@ -150,8 +176,7 @@ def term_drugs(
 		cursor, ui, approvals, include_narrower=include_narrower, start_year=start_year, end_year=end_year
 	)
 
-	drugs.sort(key=lambda drug: drug.name)
-	drugs.sort(key=_newest, reverse=True)
+	_sort(drugs)
 
 	return TermDrugs(
 		ui=ui,
@@ -191,6 +216,49 @@ def drug_approvals_per_year(cursor, ui, approvals, *, include_narrower=True, sta
 		total=len(drugs),
 		undated=undated,
 		years=[(year, sorted(years[year])) for year in sorted(years)],
+	)
+
+
+def term_targets(cursor, ui, approvals, *, include_narrower=True):
+	"""The drugs approved for the term that act on a human gene, and which genes.
+
+	They are among the drugs ``term_drugs`` lists, with the same dates.
+
+	Raises:
+		NotFoundError: ``ui`` is not a MeSH descriptor.
+		StoreUnavailableError: The ChEMBL store is from before it had targets.
+	"""
+	if not cursor.execute(
+		"SELECT count(*) FROM duckdb_tables() WHERE database_name = 'chembl' AND table_name = 'drug_targets'"
+	).fetchone()[0]:
+		raise StoreUnavailableError(
+			"Store 'chembl' has no drug_targets table: fetch, build, and load ChEMBL again, as in docs/local-setup/drugs.md"
+		)
+
+	name, drugs, _ = _approved_drugs(cursor, ui, approvals, include_narrower=include_narrower, start_year=None, end_year=None)
+	targets = {}
+
+	for chembl_id, mechanism, genes in cursor.execute(
+		"""
+		SELECT parent_chembl_id, mechanism, list(DISTINCT gene_symbol ORDER BY gene_symbol)
+		FROM chembl.drug_targets
+		WHERE organism = 'Homo sapiens' AND gene_symbol IS NOT NULL
+			AND parent_chembl_id IN (SELECT unnest($drugs))
+		GROUP BY ALL
+		ORDER BY parent_chembl_id, mechanism
+		""",
+		{"drugs": [drug.chembl_id for drug in drugs]},
+	).fetchall():
+		targets.setdefault(chembl_id, []).append(DrugTarget(mechanism=mechanism, genes=genes))
+
+	_sort(drugs)
+
+	return TermTargets(
+		ui=ui,
+		name=name,
+		include_narrower=include_narrower,
+		total=len(drugs),
+		drugs=[TargetedDrug(drug=drug, targets=targets[drug.chembl_id]) for drug in drugs if drug.chembl_id in targets],
 	)
 
 
@@ -255,6 +323,12 @@ def _approved_drugs(cursor, ui, approvals, *, include_narrower, start_year, end_
 		]
 
 	return name, drugs, undated
+
+
+def _sort(drugs):
+	"""Latest first, then by name, with drugs with no known year last."""
+	drugs.sort(key=lambda drug: drug.name)
+	drugs.sort(key=_newest, reverse=True)
 
 
 def _newest(drug):

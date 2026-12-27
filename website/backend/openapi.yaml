@@ -2694,6 +2694,61 @@ paths:
             application/json:
               example:
                 detail: 'Store ''chembl'' is unavailable: No file at data/chembl/build/chembl.duckdb'
+  /api/v1/drugs/term-targets:
+    get:
+      tags:
+      - Drugs
+      summary: Find the genes that a MeSH term's approved drugs act on
+      description: Returns the drugs term-drugs lists for the term that act on a human gene, latest first,
+        each with how it works and the genes behind that, from ChEMBL. Drugs that act on no gene's product,
+        such as those that damage DNA, are left out. What a drug acts on is the same for every disease,
+        so a gene here may have no part in why the drug works for the term.
+      operationId: get_drugs_term_targets
+      parameters:
+      - name: term
+        in: query
+        required: true
+        schema:
+          type: string
+          description: MeSH descriptor UI.
+          examples:
+          - D015464
+          title: Term
+        description: MeSH descriptor UI.
+      - name: include_narrower
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Also list drugs for terms below the term in the MeSH tree.
+          default: true
+          title: Include Narrower
+        description: Also list drugs for terms below the term in the MeSH tree.
+      responses:
+        '200':
+          description: The term's approved drugs that act on a gene.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TermTargetsResponse'
+        '404':
+          description: The term is not a MeSH descriptor.
+          content:
+            application/json:
+              example:
+                detail: 'Not a MeSH descriptor: D999999'
+        '422':
+          description: No term, a malformed UI, start_year after end_year, or a limit out of range.
+          content:
+            application/json:
+              example:
+                detail: start_year (2020) is after end_year (2010)
+        '503':
+          description: The chembl or mesh store is not configured or could not be opened.
+          content:
+            application/json:
+              example:
+                detail: 'Store ''chembl'' is unavailable: No file at data/chembl/build/chembl.duckdb'
   /api/v1/genes/term-genes:
     get:
       tags:
@@ -3498,6 +3553,29 @@ components:
       - undated
       - years
       title: DrugApprovalsPerYearResponse
+    DrugTargetModel:
+      properties:
+        mechanism:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Mechanism
+          description: How the drug works.
+          examples:
+          - Tyrosine-protein kinase ABL1 inhibitor
+        genes:
+          items:
+            type: string
+          type: array
+          title: Genes
+          description: Official symbols of the human genes it acts on that way.
+          examples:
+          - - ABL1
+      type: object
+      required:
+      - mechanism
+      - genes
+      title: DrugTargetModel
     EvidenceGroupModel:
       properties:
         id:
@@ -4866,6 +4944,65 @@ components:
       - fractional_total
       - counts
       title: SubtermSeriesModel
+    TargetedDrugModel:
+      properties:
+        chembl_id:
+          type: string
+          title: Chembl Id
+          description: ChEMBL's ID for the drug without its salt.
+          examples:
+          - CHEMBL941
+        name:
+          type: string
+          title: Name
+          description: ChEMBL's name for the drug.
+          examples:
+          - IMATINIB
+        kind:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Kind
+          description: Kind of molecule, when ChEMBL knows it.
+          examples:
+          - Small molecule
+        year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Year
+          description: 'Year of the drug''s first approval for any disease: the FDA''s, or else ChEMBL''s,
+            which can be another country''s.'
+          examples:
+          - 2001
+        fda:
+          anyOf:
+          - $ref: '#/components/schemas/FdaApprovalModel'
+          - type: 'null'
+          description: The FDA's first approval of the drug; null when Drugs@FDA does not have it, as
+            for cell and gene therapies.
+        cancers:
+          items:
+            $ref: '#/components/schemas/NamedTermModel'
+          type: array
+          title: Cancers
+          description: The cancers it is approved for, at or below the term.
+        targets:
+          items:
+            $ref: '#/components/schemas/DrugTargetModel'
+          type: array
+          title: Targets
+          description: What the drug acts on, for any disease; at least one.
+      type: object
+      required:
+      - chembl_id
+      - name
+      - kind
+      - year
+      - fda
+      - cancers
+      - targets
+      title: TargetedDrugModel
     TermAddedModel:
       properties:
         ui:
@@ -5875,6 +6012,44 @@ components:
       - total
       - counts
       title: TermSeriesModel
+    TermTargetsResponse:
+      properties:
+        term:
+          $ref: '#/components/schemas/NamedTermModel'
+          description: The term.
+        include_narrower:
+          type: boolean
+          title: Include Narrower
+          description: Whether drugs for narrower terms were included.
+          examples:
+          - true
+        fda_available:
+          type: boolean
+          title: Fda Available
+          description: Whether the drugsfda store is open; without it every year is ChEMBL's.
+          examples:
+          - true
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          description: The term's drugs, with or without a gene, as in term-drugs.
+          examples:
+          - 42
+        drugs:
+          items:
+            $ref: '#/components/schemas/TargetedDrugModel'
+          type: array
+          title: Drugs
+          description: Those that act on a human gene, latest first approval first.
+      type: object
+      required:
+      - term
+      - include_narrower
+      - fda_available
+      - total
+      - drugs
+      title: TermTargetsResponse
     TermTreatmentsResponse:
       properties:
         term:

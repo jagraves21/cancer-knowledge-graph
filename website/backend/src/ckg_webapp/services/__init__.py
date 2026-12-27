@@ -1,7 +1,7 @@
 from .breakdown import subterm_counts
 from .categories import cancer_category_dollars
 from .cotopics import co_topics
-from .drugs import drug_approvals_per_year, fda_approvals, term_drugs
+from .drugs import drug_approvals_per_year, fda_approvals, term_drugs, term_targets
 from .evidence import publication_types_per_year
 from .funding import funding
 from .genes import gene_papers, term_genes
@@ -44,6 +44,7 @@ __all__ = [
 	"term_dollars",
 	"term_dollars_by",
 	"term_drugs",
+	"term_targets",
 	"term_genes",
 	"term_growth",
 	"term_investigators",

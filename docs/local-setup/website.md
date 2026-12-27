@@ -11,7 +11,7 @@ See [`website/README.md`](../../website/README.md) for what each page shows, and
 
 ## Before You Start
 
-- **Other guides.** Do [Setting Up MeSH](mesh.md), [Setting Up PubMed](pubmed.md), [Setting Up RePORTER](reporter.md), and [Setting Up PubTator3](pubtator3.md) first. The website reads the DuckDB file each one makes. [Setting Up ClinicalTrials.gov](clinicaltrials.md) is optional: without its file, a notice takes the place of the trial charts, and the rest works. So is [Setting Up Drug Approvals](drugs.md): without its files, a notice takes the place of the Approved Drugs tab.
+- **Other guides.** Do [Setting Up MeSH](mesh.md), [Setting Up PubMed](pubmed.md), [Setting Up RePORTER](reporter.md), and [Setting Up PubTator3](pubtator3.md) first. The website reads the DuckDB file each one makes. [Setting Up ClinicalTrials.gov](clinicaltrials.md) is optional: without its file, a notice takes the place of the trial charts, and the rest works. So is [Setting Up Drug Approvals](drugs.md): without its files, a notice takes the place of the Approved Drugs tab, and the Timeline and Genes tabs mark no approvals. If you built ChEMBL before it had drug targets, run [its steps](drugs.md#chembl) again, or the Genes tab marks none.
 - **Software.** Python and uv, with the repository installed as in [Setup](../../README.md#setup). Nothing else: Java, Jena, and Fuseki are not needed.
 - **Where to run the commands.** Every command runs from the repository root. The commands are written for macOS and Linux; for Windows, see [Running the Commands on Windows](#running-the-commands-on-windows).
 
@@ -221,6 +221,7 @@ In PowerShell, put each `uv run` command on one line: where a line ends with `\`
 | Problem | Cause and Fix |
 |---|---|
 | The page says that data is not available. | The API could not open a database. Its terminal says why when it starts, usually `no file at ...`. Check that you made the builds named in the file you copied to `webapp.toml`, up to their DuckDB steps, and that you started the server from the repository root. |
+| The Genes tab says it could not load the data on drug approvals. | You skipped [Setting Up Drug Approvals](drugs.md), or built ChEMBL before it had drug targets. Run [its ChEMBL steps](drugs.md#chembl), then start the server again. |
 | `serve.py` says it cannot read `webapp.toml`. | You have not copied a config file yet. See [Configuring the API](#configuring-the-api). |
 | The page loads but shows no data, and the browser console mentions CORS (Example 2). | The page's address must match `--cors-origins` exactly. `http://localhost:8000` and `http://127.0.0.1:8000` are different addresses to a browser, so open the one you listed, or list both: `--cors-origins http://127.0.0.1:8000 http://localhost:8000`. |
 | The page says it could not reach its server. | The API is not running, or in Example 2, `apiBase` in `config.js` has the wrong port. Opening `apiBase` plus `/status` in the browser should show the status JSON. |

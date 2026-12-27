@@ -540,6 +540,15 @@ var api = (function () {
 		return get("/drugs/approvals-per-year", params);
 	}
 
+	// GET /api/v1/drugs/term-targets: the drugs approved for a term that act on a human gene, with those genes.
+	function termTargets(ui, options) {
+		var params = new URLSearchParams();
+		params.set("term", ui);
+		params.set("include_narrower", options.includeNarrower ? "true" : "false");
+
+		return get("/drugs/term-targets", params);
+	}
+
 	// GET /api/v1/clinicaltrials/term-trials: a page of a term's trials, latest start first.
 	function termTrials(ui, options) {
 		var params = new URLSearchParams();
@@ -636,6 +645,7 @@ var api = (function () {
 		termCountries: termCountries,
 		approvalsPerYear: approvalsPerYear,
 		termDrugs: termDrugs,
+		termTargets: termTargets,
 		termGenes: termGenes,
 		genePapers: genePapers,
 		termResults: termResults,

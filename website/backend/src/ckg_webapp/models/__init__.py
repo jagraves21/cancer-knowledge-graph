@@ -13,8 +13,11 @@ from .cotopics import (
 from .drugs import (
 	ApprovedDrugModel,
 	DrugApprovalsPerYearResponse,
+	DrugTargetModel,
 	FdaApprovalModel,
+	TargetedDrugModel,
 	TermDrugsResponse,
+	TermTargetsResponse,
 	YearDrugsModel,
 )
 from .evidence import (
@@ -122,9 +125,12 @@ from .status import (
 __all__ = [
 	"ApprovedDrugModel",
 	"DrugApprovalsPerYearResponse",
+	"DrugTargetModel",
 	"YearDrugsModel",
 	"FdaApprovalModel",
+	"TargetedDrugModel",
 	"TermDrugsResponse",
+	"TermTargetsResponse",
 	"GeneModel",
 	"GenePaperModel",
 	"GenePapersResponse",
