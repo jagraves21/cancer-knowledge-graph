@@ -89,7 +89,7 @@ cd cancer-knowledge-graph
 uv sync --all-packages
 ```
 
-`uv sync --all-packages` creates `.venv/` with every package in this repository, installed in editable mode, plus the development tools (pytest and ruff). Run any script or Python file through it with `uv run`, for example `uv run sources/pubmed/scripts/fetch.py --help`.
+`uv sync --all-packages` creates `.venv/` with every package in this repository, installed in editable mode, plus the development tools (pytest, pytest-xdist, and ruff). Run any script or Python file through it with `uv run`, for example `uv run sources/pubmed/scripts/fetch.py --help`.
 
 ### Building the Data and Starting the Website
 
@@ -116,7 +116,8 @@ To see it working first, the overview's [Quick Start](docs/local-setup/README.md
 ### Tests and Linting
 
 ```bash
-uv run pytest                    # every package
+uv run pytest                    # every package, one test at a time
+uv run pytest -n auto            # every package, on all of your cores
 uv run pytest sources/pubmed     # one package
 uv run pytest -m network         # only the tests that need the internet
 uv run ruff check                # lint

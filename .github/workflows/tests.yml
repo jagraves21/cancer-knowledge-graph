@@ -64,19 +64,19 @@ jobs:
           uv sync --all-packages --locked
           uv run ruff check
 
-  # One job per affected package and Python version. Job names change
-  # with the packages, so branch protection should require "ci-passed"
-  # below, not these.
+  # One job per Python version, which tests every affected package.
+  # Packages share a job because most have a few seconds of tests, less
+  # than it takes to start a runner. "-n auto" runs the tests on all of
+  # the runner's cores. GitHub adds the Python version to the job's name.
   test:
     needs: check
     # Run even if the linter failed, so one push shows every problem.
     if: ${{ !cancelled() && needs.check.outputs.any == 'true' }}
     runs-on: ubuntu-latest
-    name: test ${{ matrix.package.tests }} (py${{ matrix.python-version }})
+    name: test
     strategy:
       fail-fast: false
       matrix:
-        package: ${{ fromJSON(needs.check.outputs.packages) }}
         python-version: ["3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
@@ -85,7 +85,11 @@ jobs:
           python-version: ${{ matrix.python-version }}
           enable-cache: true
       - run: uv sync --all-packages --locked
-      - run: uv run pytest ${{ matrix.package.tests }}
+      - name: Test the affected packages
+        env:
+          TESTS: ${{ join(fromJSON(needs.check.outputs.packages).*.tests, ' ') }}
+        # TESTS is not quoted, because it is a list of paths.
+        run: uv run pytest -n auto $TESTS
 
   # File locks, the deleting of open files, and worker processes work
   # differently on each system, so the tests of the code that relies on
@@ -96,7 +100,7 @@ jobs:
     needs: check
     if: ${{ !cancelled() && contains(needs.check.outputs.packages, '"libs/ckg_utils"') }}
     runs-on: ${{ matrix.os }}
-    name: test ckg_utils (${{ matrix.os }})
+    name: test ckg_utils
     strategy:
       fail-fast: false
       matrix:
